@@ -18,6 +18,7 @@ int main(int argc, char **argv) {
         if (!strcmp(getenv("Q2_URI"), "train")) return train_main(argc, argv);
         if (!strcmp(getenv("Q2_URI"), "fixit")) return fixit_main(argc, argv);
         if (!strcmp(getenv("Q2_URI"), "chart")) return chart_main(argc, argv);
+        if (!strcmp(getenv("Q2_URI"), "help")) return help_main(argc, argv);
         LOG("screen: run for \"%s\", which this version doesn't have", getenv("Q2_URI"));
         return 0;
     }

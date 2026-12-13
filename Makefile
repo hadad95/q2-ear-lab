@@ -11,8 +11,8 @@ LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.
              --hash-style=sysv --build-id=none -s
 # what the host checks build too; then what needs the Q2's screen, ALSA or FFmpeg
 SRC = src/common.c src/log.c src/store.c src/serve.c src/dsp.c src/loud.c src/ab.c src/handover.c src/theme.c \
-      src/stair.c src/bands.c src/modes.c src/words.c src/fix.c src/results.c src/rest.c src/material.c src/history.c
-Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/chart.c src/ui.c src/screen.c src/sound.c src/excerpt.c src/source.c
+      src/stair.c src/bands.c src/modes.c src/words.c src/fix.c src/results.c src/rest.c src/material.c src/history.c src/help.c
+Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/chart.c src/helpview.c src/ui.c src/screen.c src/sound.c src/excerpt.c src/source.c
 FFMPEG ?= $(HOME)/.cache/q2/ffmpeg-4.2
 DIST = dist/.earlab
 
@@ -67,7 +67,7 @@ check-q2: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
 build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
-build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/chart.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
+build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_%.o: tests/q2_%.c src/*.h $(FFMPEG)/include-q2/libavutil/avconfig.h
 	@mkdir -p build/q2

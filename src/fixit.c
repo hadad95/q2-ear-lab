@@ -314,7 +314,7 @@ int fixit_main(int argc, char **argv) {
     source_init(&fs.src); /* before the sound is taken */
     if (!run_begin("fixit", argc, argv, &sound)) return 1;
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
-    else if (next_excerpt()) run_start(), vol_init(&fs.vol);
+    else if (help_first("fixit") && next_excerpt()) run_start(), vol_init(&fs.vol);
     for (event_t e; screen_wait(0, &e);)
         if (e.kind == 'v') input(&e);
     fs.dirty = 1;

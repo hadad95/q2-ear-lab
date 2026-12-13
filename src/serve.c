@@ -3,6 +3,7 @@
  * tmp_dir/q2-earlab.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
  * The socket handling and Q2SPOT/1's framing are adapted from q2-videos' serve.c. */
 #include "earlab.h"
+#include "help.h"
 #include "history.h"
 #include "modes.h"
 #include "results.h"
@@ -254,7 +255,13 @@ static void menu(rep_t *r) {
     for (int i = 0; i < res->n; ++i) runs += res->level[i].runs;
     snprintf(name, sizeof name, runs ? "%d run%s so far: scores and progress" : "Nothing yet", runs, runs == 1 ? "" : "s");
     row(r, "list", "results", "Results", name, "");
+    row(r, "list", "howto", "How it works", "Getting started, and each mode", "");
     row(r, "list", "about", "About", "", "");
+}
+
+/* "howto": the help's topics (help.h), each a screen */
+static void howto(rep_t *r) {
+    for (int i = 0; i < HELP_COUNT; ++i) row(r, "screen", "help", HELP[i].title, HELP[i].sub, HELP[i].key);
 }
 
 /* "peaks", "dips", "words": a mode's levels, each a run */
@@ -366,6 +373,7 @@ static void about(rep_t *r) {
     row(r, "info", "", "Ear Lab", "Version " VERSION, "");
     row(r, "info", "", "Ear training for EQ", "Learn to hear and name changes in tone", "");
     row(r, "info", "", "Not a hearing test", "A training tool, played with your own music", "");
+    row(r, "info", "", "Listening level", "Comfortable, like everyday listening: the same each time", "");
     row(r, "info", "", "Controls in a run", "Play/Pause: A or B \xc2\xb7 < and >: volume \xc2\xb7 Return: menu", "");
     for (size_t i = 0; i < sizeof SRC / sizeof *SRC; ++i) row(r, "info", "", SRC[i][0], SRC[i][1], "");
     row(r, "info", "", "Not affiliated with Harman", "Its levels and scores are Ear Lab's own", "");
@@ -374,6 +382,7 @@ static void about(rep_t *r) {
 
 static void op_menu(rep_t *r, int args, char **a) { menu(r); }
 static void op_about(rep_t *r, int args, char **a) { about(r); }
+static void op_howto(rep_t *r, int args, char **a) { howto(r); }
 static void op_peaks(rep_t *r, int args, char **a) { levels(r, MODE_BAND, 1); }
 static void op_results(rep_t *r, int args, char **a) { results_page(r); }
 static void op_level(rep_t *r, int args, char **a) { level_page(r, a[0]); }
@@ -392,6 +401,7 @@ static const struct {
     void (*run)(rep_t *r, int args, char **a);
 } OPS[] = {
     { "menu", 0, 1, 0, op_menu },         { "about", 0, 0, 0, op_about },
+    { "howto", 0, 1, 1, op_howto },
     { "peaks", 0, 1, 1, op_peaks },       { "dips", 0, 1, 1, op_dips },
     { "words", 0, 1, 1, op_words },       { "material", 0, 1, 1, op_material },
     { "results", 0, 1, 1, op_results },   { "level", 1, 1, 1, op_level },

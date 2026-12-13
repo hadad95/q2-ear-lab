@@ -82,6 +82,7 @@ void pink_noise(short *lr, int frames, double rms_db, unsigned seed);
 
 int listen_main(int argc, char **argv); /* listen.c: the A/B check, and Hear a graph ($Q2_CONTEXT "graph") */
 int fixit_main(int argc, char **argv);  /* fixit.c: Fix it */
+int help_main(int argc, char **argv);   /* helpview.c: How it works, $Q2_CONTEXT its topic */
 int chart_main(int argc, char **argv);  /* chart.c: a level's progress, $Q2_CONTEXT its key */
 int train_main(int argc, char **argv);  /* train.c: a training run, $Q2_CONTEXT its mode's key */
 

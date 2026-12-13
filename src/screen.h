@@ -78,6 +78,8 @@ void centred(int y, const char *s, int px, pix rgb, int w);
 /* The title, and under it sub (TEXT when bright, else DIM). */
 void header(const char *title, const char *sub, int bright);
 void footer(const char *hint);
+/* msg's words wrapped to lines w px wide at px (a \n breaks a line too), max at most; how many. */
+int wrap(const char *msg, int px, int w, char (*lines)[160], int max);
 /* A message in a box over the middle, framed in the accent, wrapped to three lines (\n breaks one). */
 void popup(const char *msg);
 /* The volume, 0-100, in a box over the middle, while it changes. */

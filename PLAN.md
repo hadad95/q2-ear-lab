@@ -133,7 +133,14 @@ After each answer, show whether it was right, the true answer, and the curve.
 5. **Results and polish.** History and its chart, the per-band breakdown, the About page with the research list, theme colours from `Q2_POPUP`, an icon, the break reminder, handling for missing caps and full cards.
    - The icon: `pane.png` only, a white peak on clear, for Home's Shortcut pane (Split shows it; without it, the Games icon). Library → Apps rows show no icon, so `icon.png` would never be seen.
    - A full card: a trial the history can't save says so on the screen, and in the log.
-6. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
+6. **First use and help.** What a first-time listener needs, on the Q2 itself.
+   - **Getting started:** four short pages (A and B, answering, your score, volume) shown once, before the first run of any kind.
+   - **Each mode's page:** a few lines on what changes and what to listen for, shown the first time that mode is opened (Find the peak's levels share one page, as do Find the dip's and Name the change's).
+   - Both stay on the page's **How it works** list, each a screen. What has been shown is kept in `.earlab/seen.txt`.
+   - **Listening guidance:** a comfortable level, like everyday listening, kept the same each time; Pod's EQ is off during a run. On Getting started's volume page and an About row.
+   - **Plainer run screens:** "Progress 3 of 8" for the reversals, and the result as "You heard changes down to 4.5 dB".
+   - No excerpt is loaded ahead of time: a run loads one when it starts, and "Loading…" covers it.
+7. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 
 ## Open questions
 

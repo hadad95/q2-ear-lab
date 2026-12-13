@@ -188,7 +188,7 @@ int listen_main(int argc, char **argv) {
     source_init(&ls.src); /* before the sound is taken */
     if (!run_begin(who, argc, argv, &sound)) return 1;
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
-    else if (start_excerpt()) vol_init(&ls.vol);
+    else if (help_first(who) && start_excerpt()) vol_init(&ls.vol);
     for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
         if (e.kind == 'v') input(&e);
     ls.dirty = 1;

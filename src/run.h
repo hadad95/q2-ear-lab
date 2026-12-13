@@ -38,6 +38,11 @@ void break_tick(void);
 int break_due(void);
 void break_draw(void); /* the reminder over the screen, and its keys in the footer */
 
+/* How it works before a run (helpview.c): the getting-started pages the first time any run
+ * starts, then key's page the first time its mode is opened, each recorded as seen. 0 when the
+ * run was ended meanwhile. */
+int help_first(const char *key);
+
 /* The output's underruns and clipped samples, logged when they change (at most once a second). */
 void out_watch(const char *name);
 

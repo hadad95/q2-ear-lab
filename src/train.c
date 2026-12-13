@@ -5,6 +5,7 @@
  * Centre. The answer is shown with the change's curve; Centre goes on. Eight reversals end the run,
  * and its threshold is shown. Only a band the excerpt has enough energy in is asked about. */
 #include "earlab.h"
+#include "help.h"
 #include "history.h"
 #include "modes.h"
 #include "run.h"
@@ -210,7 +211,7 @@ static void draw_result(void) {
     header("Result", line, 1);
     if (t < 0) {
         centred(92, "No threshold", 28, TEXT, 320);
-        centred(136, "Too few reversals to tell", 15, HINT, 320);
+        centred(136, "Too few answers to tell", 15, HINT, 320);
     } else {
         db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
         if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
@@ -218,24 +219,27 @@ static void draw_result(void) {
         const char *head = ts.st.done == STAIR_FLOOR ? "%s or less" : ts.st.done == STAIR_CAP ? "Over %s" : "%s";
         snprintf(line, sizeof line, head, th);
         centred(86, line, 34, TEXT, 320);
-        snprintf(line, sizeof line, "Your threshold: the gain you get %.1f%% right", STAIR_TARGET);
+        const char *say = ts.st.done == STAIR_FLOOR ? "You heard even the smallest change, %s"
+                          : ts.st.done == STAIR_CAP ? "Changes of %s were still too small to hear"
+                                                    : "You heard changes down to %s";
+        snprintf(line, sizeof line, say, th);
         centred(136, line, 15, HINT, 330);
     }
     if (ts.st.trials_late)
-        snprintf(line, sizeof line, "%d trials \xc2\xb7 %d%% right after the first %d reversals", ts.st.trials,
-                 (int)lround(100.0 * ts.st.right_late / ts.st.trials_late), STAIR_REV_BIG);
+        snprintf(line, sizeof line, "%d trials \xc2\xb7 %d%% right once it settled", ts.st.trials,
+                 (int)lround(100.0 * ts.st.right_late / ts.st.trials_late));
     else
         snprintf(line, sizeof line, "%d trials", ts.st.trials);
     centred(166, line, 15, DIM, 330);
-    const char *why = ts.st.done == STAIR_FLOOR   ? ts.m->kind == MODE_WORD ? "Right at the hardest gain: try more words"
-                                                                            : "Right at the hardest gain: try a finer level"
-                      : ts.st.done == STAIR_CAP   ? ts.m->kind == MODE_WORD ? "Not heard at the easiest gain: try fewer words"
-                                                                            : "Not heard at the easiest gain: try pink noise or fewer bands"
-                      : ts.st.done == STAIR_LONG  ? "Stopped at the most trials a run takes"
-                      : ts.st.done == STAIR_GOING ? "Ended early: the threshold is a rough one"
+    const char *why = ts.st.done == STAIR_FLOOR   ? ts.m->kind == MODE_WORD ? "You heard the smallest change: try more words"
+                                                                            : "You heard the smallest change: try a finer level"
+                      : ts.st.done == STAIR_CAP   ? ts.m->kind == MODE_WORD ? "Missed even the biggest change: try fewer words"
+                                                                            : "Missed even the biggest change: try pink noise or fewer bands"
+                      : ts.st.done == STAIR_LONG  ? "Stopped at the trial limit"
+                      : ts.st.done == STAIR_GOING ? "Ended early: the score is a rough one"
                                                   : "";
     if (*why) centred(190, why, 15, DIM, 330);
-    snprintf(line, sizeof line, "Material: %s", ts.song_name);
+    snprintf(line, sizeof line, "Played: %s", ts.song_name);
     centred(214, line, 15, DIM, 330);
     footer("Centre: run again \xc2\xb7 Return: leave");
 }
@@ -265,7 +269,7 @@ static void draw(void) {
             else snprintf(line, sizeof line, "It was %s", what);
             centred(below + 4, line, 15, TEXT, 340);
         }
-        snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
+        snprintf(line, sizeof line, "Progress %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
         if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
         if (!ts.menu) centred(below + 28, line, 15, DIM, 330);
         if (ts.menu) menu_draw(MENU_ROW, MENU, ts.msel, &ts.vol);
@@ -365,7 +369,7 @@ int train_main(int argc, char **argv) {
     ts.nchoice = mode_choices(ts.m, ts.choice);
     LOG("train: %s, %s", ts.m->title, ts.m->level);
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
-    else if (next_excerpt()) run_start(), vol_init(&ts.vol);
+    else if (help_first(help_key(ts.m)) && next_excerpt()) run_start(), vol_init(&ts.vol);
     for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
         if (e.kind == 'v') input(&e);
     ts.dirty = 1;

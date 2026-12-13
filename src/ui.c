@@ -23,12 +23,9 @@ void header(const char *title, const char *sub, int bright) {
 
 void footer(const char *hint) { centred(HINT_Y, hint, 15, HINT, 290); }
 
-void popup(const char *msg) {
-    /* msg's words wrapped to the box (a \n breaks a line too), three lines at most */
-    enum { PX = 17, LINE = PX + 7, W = 290, PAD = 16 };
-    char lines[3][160];
+int wrap(const char *msg, int px, int w, char (*lines)[160], int max) {
     int n = 0;
-    for (const char *s = msg; *s && n < 3;) {
+    for (const char *s = msg; *s && n < max;) {
         size_t len = 0, fit = 0;
         char try[160];
         while (s[len] && s[len] != '\n') {
@@ -37,14 +34,22 @@ void popup(const char *msg) {
             while (s[end] && s[end] != ' ' && s[end] != '\n') ++end;
             if (end >= sizeof try) break;
             memcpy(try, s, end), try[end] = 0;
-            if (fit && text_w(try, PX) > W - 2 * PAD) break;
+            if (fit && text_w(try, px) > w) break;
             fit = len = end;
         }
         if (!fit) fit = len = strcspn(s, "\n") < sizeof try - 1 ? strcspn(s, "\n") : sizeof try - 1;
-        snprintf(lines[n++], sizeof lines[0], "%.*s", (int)fit, s);
+        snprintf(lines[n++], 160, "%.*s", (int)fit, s);
         s += len;
         while (*s == ' ' || *s == '\n') ++s;
     }
+    return n;
+}
+
+void popup(const char *msg) {
+    /* msg's words wrapped to the box (a \n breaks a line too), three lines at most */
+    enum { PX = 17, LINE = PX + 7, W = 290, PAD = 16 };
+    char lines[3][160];
+    int n = wrap(msg, PX, W - 2 * PAD, lines, 3);
     int h = n * LINE + 2 * PAD - 7, x = (VIEW_W - W) / 2, y = (VIEW_H - h) / 2 - 10;
     fill(x - 2, y - 2, W + 4, h + 4, ACCENT);
     fill(x, y, W, h, BOX);

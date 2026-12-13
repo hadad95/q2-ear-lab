@@ -4,6 +4,7 @@
 #include "bands.h"
 #include "earlab.h"
 #include "fix.h"
+#include "help.h"
 #include "history.h"
 #include "loud.h"
 #include "results.h"
@@ -985,6 +986,38 @@ static void check_theme(void) {
     unsetenv("Q2_POPUP");
 }
 
+/* How it works: every topic has its pages, every mode its help, and each is shown once */
+static void check_help(void) {
+    int pages = 1;
+    for (int i = 0; i < HELP_COUNT; ++i) {
+        pages &= HELP[i].n >= 1 && HELP[i].n <= HELP_PAGES && *HELP[i].title && *HELP[i].sub;
+        for (int k = 0; k < HELP[i].n; ++k) /* eight lines of about 30 characters on the screen */
+            pages &= *HELP[i].page[k].head && strlen(HELP[i].page[k].body) <= 220;
+    }
+    CHECK(pages && help_find(HELP_INTRO) && help_find(HELP_INTRO)->n == 4);
+    int every = 1;
+    for (int i = 0; i < MODE_COUNT; ++i) every &= !!help_find(help_key(&MODES[i]));
+    CHECK(every && help_find("fixit") && help_find("graph") && help_find("listen") && !help_find("bogus"));
+    CHECK(!strcmp(help_key(mode_find("dip3")), "dip") && !strcmp(help_key(mode_find("peakoct")), "peak"));
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/" HELP_FILE, app_dir);
+    unlink(path);
+    CHECK(!help_seen(HELP_INTRO) && !help_seen("dip"));
+    CHECK(help_mark(HELP_INTRO) && help_mark("dip") && help_mark("dip"));
+    CHECK(help_seen(HELP_INTRO) && help_seen("dip") && !help_seen("peak") && !help_seen("di"));
+    char *f = file_get(path, 0);
+    CHECK(f && !strcmp(f, "intro\ndip\n")); /* each once */
+    free(f);
+    put("q2-addon.caps", "screen audio2 volume player pages");
+    ask("Q2SPOT/1\n50\tmenu\n");
+    CHECK(strstr(reply, "list\thowto\tHow it works\t"));
+    ask("Q2SPOT/1\n51\thowto\n");
+    CHECK(strstr(reply, "screen\thelp\tGetting started\t") && strstr(reply, "\tintro\t") && strstr(reply, "\tfixit\t") &&
+          strstr(reply, "\tlisten\t"));
+    ask("Q2SPOT/1\n52\tabout\n");
+    CHECK(strstr(reply, "info\t\tListening level\t"));
+}
+
 int main(void) {
     snprintf(dir, sizeof dir, "/tmp/earlab-check.XXXXXX");
     if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
@@ -1013,6 +1046,7 @@ int main(void) {
     check_page2();
     check_results();
     check_rest();
+    check_help();
     check_theme();
     if (!fails) {
         char cmd[PATH_N];

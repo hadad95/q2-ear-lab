@@ -34,7 +34,8 @@ The page lists:
 | **Hear a graph** | Curve shapes to hear (V, U, bass shelf, a peak, a tilt) against flat. Practice, no score. |
 | **A/B check** | Flat against test EQs, matched in loudness. |
 | **Results** | Each level you've run: its last and best threshold, a progress chart, and your hardest bands or words. |
-| **About** | The version and the research basis. |
+| **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
+| **About** | The version, the controls, the listening level and the research basis. |
 
 ### In a run
 
@@ -59,6 +60,7 @@ In `/mnt/mmc/.earlab/`:
 | File | Holds |
 |---|---|
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
+| `seen.txt` | Which help pages have been shown, so each shows by itself only once |
 | `material.txt` | The material chosen on the Sound source row |
 | `earlab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
