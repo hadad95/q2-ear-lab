@@ -1,4 +1,4 @@
-/* Fix it's grid and score (fix.h). */
+/* Spot and fix the EQ change: its grid and score (fix.h). */
 #include "fix.h"
 #include <math.h>
 

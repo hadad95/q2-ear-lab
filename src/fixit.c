@@ -1,4 +1,4 @@
-/* Fix it ($Q2_URI "fixit", PLAN.md mode 5). B holds a hidden peak or dip, an octave wide, plus the
+/* Spot and fix ($Q2_URI "fixit", PLAN.md mode 5). B holds a hidden peak or dip, an octave wide, plus the
  * listener's own filter. Centre steps through Frequency, Gain and Check; the wheel sets the one
  * chosen; Play/Pause switches A and B, so the listener makes B sound like A. Check scores what's
  * left (fix.h) and shows the hidden change; Centre gives the next. Every attempt goes in the
@@ -7,6 +7,7 @@
 #include "earlab.h"
 #include "fix.h"
 #include "history.h"
+#include "modes.h"
 #include "run.h"
 #include "sound.h"
 #include "source.h"
@@ -148,7 +149,7 @@ static void field(int x, int w, int on, const char *name, const char *value) {
 
 static void draw_result(void) {
     char line[320];
-    header("Result", "Fix it", 1);
+    header("Result", FIXIT_TITLE, 1);
     if (!fs.tries) {
         centred(92, "No attempts", 28, TEXT, 320);
     } else {
@@ -170,12 +171,12 @@ static void draw(void) {
     if (fs.state == F_RESULT) {
         draw_result();
     } else if (fs.state == F_NOTHING) {
-        header("Fix it", "", 0);
+        header(FIXIT_TITLE, "", 0);
         centred(150, fs.note, 15, HINT, 330);
         footer("Return: leave");
     } else {
         snprintf(line, sizeof line, "attempt %d \xc2\xb7 make B sound like A", fs.tries + (fs.state == F_ADJUST));
-        header("Fix it", line, 0);
+        header(FIXIT_TITLE, line, 0);
         double cf = fix_hz(fs.k), cg = fs.g;
         if (fs.state == F_SCORED) { /* the hidden change grey, what's left of it in the accent */
             preset_t hidden = { 1, { fs.hidden } };

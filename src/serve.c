@@ -149,7 +149,7 @@ static void when_text(const char *iso, char *out, size_t n) {
         snprintf(out, n, "%.20s", iso);
 }
 
-static const char *level_title(const level_sum_t *l) { return l->m ? l->m->title : "Fix it"; }
+static const char *level_title(const level_sum_t *l) { return l->m ? l->m->title : FIXIT_TITLE; }
 
 /* "results": each level run, with its last and best */
 static void results_page(rep_t *r) {
@@ -247,7 +247,7 @@ static void menu(rep_t *r) {
     row(r, "list", "peaks", "Find the peak", "Which range was turned up?", "");
     row(r, "list", "dips", "Find the dip", "Which range was turned down? Harder", "");
     row(r, "list", "words", "Name the change", "Warmer? Brighter? Boxy? Pick the word", "");
-    row(r, "screen", "fixit", "Fix it", "Undo a hidden change with your own EQ", "");
+    row(r, "screen", "fixit", FIXIT_TITLE, "A hidden peak or dip: undo it with your own EQ", "");
     row(r, "screen", "listen", "Hear a graph", "Hear how EQ curves sound, no score", "graph");
     row(r, "screen", "listen", "A/B check", "Switch between flat and a test EQ", "");
     const results_t *res = results();

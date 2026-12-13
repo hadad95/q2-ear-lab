@@ -22,6 +22,9 @@ typedef struct {
     int word[MODE_BANDS_MAX]; /* MODE_WORD: the words (words.h), fc, label, q and octaves unused */
 } drill_t;
 
+/* mode 5's name: it has no staircase, so no place in MODES */
+#define FIXIT_TITLE "Spot and fix the EQ change"
+
 extern const drill_t MODES[];
 extern const int MODE_COUNT;
 const drill_t *mode_find(const char *key); /* 0 when there's none */

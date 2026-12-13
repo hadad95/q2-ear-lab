@@ -76,7 +76,7 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
    - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); Ear Lab's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
    - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.
    - Only words whose range the excerpt reveals are asked about (a peak's octave at least, a shelf's side of its frequency).
-5. **Fix it.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported: the correction undoes a change the app made up, so it says nothing about the user's IEMs, and Attune has no way to import an APO file.
+5. **Spot and fix the EQ change.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported: the correction undoes a change the app made up, so it says nothing about the user's IEMs, and Attune has no way to import an APO file.
    - The hidden change: a peak or dip of 6, 9 or 12 dB, Q 1.41, at a sixth-of-an-octave step from 63 Hz to 8 kHz that the excerpt reveals. The correction is a peak filter of the same Q, its frequency on the same grid (31 Hz to 16 kHz) and its gain in 0.5 dB steps up to ±12 dB, so a perfect fix is possible. B plays both, matched in loudness again after each change.
    - Centre steps through Frequency, Gain and Check; on Check, the wheel goes back to Frequency.
    - The score: the RMS of the combined response from 31 Hz to 16 kHz against the hidden change's own, as the share removed. "Fixed" means at most a quarter left (a sixth of an octave off, or 2 dB short, still counts; half an octave off doesn't). The end of a run shows the average share removed and how many were fixed. In the history: band and gain are the hidden change's; answer is the correction and the error left; correct is fixed.
@@ -99,7 +99,7 @@ After each answer, show whether it was right, the true answer, and the curve.
 - **Per band:** which bands are hardest for you, after enough trials (8 of a band or word), ranked by the share right.
 - **History:** progress over time per mode, shown as a simple chart.
 - **Where:** the page's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
-- **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Fix it's runs show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
+- **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Runs of Spot and fix the EQ change show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
 - **Storage:** `/mnt/mmc/.ear-lab/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
 - **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. Ear Lab's own levels are its own.
 
@@ -112,7 +112,7 @@ After each answer, show whether it was right, the true answer, and the curve.
   - the BS.1770 loudness, against the standard's test signals or published reference values;
   - the staircase's convergence, on a simulated listener with a known threshold;
   - the band-energy check, on synthetic signals;
-  - the Fix it scoring;
+  - the Spot and fix the EQ change scoring;
   - the history CSV.
 - **On the device:** develop in WSL with the repos in the Linux filesystem. Install by copying `.ear-lab/` to the card. Read `/mnt/mmc/.ear-lab/ear-lab.log`, which logs start, caps, decode results, skips and errors, capped in size. Test on the release-firmware Q2: card apps don't need dev firmware.
 - **Timing:** confirm on the device that A/B switching is click-free, and that decoding plus two filter paths never underruns. Log any ALSA underruns.
@@ -129,7 +129,7 @@ After each answer, show whether it was right, the true answer, and the curve.
    - The run is the page's **A/B check** row (`listen`). The wheel picks a test EQ: first *No change (B = A)*, so any click at the switch is heard alone, then peaks, a dip and shelves. The match's gains are on screen, and every decode, match, skip, underrun and clip is in the log with its time.
 2. **Peaks (modes 1 and 2).** The staircase, the answer UI, feedback, the band-energy check, and per-run results. Done when a run gives a stable threshold, with two runs in a row landing within one step.
 3. **Dips and Name the change (modes 3 and 4).** Ear Lab's word table.
-4. **Fix it and Hear a graph (modes 5 and 6).**
+4. **Spot and fix the EQ change and Hear a graph (modes 5 and 6).**
 5. **Results and polish.** History and its chart, the per-band breakdown, the About page with the research list, theme colours from `Q2_POPUP`, an icon, the break reminder, handling for missing caps and full cards.
    - The icon: `pane.png` only, a white peak on clear, for Home's Shortcut pane (Split shows it; without it, the Games icon). Library → Apps rows show no icon, so `icon.png` would never be seen.
    - A full card: a trial the history can't save says so on the screen, and in the log.

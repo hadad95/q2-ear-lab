@@ -30,7 +30,7 @@ The page lists:
 | **Find the peak** | Find the band that's boosted: 3 bands, the 10 octave bands, or the third-octave bands of the lows, mids or highs. |
 | **Find the dip** | The same with cuts, which are much harder to hear. |
 | **Name the change** | Warmer, brighter, more air, boxy, sibilant…: which word? Four levels, from 4 words to 9 boosts or 8 cuts. |
-| **Fix it** | A hidden peak or dip is applied: undo it with your own filter. Scored on the error left. |
+| **Spot and fix the EQ change** | A hidden peak or dip is applied: find it, then undo it with your own EQ. Scored on the error left. |
 | **Hear a graph** | Curve shapes to hear (V, U, bass shelf, a peak, a tilt) against flat. Practice, no score. |
 | **A/B check** | Flat against test EQs, matched in loudness. |
 | **Results** | Each level you've run: its last and best threshold, a progress chart, and your hardest bands or words. |
@@ -98,7 +98,7 @@ make check      # host checks under ASan and UBSan
 make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
 ```
 
-- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, Fix it's scoring, the history CSV and results read back from it, and the break reminder.
+- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the history CSV and results read back from it, and the break reminder.
 - `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output into ALSA's file output.
 
 ## Credits

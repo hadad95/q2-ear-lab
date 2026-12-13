@@ -1,7 +1,7 @@
 /* Progress ($Q2_URI "chart", $Q2_CONTEXT a level's key, or "fixit"): a level's runs from the
  * history, oldest on the left, as a line: the threshold in dB (lower is better: the axis runs
- * from the mode's easiest gain at the top to its hardest at the bottom), or Fix it's share of the
- * error removed (higher is better). A silent screen: the music plays on. Return leaves. */
+ * from the mode's easiest gain at the top to its hardest at the bottom), or, for Spot and fix, the share of
+ * the error removed (higher is better). A silent screen: the music plays on. Return leaves. */
 #include "earlab.h"
 #include "results.h"
 #include "run.h"
@@ -43,8 +43,8 @@ static void draw(const level_sum_t *l) {
         return;
     }
     snprintf(t, sizeof t, "%s", l->m ? l->m->level : "How much you fixed");
-    header(l->m ? l->m->title : "Fix it", t, 0);
-    /* the axis: a drill's gains from its floor (better, at the bottom) to its cap; Fix it 0-100% */
+    header(l->m ? l->m->title : FIXIT_TITLE, t, 0);
+    /* the axis: a drill's gains from its floor (better, at the bottom) to its cap; Spot and fix 0-100% */
     double lo = l->m ? l->m->rules.floor : 0, hi = l->m ? l->m->rules.cap : 1, step = l->m ? 3 : 0.25;
     for (double g = lo; g <= hi + 1e-9; g += step) {
         int y = y_of(g, lo, hi);

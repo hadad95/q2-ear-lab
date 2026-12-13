@@ -744,7 +744,7 @@ static void check_words(void) {
     CHECK(!strcmp(t, "1.26 kHz"));
 }
 
-/* Fix it's score: a perfect fix leaves nothing (the cookbook's peaks at +g and -g, same fc and Q,
+/* Spot and fix, the score: a perfect fix leaves nothing (the cookbook's peaks at +g and -g, same fc and Q,
  * are each other's inverse), no fix leaves it all, the wrong sign doubles it; a near fix scores
  * near; the grid covers the hidden range */
 static void check_fix(void) {
@@ -816,12 +816,12 @@ static void check_results(void) {
     strcat(csv, "2023-11-14T22:13:20,2023-11-14T22:13:20,nomode,x,1000,3,1,1000,1,x\n"); /* a mode unknown here */
     sim_run(csv, sizeof csv, "peakoct", 1700003600, (listener_t){ 0.1, 4, 1.5, 22 }, -1, &b);
     sim_run(csv, sizeof csv, "dip3", 1700007200, (listener_t){ 1.0 / 3, 8, 1.5, 23 }, 7, &c); /* ended early */
-    /* Fix it: a 9 dB peak, 2.61 dB RMS, with 0.65 left: three quarters removed; and one made worse */
+    /* Spot and fix: a 9 dB peak, 2.61 dB RMS, with 0.65 left: three quarters removed; and one made worse */
     strcat(csv, "2023-11-15T01:00:00,2023-11-15T01:00:10,fixit,octave,2000,9,1.41,\"1782 Hz -9.0 dB, 0.65 dB left\",1,pink noise\n");
     strcat(csv, "2023-11-15T01:00:00,2023-11-15T01:00:40,fixit,octave,250,-6,1.41,\"8000 Hz +6.0 dB, 9.99 dB left\",0,pink noise\n");
     CHECK(results_parse(csv, &r) && r.n == 3);
     const level_sum_t *oct = results_find(&r, "peakoct"), *dip = results_find(&r, "dip3"), *fix = results_find(&r, FIXIT_KEY);
-    CHECK(oct && dip && fix && &r.level[0] == oct && &r.level[2] == fix); /* the modes' order, Fix it last */
+    CHECK(oct && dip && fix && &r.level[0] == oct && &r.level[2] == fix); /* the modes' order, Spot and fix last */
     /* replayed, the thresholds are the runs' own */
     CHECK(oct && oct->runs == 2 && NEAR(oct->run[0].value, stair_threshold(&a), 1e-9) &&
           NEAR(oct->run[1].value, stair_threshold(&b), 1e-9) && oct->run[0].trials == a.trials &&
@@ -868,7 +868,7 @@ static void check_results(void) {
     CHECK(strstr(reply, want));
     ask("Q2SPOT/1\n41\tresults\n");
     CHECK(strstr(reply, "list\tlevel\tFind the peak\t10 octave bands \xc2\xb7 last ") && strstr(reply, "\tpeakoct\t") &&
-          strstr(reply, "list\tlevel\tFix it\tlast 38%") && strstr(reply, "\tdip3\t"));
+          strstr(reply, "list\tlevel\t" FIXIT_TITLE "\tlast 38%") && strstr(reply, "\tdip3\t"));
     ask("Q2SPOT/1\n42\tlevel\tpeakoct\n");
     CHECK(strstr(reply, "screen\tchart\tProgress\t") && strstr(reply, "info\t\tBest\t") && strstr(reply, "list\thardest\tHardest bands\tHardest: ") &&
           strstr(reply, " Nov "));
@@ -921,7 +921,7 @@ static void check_page2(void) {
     ask("Q2SPOT/1\n20\tmenu\n");
     CHECK(strstr(reply, "list\tmaterial\tSound source\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
           strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tFind the peak\t") &&
-          strstr(reply, "screen\tfixit\tFix it\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
+          strstr(reply, "screen\tfixit\t" FIXIT_TITLE "\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
           strstr(reply, "\tgraph\t\n"));
     ask("Q2SPOT/1\n21\tpeaks\n");
     CHECK(strstr(reply, "screen\ttrain\tLow, mid or high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&

@@ -35,8 +35,8 @@ const help_t HELP[] = {
       { "Name the change",
         "B sounds different in a way one word describes: warmer, brighter, boxy\xe2\x80\xa6 Pick the word "
         "that fits best." } } },
-    { "fixit", "Fix it", "Undoing a hidden change", 1, {
-      { "Fix it",
+    { "fixit", FIXIT_TITLE, "Finding and undoing a hidden change", 1, {
+      { FIXIT_TITLE,
         "B has a hidden peak or dip. Use your own EQ to undo it, until B sounds like A. Centre moves "
         "between frequency, gain and Check." } } },
     { "graph", "Hear a graph", "What EQ curves sound like", 1, {

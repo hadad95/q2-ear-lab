@@ -86,7 +86,7 @@ static void band_add(level_sum_t *l, const char *name, int right) {
     l->band[i].n++, l->band[i].right += right;
 }
 
-/* The run being read: its level, and its staircase replayed or Fix it's shares summed. */
+/* The run being read: its level, and its staircase replayed or, for Spot and fix, the shares summed. */
 typedef struct {
     level_sum_t *l;
     char run[32];
@@ -127,7 +127,7 @@ static int parse(src_t *src, results_t *r) {
         g.trials++, g.right += right;
         if (l->m) {
             if (!g.st.done) stair_answer(&g.st, right);
-        } else { /* Fix it: the share removed, from the hidden change and the error left */
+        } else { /* Spot and fix: the share removed, from the hidden change and the error left */
             band_t h = { F_PK, atof(f[C_BAND]), atof(f[C_GAIN]), FIX_Q };
             preset_t p = { 1, { h } };
             const char *left = strstr(f[C_ANSWER], ", ");
@@ -138,7 +138,7 @@ static int parse(src_t *src, results_t *r) {
         band_add(l, f[C_BAND], right);
     }
     run_close(&g);
-    /* the modes' order, Fix it last (static: about 100 KB) */
+    /* the modes' order, Spot and fix last (static: about 100 KB) */
     static results_t sorted;
     memset(&sorted, 0, sizeof sorted);
     for (int i = 0; i <= MODE_COUNT; ++i) {

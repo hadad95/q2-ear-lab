@@ -1,6 +1,6 @@
 /* Results (PLAN.md, Results): history.csv read back. A run's threshold is not stored: its answers
  * are replayed through its mode's staircase (stair.c is deterministic), so the trials stay the one
- * record. Fix it's runs score the share of the error removed. Per band (or word): how often right,
+ * record. Spot and fix runs score the share of the error removed. Per band (or word): how often right,
  * which shows the hardest after enough trials. */
 #ifndef RESULTS_H
 #define RESULTS_H
@@ -13,8 +13,8 @@
 
 typedef struct {
     char when[20];        /* the run's start, as history.csv has it: 2026-12-13T14:05:00 */
-    double value;         /* the threshold in dB (magnitude), or Fix it's share removed (0-1); < 0 none */
-    int trials, right, done; /* done: STAIR_ (Fix it: STAIR_GOING) */
+    double value;         /* the threshold in dB (magnitude), or, for Spot and fix, the share removed (0-1); < 0 none */
+    int trials, right, done; /* done: STAIR_ (Spot and fix: STAIR_GOING) */
 } run_sum_t;
 
 typedef struct {
@@ -23,7 +23,7 @@ typedef struct {
 } band_sum_t;
 
 typedef struct {
-    const drill_t *m;     /* 0 for Fix it */
+    const drill_t *m;     /* 0 for Spot and fix */
     const char *key;      /* the drill's key, or FIXIT_KEY */
     int runs;             /* all of them; the latest RESULTS_RUNS in run[], oldest first */
     run_sum_t run[RESULTS_RUNS];
@@ -36,7 +36,7 @@ typedef struct {
     level_sum_t level[24];
 } results_t;
 
-/* history.csv read into r: the levels in the modes' order, Fix it last, only those with runs.
+/* history.csv read into r: the levels in the modes' order, Spot and fix last, only those with runs.
  * 0 when there's no history. */
 int results_read(results_t *r);
 /* the same from text (the checks) */

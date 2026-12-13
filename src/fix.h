@@ -1,4 +1,4 @@
-/* Fix it (PLAN.md, mode 5): the hidden change, the listener's correction, and the score: the RMS
+/* Spot and fix (PLAN.md, mode 5): the hidden change, the listener's correction, and the score: the RMS
  * of their combined response, in dB, over log-spaced frequencies from 31.25 Hz to 16 kHz, against
  * the hidden change's own. Frequencies on a grid of sixths of an octave about 1 kHz, gains in
  * half dB, so a perfect fix is on the grid. */
