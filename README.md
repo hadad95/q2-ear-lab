@@ -12,12 +12,12 @@ It is built on published listener-training research, mainly Harman's (see [Resea
 
 ## Install
 
-1. Download `earlab.zip` from the [releases](https://github.com/hadad95/q2-earlab/releases), or build it (below).
-2. Copy the `.earlab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.earlab/`.
+1. Download `ear-lab.zip` from the [releases](https://github.com/hadad95/q2-ear-lab/releases), or build it (below).
+2. Copy the `.ear-lab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.ear-lab/`.
 
 Then, on the Q2, open **Library → Apps → Ear Lab**.
 
-To update, copy the new `.earlab` folder over the old one, without deleting the old one first: your history is in it.
+To update, copy the new `.ear-lab` folder over the old one, without deleting the old one first: your history is in it.
 
 ## Using it
 
@@ -55,14 +55,14 @@ Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with small
 
 ## Files on the card
 
-In `/mnt/mmc/.earlab/`:
+In `/mnt/mmc/.ear-lab/`:
 
 | File | Holds |
 |---|---|
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `seen.txt` | Which help pages have been shown, so each shows by itself only once |
 | `material.txt` | The material chosen on the Sound source row |
-| `earlab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
+| `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis
 
@@ -86,7 +86,7 @@ You need clang, lld, make, zip and a host C compiler, plus curl, tar, dpkg-deb a
 ```sh
 sudo apt install clang lld make zip curl dpkg squashfs-tools
 tools/sysroot.sh    # once: the Q2's libraries from Q2 Pod 2.0.0, in ~/.cache/q2/sysroot
-make                # builds dist/.earlab/ and dist/earlab.zip
+make                # builds dist/.ear-lab/ and dist/ear-lab.zip
 ```
 
 `make` fetches FFmpeg 4.2's headers the first time (`tools/ffmpeg.sh`).

@@ -1,4 +1,4 @@
-/* The break reminder's count (run.h): listening time across runs, in tmp_dir/q2-earlab.session
+/* The break reminder's count (run.h): listening time across runs, in tmp_dir/q2-ear-lab.session
  * as "<start> <last>", seconds on the monotonic clock, which runs on across processes until the Q2
  * restarts. On the host, $EARLAB_CLOCK_S moves the clock on, for the checks. */
 #include "earlab.h"
@@ -16,7 +16,7 @@ static long long now_s(void) {
 
 static long long brk_start, brk_last, brk_saved; /* seconds on the monotonic clock, which runs on
                                                   * across processes until the Q2 restarts */
-static void brk_path(char *p, size_t n) { snprintf(p, n, "%s/q2-earlab.session", tmp_dir); }
+static void brk_path(char *p, size_t n) { snprintf(p, n, "%s/q2-ear-lab.session", tmp_dir); }
 
 static void brk_save(void) {
     char p[PATH_N], t[48];

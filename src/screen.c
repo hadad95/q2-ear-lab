@@ -59,7 +59,7 @@ int screen_open(void) {
         var.yres, var.xres_virtual, var.yres_virtual, var.yoffset, fix.line_length, fix.smem_len);
 
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
-    snprintf(sock_path, sizeof sock_path, "%s/q2-earlab.input.sock", tmp_dir);
+    snprintf(sock_path, sizeof sock_path, "%s/q2-ear-lab.input.sock", tmp_dir);
     snprintf(addr.sun_path, sizeof addr.sun_path, "%s", sock_path);
     sock = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     unlink(sock_path);

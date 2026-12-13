@@ -40,7 +40,7 @@ int song_file(const char *name) {
 }
 
 void card_root(char *out, size_t n) {
-    /* the card's root is the app folder's parent: /mnt/mmc/.earlab -> /mnt/mmc */
+    /* the card's root is the app folder's parent: /mnt/mmc/.ear-lab -> /mnt/mmc */
     snprintf(out, n, "%s", app_dir);
     char *slash = strrchr(out, '/');
     if (slash && slash != out) *slash = 0;

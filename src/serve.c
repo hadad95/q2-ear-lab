@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.0 (src/serve.c). */
 /* The page's server: Ear Lab's lists over Q2SPOT/1 (q2-pod docs/librespot.md) on
- * tmp_dir/q2-earlab.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
+ * tmp_dir/q2-ear-lab.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
  * The socket handling and Q2SPOT/1's framing are adapted from q2-videos' serve.c. */
 #include "earlab.h"
 #include "help.h"
@@ -476,7 +476,7 @@ int serve_main(void) {
     sigaction(SIGTERM, &sa, 0), sigaction(SIGINT, &sa, 0);
     signal(SIGPIPE, SIG_IGN);
     prctl(PR_SET_PDEATHSIG, SIGTERM); /* the launcher gone: end as on its TERM */
-    if (snprintf(addr.sun_path, sizeof addr.sun_path, "%s/q2-earlab.browse.sock", tmp_dir) >=
+    if (snprintf(addr.sun_path, sizeof addr.sun_path, "%s/q2-ear-lab.browse.sock", tmp_dir) >=
         (int)sizeof addr.sun_path)
         return 1;
     unlink(addr.sun_path);

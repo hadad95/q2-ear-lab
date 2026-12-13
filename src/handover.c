@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.0 (src/handover.c). */
 /* The sound's handover with Q2 Pod for an audio=2 run (q2-pod docs/internals.md, A game that
- * switches the sound): "game" in tmp_dir/q2-earlab.audio takes it, Q2 Pod answering with the
+ * switches the sound): "game" in tmp_dir/q2-ear-lab.audio takes it, Q2 Pod answering with the
  * output device and, on Bluetooth or USB, the volume; "music", written once the PCM is closed,
  * gives it back, and Q2 Pod removes the file then. */
 #include "earlab.h"
@@ -20,7 +20,7 @@ float bt_gain(int v) { /* q2-groovebox's curve */
     return (float)(v < 50 ? 2 * v : 18 * v - 800) / 1000;
 }
 
-static void audio_path(char *path) { snprintf(path, PATH_N, "%s/q2-earlab.audio", tmp_dir); }
+static void audio_path(char *path) { snprintf(path, PATH_N, "%s/q2-ear-lab.audio", tmp_dir); }
 
 int sound_answer(const char *text, char *dev, int n, int *gain) {
     char d[64] = "", v[16] = "";
@@ -64,7 +64,7 @@ void sound_give(void) {
 
 void volume_ask(const char *text) {
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-earlab.volume", tmp_dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.volume", tmp_dir);
     file_put(path, text, strlen(text), 0);
 }
 
@@ -79,8 +79,8 @@ int player_pause(void) {
     free(st);
     if (!playing) return 1;
     snprintf(seq, sizeof seq, "%llx", (unsigned long long)mono_ms());
-    snprintf(path, sizeof path, "%s/q2-earlab.player", tmp_dir);
-    snprintf(done, sizeof done, "%s/q2-earlab.player.done", tmp_dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.player", tmp_dir);
+    snprintf(done, sizeof done, "%s/q2-ear-lab.player.done", tmp_dir);
     int n = snprintf(body, sizeof body, "%s\npause\n", seq);
     if (!file_put(path, body, (size_t)n, 0)) return LOG("player: can't ask for a pause"), 0;
     size_t sl = strlen(seq);

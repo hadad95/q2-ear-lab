@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.0 (src/main.c). */
-/* Ear Lab's binary: "q2-earlab serve DIR", run's, serves the page; with $Q2_URI set, Q2 Pod
+/* Ear Lab's binary: "q2-ear-lab serve DIR", run's, serves the page; with $Q2_URI set, Q2 Pod
  * is running it for a screen row. */
 #include "earlab.h"
 #include <stdlib.h>

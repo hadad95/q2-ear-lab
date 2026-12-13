@@ -12,7 +12,7 @@
 
 #define FILE_MAX (1u << 20)
 
-char app_dir[256] = "/mnt/mmc/.earlab", tmp_dir[256] = "/tmp";
+char app_dir[256] = "/mnt/mmc/.ear-lab", tmp_dir[256] = "/tmp";
 
 void paths_init(const char *dir) {
     if (dir && *dir && strlen(dir) < sizeof app_dir) strcpy(app_dir, dir);
@@ -77,7 +77,7 @@ long long mono_ms(void) {
     return t.tv_sec * 1000ll + t.tv_nsec / 1000000;
 }
 
-/* The lock on tmp_dir/q2-earlab.screen that a full-screen run holds while it is up, so the server
+/* The lock on tmp_dir/q2-ear-lab.screen that a full-screen run holds while it is up, so the server
  * knows the page is silent for a reason. Kept until the process ends, and the kernel drops it then. */
 static int run_fd = -1;
 
@@ -85,7 +85,7 @@ void run_hold(void) {
     char path[PATH_N];
     int got = 0;
     if (run_fd >= 0) close(run_fd), run_fd = -1;
-    snprintf(path, sizeof path, "%s/q2-earlab.screen", tmp_dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.screen", tmp_dir);
     run_fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0666);
     for (int i = 0; run_fd >= 0 && !got && i < 20; ++i) {
         got = !flock(run_fd, LOCK_EX | LOCK_NB);
@@ -96,7 +96,7 @@ void run_hold(void) {
 
 int run_held(void) {
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-earlab.screen", tmp_dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.screen", tmp_dir);
     int fd = open(path, O_RDWR | O_CLOEXEC);
     if (fd < 0) return 0;
     int held = flock(fd, LOCK_SH | LOCK_NB) && errno == EWOULDBLOCK;

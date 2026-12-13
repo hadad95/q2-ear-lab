@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.0 (src/log.c). */
-/* app_dir/earlab.log: start, caps, EQ requests and answers, errors. The Q2's release firmware has
+/* app_dir/ear-lab.log: start, caps, EQ requests and answers, errors. The Q2's release firmware has
  * no shell, so this file, read off the card, is how the app is debugged on the device. Each line
  * is one write() in append mode, so a crash loses nothing written before it (a power cut can). */
 #include "earlab.h"
@@ -16,7 +16,7 @@ void logf_(const char *fmt, ...) {
     time_t now = time(0);
     struct tm tm;
     va_list ap;
-    snprintf(path, sizeof path, "%s/earlab.log", app_dir);
+    snprintf(path, sizeof path, "%s/ear-lab.log", app_dir);
     if (!stat(path, &st) && st.st_size > LOG_MAX) {
         snprintf(old, sizeof old, "%s.1", path);
         rename(path, old);

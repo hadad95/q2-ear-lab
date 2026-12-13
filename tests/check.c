@@ -91,7 +91,7 @@ static void check_menu(void) {
 
 static void check_log(void) {
     char path[PATH_N], *s;
-    snprintf(path, sizeof path, "%s/earlab.log", dir);
+    snprintf(path, sizeof path, "%s/ear-lab.log", dir);
     unlink(path);
     LOG("hello %d", 42);
     CHECK((s = file_get(path, 0)) && strstr(s, "] hello 42\n"));
@@ -103,14 +103,14 @@ static void check_log(void) {
     LOG("after");
     struct stat st;
     CHECK(!stat(path, &st) && st.st_size < LOG_MAX);
-    snprintf(path, sizeof path, "%s/earlab.log.1", dir);
+    snprintf(path, sizeof path, "%s/ear-lab.log.1", dir);
     CHECK(!stat(path, &st) && st.st_size > LOG_MAX);
 }
 
 /* The server itself: a child serving the socket, asked over it as Q2 Pod asks. */
 static void check_socket(void) {
     struct sockaddr_un a = { .sun_family = AF_UNIX };
-    CHECK(snprintf(a.sun_path, sizeof a.sun_path, "%s/q2-earlab.browse.sock", dir) < (int)sizeof a.sun_path);
+    CHECK(snprintf(a.sun_path, sizeof a.sun_path, "%s/q2-ear-lab.browse.sock", dir) < (int)sizeof a.sun_path);
     unlink(a.sun_path);
     setenv("EARLAB_IDLE_MS", "1500", 1);
     pid_t pid = fork();
@@ -164,7 +164,7 @@ static pid_t fake_pod(const char *answer) {
     pid_t pid = fork();
     if (pid) return pid;
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-earlab.audio", dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.audio", dir);
     for (long long end = mono_ms() + 3000; mono_ms() < end; usleep(20000)) {
         char *s = file_get(path, 0);
         if (s && !strcmp(s, "game\n") && answer) file_put(path, answer, strlen(answer), 0);
@@ -190,7 +190,7 @@ static void check_handover(void) {
     waitpid(pod, &status, 0);
     CHECK(WIFEXITED(status) && !WEXITSTATUS(status));
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-earlab.audio", dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.audio", dir);
     CHECK(access(path, F_OK)); /* Q2 Pod removed it: the music has the sound */
 }
 
@@ -209,19 +209,19 @@ static void check_songs(void) {
           !song_file(".hidden.flac") && !song_file("flac"));
     song_name("/mnt/mmc/Music/Some Song.flac", root, sizeof root);
     CHECK(!strcmp(root, "Some Song"));
-    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.earlab");
+    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.ear-lab");
     card_root(root, sizeof root);
     CHECK(!strcmp(root, "/mnt/mmc"));
     snprintf(app_dir, sizeof app_dir, "%s", dir);
 
     /* a card: songs at three depths, and what must be left out */
-    static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".earlab", "LOST.DIR", "FOUND.000",
+    static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".ear-lab", "LOST.DIR", "FOUND.000",
                                         "Music/A/Deep/1", "Music/A/Deep/1/2", "Music/A/Deep/1/2/3", "Music/A/Deep/1/2/3/4",
                                         "Music/A/Deep/1/2/3/4/5", "Music/A/Deep/1/2/3/4/5/6", "Music/A/Deep/1/2/3/4/5/6/7" };
     for (size_t i = 0; i < sizeof DIRS / sizeof *DIRS; ++i) mk(DIRS[i], 1);
     static const char *const SONG[] = { "top.flac", "Music/a.mp3", "Music/b.m4a", "Music/A/c.opus", "Music/A/Deep/d.wv" };
     for (size_t i = 0; i < sizeof SONG / sizeof *SONG; ++i) mk(SONG[i], 0);
-    static const char *const NOT[] = { "Music/cover.jpg", ".earlab/x.flac", "LOST.DIR/y.flac", "FOUND.000/z.mp3",
+    static const char *const NOT[] = { "Music/cover.jpg", ".ear-lab/x.flac", "LOST.DIR/y.flac", "FOUND.000/z.mp3",
                                        "Music/.hidden.flac", "Music/A/Deep/1/2/3/4/5/6/7/too-deep.flac" };
     for (size_t i = 0; i < sizeof NOT / sizeof *NOT; ++i) mk(NOT[i], 0);
     snprintf(root, sizeof root, "%s/card", dir);
@@ -887,7 +887,7 @@ static void check_rest(void) {
     char clock[32];
     unsetenv("EARLAB_CLOCK_S");
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-earlab.session", dir);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.session", dir);
     unlink(path);
     break_begin();
     CHECK(!break_due());
@@ -946,7 +946,7 @@ static void check_page2(void) {
     snprintf(req, sizeof req, "Q2SPOT/1\n25\tfolders\t%s/card\n", dir);
     ask(req);
     CHECK(strstr(reply, "action\tmatdir\tUse this folder\tcard\t") && strstr(reply, "list\tfolders\tMusic\t") &&
-          !strstr(reply, "LOST.DIR") && !strstr(reply, ".earlab") && !strstr(reply, "FOUND.000"));
+          !strstr(reply, "LOST.DIR") && !strstr(reply, ".ear-lab") && !strstr(reply, "FOUND.000"));
     snprintf(req, sizeof req, "Q2SPOT/1\n26\tmatdir\t%s/card/Music\n", dir);
     ask(req);
     material_get(&m);
@@ -1039,7 +1039,7 @@ static void check_help(void) {
 }
 
 int main(void) {
-    snprintf(dir, sizeof dir, "/tmp/earlab-check.XXXXXX");
+    snprintf(dir, sizeof dir, "/tmp/ear-lab-check.XXXXXX");
     if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
     setenv("EARLAB_TMP", dir, 1);
     paths_init(dir);

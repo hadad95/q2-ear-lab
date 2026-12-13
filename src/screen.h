@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.0 (src/screen.h). */
 /* The full-screen run's screen and input: Q2 Pod's framebuffer and the datagrams on
- * tmp_dir/q2-earlab.input.sock (q2-pod docs/internals.md, Card games), and what the runs draw with. */
+ * tmp_dir/q2-ear-lab.input.sock (q2-pod docs/internals.md, Card games), and what the runs draw with. */
 #ifndef SCREEN_H
 #define SCREEN_H
 #include <stddef.h>

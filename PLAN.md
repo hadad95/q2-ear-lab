@@ -4,7 +4,7 @@ A Q2 Pod card app that trains you to hear and name changes in frequency response
 
 It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: thresholds in dB, at a stated frequency resolution and percentage correct. The research basis is listed in the README and on the app's About page.
 
-Repo `q2-earlab`, app id `earlab`, card folder `.earlab/`, binary `q2-earlab`.
+Repo `q2-ear-lab`, app id `ear-lab`, card folder `.ear-lab/`, binary `q2-ear-lab`.
 
 ## Working rules for this project
 
@@ -33,7 +33,7 @@ Each design decision below points to one of these. Don't add claims the sources 
 
 Read before relying on any detail: Pod's `docs/librespot.md` (the card app API) and `docs/internals.md` (Card apps, Q2 Shelf / Card games). Also read the q2-attune repo: its DSP code, full-screen UI, input handling, `run` launcher and logging.
 
-- **Manifest `q2app`:** `name=Ear Lab`, `row=library`, `wifi=0`, `audio=2`, `player=1`, as Attune's. Training needs the sound to itself. With `audio=2` (internals, "A game that switches the sound") a run pauses Pod's player (`player=1`), then writes `game` to `/tmp/q2-earlab.audio`; Pod stops the queue keeping its place, and answers in the same file with the output device (`plughw:0,0`, `plug:bluealsa`, or `usb`) and, on Bluetooth or USB, the volume. At the end the run closes its PCM and writes `music`, and the queue comes back paused where it was; a crash or Return held gives it back the same way. (`audio=1` was the first choice, but it stops the player and leaves it stopped after the run.) Volume goes through `/tmp/q2-earlab.volume`; Pod holds it to the user's Maximum volume itself.
+- **Manifest `q2app`:** `name=Ear Lab`, `row=library`, `wifi=0`, `audio=2`, `player=1`, as Attune's. Training needs the sound to itself. With `audio=2` (internals, "A game that switches the sound") a run pauses Pod's player (`player=1`), then writes `game` to `/tmp/q2-ear-lab.audio`; Pod stops the queue keeping its place, and answers in the same file with the output device (`plughw:0,0`, `plug:bluealsa`, or `usb`) and, on Bluetooth or USB, the volume. At the end the run closes its PCM and writes `music`, and the queue comes back paused where it was; a crash or Return held gives it back the same way. (`audio=1` was the first choice, but it stops the player and leaves it stopped after the run.) Volume goes through `/tmp/q2-ear-lab.volume`; Pod holds it to the user's Maximum volume itself.
 - **Page:** the main list, served over Q2SPOT/1. Its `screen` rows start full-screen training runs. Input arrives as datagrams.
 - **Decoding:** in the process, with the Q2's own FFmpeg 4.2 libraries (libavformat, libavcodec, libswresample), as Attune's `sound.c` does, resampled to stereo at 48 kHz: Attune's rate, and the rate BS.1770 specifies its K-weighting at. Phase 0 confirmed under qemu, against Pod 2.0.0's libraries (libavcodec 58.54.100), that FLAC (44.1 and 96 kHz), MP3, AAC, ALAC, Opus, Vorbis and WavPack files decode (`tests/q2_decoders.c`); APE and DSD decoders are present too. There is no libopus, only FFmpeg's own Opus decoder. Missing formats are skipped and logged, never shown as an error mid-session.
 - **Memory:** the excerpt is held as s16 (20 s of stereo at 48 kHz is 3.8 MB; float would be 7.7 MB) and converted a block at a time. The heap stays under 8 MB, as Attune's preview does, checked under qemu.
@@ -44,7 +44,7 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 
 ## Program material
 
-- **Sources**, chosen on the page's Sound source row and kept in `.earlab/material.txt` until changed:
+- **Sources**, chosen on the page's Sound source row and kept in `.ear-lab/material.txt` until changed:
   - **Library:** random tracks from the whole card (the default), or from a folder the user picks in a folder browser ("Use this folder"). Hidden and system folders are left out. A saved folder that is gone or off the card falls back to the whole card.
   - **Last song played:** the song Pod's player has playing or paused, read before the run takes the sound.
   - **Pink noise:** the easiest material, offered for beginners. Made in the app, no file.
@@ -100,7 +100,7 @@ After each answer, show whether it was right, the true answer, and the curve.
 - **History:** progress over time per mode, shown as a simple chart.
 - **Where:** the page's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
 - **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Fix it's runs show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
-- **Storage:** `/mnt/mmc/.earlab/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
+- **Storage:** `/mnt/mmc/.ear-lab/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
 - **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. Ear Lab's own levels are its own.
 
 ## Stack and testing
@@ -114,7 +114,7 @@ After each answer, show whether it was right, the true answer, and the curve.
   - the band-energy check, on synthetic signals;
   - the Fix it scoring;
   - the history CSV.
-- **On the device:** develop in WSL with the repos in the Linux filesystem. Install by copying `.earlab/` to the card. Read `/mnt/mmc/.earlab/earlab.log`, which logs start, caps, decode results, skips and errors, capped in size. Test on the release-firmware Q2: card apps don't need dev firmware.
+- **On the device:** develop in WSL with the repos in the Linux filesystem. Install by copying `.ear-lab/` to the card. Read `/mnt/mmc/.ear-lab/ear-lab.log`, which logs start, caps, decode results, skips and errors, capped in size. Test on the release-firmware Q2: card apps don't need dev firmware.
 - **Timing:** confirm on the device that A/B switching is click-free, and that decoding plus two filter paths never underruns. Log any ALSA underruns.
 
 ## Phases
@@ -136,7 +136,7 @@ After each answer, show whether it was right, the true answer, and the curve.
 6. **First use and help.** What a first-time listener needs, on the Q2 itself.
    - **Getting started:** four short pages (A and B, answering, your score, volume) shown once, before the first run of any kind.
    - **Each mode's page:** a few lines on what changes and what to listen for, shown the first time that mode is opened (Find the peak's levels share one page, as do Find the dip's and Name the change's).
-   - Both stay on the page's **How it works** list, each a screen. What has been shown is kept in `.earlab/seen.txt`.
+   - Both stay on the page's **How it works** list, each a screen. What has been shown is kept in `.ear-lab/seen.txt`.
    - **Listening guidance:** a comfortable level, like everyday listening, kept the same each time; Pod's EQ is off during a run. On Getting started's volume page and an About row.
    - **Plainer run screens:** "Progress 3 of 8" for the reversals, and the result as "You heard changes down to 4.5 dB".
    - No excerpt is loaded ahead of time: a run loads one when it starts, and "Loading…" covers it.
@@ -145,7 +145,7 @@ After each answer, show whether it was right, the true answer, and the curve.
    - **No change** is an answer on every trial, a wide button under the others, so it never gives a no-change trial away. On a real trial it counts as wrong.
    - A no-change trial doesn't move the staircase or count toward Progress. It goes in the history with the band `none` and gain 0, and Results skips it when it replays a run.
    - The result screen shows "No-change trials: spotted 3 of 4", and a tip when fewer than half were spotted.
-8. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
+8. **Release.** A GitHub release zip that packs `.ear-lab/q2-ear-lab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 
 ## Open questions
 
