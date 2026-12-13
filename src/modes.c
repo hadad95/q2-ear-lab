@@ -4,6 +4,7 @@
  * Every number here is a starting value, to be tuned by testing on the Q2. */
 #include "modes.h"
 #include "words.h"
+#include "earlab.h"
 #include <string.h>
 
 #define OCT { 31.25, 62.5, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 }
@@ -55,6 +56,10 @@ const drill_t MODES[] = {
       { W_LESS_RUMBLE, W_THINNER, W_CLEARER, W_LESS_PRESENCE, W_SMOOTHER, W_LESS_SIBILANT, W_LESS_AIR, W_DARKER } },
 };
 const int MODE_COUNT = sizeof MODES / sizeof *MODES;
+
+int catch_next(unsigned *seed, int done, int last) {
+    return done > 0 && !last && rand_next(seed) % CATCH_EVERY == 0;
+}
 
 const drill_t *mode_find(const char *key) {
     for (int i = 0; key && i < MODE_COUNT; ++i)

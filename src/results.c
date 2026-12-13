@@ -114,6 +114,7 @@ static int parse(src_t *src, results_t *r) {
     memset(r, 0, sizeof *r);
     for (int n; (n = record(src, f, sizeof *f));) {
         if (n < FIELDS || !strcmp(f[C_RUN], "run")) continue; /* the head, or a broken line */
+        if (!strcmp(f[C_BAND], CATCH_BAND)) continue; /* a no-change trial: the staircase never saw it */
         level_sum_t *l = level_of(r, f[C_MODE], f[C_LEVEL]);
         if (!l) continue;
         if (l != g.l || strcmp(g.run, f[C_RUN])) { /* a new run */

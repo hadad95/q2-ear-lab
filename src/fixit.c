@@ -159,7 +159,7 @@ static void draw_result(void) {
                  fs.tries == 1 ? "" : "s", fs.fixed);
         centred(166, line, 15, DIM, 340);
     }
-    snprintf(line, sizeof line, "Material: %s", fs.song_name);
+    snprintf(line, sizeof line, "Played: %s", fs.song_name);
     centred(214, line, 15, DIM, 330);
     footer("Centre: run again \xc2\xb7 Return: leave");
 }

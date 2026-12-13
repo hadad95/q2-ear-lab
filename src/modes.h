@@ -28,4 +28,14 @@ const drill_t *mode_find(const char *key); /* 0 when there's none */
 /* The answer's choices: the bands' labels, the words, or Peak and Dip; how many. */
 int mode_choices(const drill_t *m, const char **label);
 
+/* No-change trials (PLAN.md, phase 7): now and then B is A, to catch guessing. "No change" is an
+ * answer on every trial; on a real one it counts as wrong. A no-change trial doesn't move the
+ * staircase, and goes in the history with the band CATCH_BAND and gain 0. */
+#define CATCH_EVERY 8 /* about one trial in this many */
+#define CATCH_BAND "none"
+#define CATCH_LABEL "No change"
+/* 1 when the next trial is a no-change one: never the first (done: trials so far), never two in
+ * a row (last: the last one was). */
+int catch_next(unsigned *seed, int done, int last);
+
 #endif

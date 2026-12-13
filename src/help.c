@@ -8,11 +8,11 @@
 const help_t HELP[] = {
     { HELP_INTRO, "Getting started", "A and B, answering, your score, volume", 4, {
       { "A and B",
-        "A is the music as it is. B has a change. Play/Pause switches between them at the same spot. "
+        "A is the music as it is. B usually has a change. Play/Pause switches between them at the same spot. "
         "They're always equally loud, so listen to the tone, not the volume." },
       { "Answering",
-        "Turn the wheel to pick, press Centre to answer. A right answer makes the next change smaller, "
-        "a wrong one makes it bigger. Getting about 7 in 10 right is normal." },
+        "Turn the wheel to pick, press Centre to answer. Hear no difference? Answer No change. A right "
+        "answer makes the next change smaller, a wrong one bigger. About 7 in 10 right is normal." },
       { "Your score",
         "It's the smallest change you can hear, in dB. Smaller is better. A training ends by itself "
         "once your score settles." },

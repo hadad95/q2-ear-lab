@@ -786,7 +786,24 @@ static void sim_run(char *csv, size_t room, const char *key, time_t start, liste
         stair_answer(st, right);
         history_row(&r, row, sizeof row);
         strncat(csv, row, room - strlen(csv) - 1);
+        if (t % 5 == 2) { /* a no-change trial after it, answered with a band: Results must skip it */
+            trial_rec_t c = { start, start + t * 20 + 10, m->csv_mode, m->csv_level, CATCH_BAND, 0, 0, ans, 0, "pink noise" };
+            history_row(&c, row, sizeof row);
+            strncat(csv, row, room - strlen(csv) - 1);
+        }
     }
+}
+
+/* No-change trials: never the first, never two in a row, about one in CATCH_EVERY */
+static void check_catch(void) {
+    unsigned seed = 7;
+    int last = 0, n = 0, twice = 0, first = 0;
+    for (int t = 0; t < 80000; ++t) {
+        int c = catch_next(&seed, t % 40, last);
+        first |= c && t % 40 == 0, twice |= c && last, n += c, last = c;
+    }
+    double share = n / 80000.0; /* 1/8 of the trials after a real one: 1/9 */
+    CHECK(!first && !twice && share > 0.10 && share < 0.12);
 }
 
 static void check_results(void) {
@@ -821,6 +838,9 @@ static void check_results(void) {
     CHECK(!strncmp(t, "\xe2\x88\x92", 3) || !strcmp(t, "none"));
     if (fix) results_text(fix, &fix->run[0], t, sizeof t);
     CHECK(!strcmp(t, "38%"));
+    int named = 0;
+    for (int i = 0; oct && i < oct->nbands; ++i) named |= !strcmp(oct->band[i].name, CATCH_BAND);
+    CHECK(!named); /* no-change trials rank no band */
     CHECK(oct && oct->band[0].n < BAND_ENOUGH && !results_hardest(oct, (const band_sum_t *[RESULTS_BANDS]){ 0 }, RESULTS_BANDS));
     /* a history past file_get's 1 MiB is read whole, a character at a time: the same runs again
      * and again (each copy a run of its own, as the level changes between them) */
@@ -1047,6 +1067,7 @@ int main(void) {
     check_results();
     check_rest();
     check_help();
+    check_catch();
     check_theme();
     if (!fails) {
         char cmd[PATH_N];

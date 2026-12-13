@@ -47,7 +47,7 @@ The page lists:
 | `<` and `>` | Volume |
 | Return | Pause: resume, play from the start, or end |
 
-A run pauses your music and plays a 20 s excerpt from the middle of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
+A run pauses your music and plays a 20 s excerpt from the middle of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. Now and then (about one trial in 8) B is the same as A: answer **No change**, which is on every trial. These trials catch guessing, don't move your score, and the result shows how many you spotted. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
 
 Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
 

@@ -140,7 +140,12 @@ After each answer, show whether it was right, the true answer, and the curve.
    - **Listening guidance:** a comfortable level, like everyday listening, kept the same each time; Pod's EQ is off during a run. On Getting started's volume page and an About row.
    - **Plainer run screens:** "Progress 3 of 8" for the reversals, and the result as "You heard changes down to 4.5 dB".
    - No excerpt is loaded ahead of time: a run loads one when it starts, and "Loading…" covers it.
-7. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
+7. **No-change trials.** To catch guessing, as listening tests do.
+   - In Peak or dip?, Find the peak, Find the dip and Name the change, about one trial in 8 (`CATCH_EVERY`) leaves B the same as A: never the first trial, never two in a row.
+   - **No change** is an answer on every trial, a wide button under the others, so it never gives a no-change trial away. On a real trial it counts as wrong.
+   - A no-change trial doesn't move the staircase or count toward Progress. It goes in the history with the band `none` and gain 0, and Results skips it when it replays a run.
+   - The result screen shows "No-change trials: spotted 3 of 4", and a tip when fewer than half were spotted.
+8. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 
 ## Open questions
 
