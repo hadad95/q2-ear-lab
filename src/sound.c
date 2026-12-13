@@ -40,6 +40,7 @@ static volatile int running, cfg_new, side, on, restarts;
 static volatile unsigned underruns, clips;
 static volatile float gain = 1;
 static char error[96];
+static int open_err; /* pcm_open's last failure, so the screen can say what to do about a busy output */
 
 static void flush_denormals(void) {
 #if defined(__mips__)
@@ -125,6 +126,28 @@ static void *out_thread(void *arg) {
     return 0;
 }
 
+/* Who holds a busy "plughw:C,D", for the log: its stream's state and owner from /proc/asound, which
+ * any user may read, and the owner's command line. */
+static void pcm_holder(const char *dev) {
+    int card = 0, d = 0;
+    char path[96], *st, *cmd = 0;
+    if (sscanf(dev, "plughw:%d,%d", &card, &d) != 2) return;
+    snprintf(path, sizeof path, "/proc/asound/card%d/pcm%dp/sub0/status", card, d);
+    if (!(st = file_get(path, 0))) return LOG("output: %s: no %s", dev, path);
+    char *own = strstr(st, "owner_pid"), *state = strstr(st, "state:");
+    int pid = own ? atoi(strchr(own, ':') ? strchr(own, ':') + 1 : own) : 0;
+    if (pid > 0) {
+        size_t n = 0;
+        snprintf(path, sizeof path, "/proc/%d/cmdline", pid);
+        if ((cmd = file_get(path, &n)))
+            for (size_t i = 0; i + 1 < n; ++i)
+                if (!cmd[i]) cmd[i] = ' ';
+    }
+    LOG("output: %s is held: %.*s, owner pid %d (%s)", dev, state ? (int)strcspn(state, "\n") : 6,
+        state ? state : "state?", pid, cmd && *cmd ? cmd : "unknown");
+    free(st), free(cmd);
+}
+
 static int pcm_open(void) {
     char usb[16];
     const char *dev = strcmp(device, "usb") ? device : usb_device(usb);
@@ -133,7 +156,8 @@ static int pcm_open(void) {
     setenv("LIBASOUND_THREAD_SAFE", "0", 1);
     for (int i = 0; i < (jack ? 20 : 50) && (err = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, 0)); ++i)
         pcm = 0, usleep(100000);
-    if (err) return LOG("output: can't open %s: %s", dev, snd_strerror(err)), 0;
+    open_err = err;
+    if (err) return LOG("output: can't open %s: %s", dev, snd_strerror(err)), err == -EBUSY ? pcm_holder(dev) : (void)0, 0;
     for (int i = 0; (err = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
                                               2, AB_RATE, 1, 4 * PERIOD * 1000000ll / AB_RATE)) ==
                         -EBUSY &&
@@ -151,7 +175,13 @@ int play_start(const short *lr, int loop, const ab_cfg_t *cfg) {
     *error = 0, side = 0, on = 1, cfg_new = 0, restarts = 0, underruns = clips = 0;
     ab_init(&ab, lr, loop, cfg);
     play_gain(gain_level);
-    if (!pcm_open()) return snprintf(error, sizeof error, "Can't open the output"), 0;
+    /* busy: Q2 Pod's player still holds it, as after a queue played to its end; playing and pausing
+     * a song lets it go (q2-pod's take stops a finished queue without freeing the output) */
+    if (!pcm_open())
+        return snprintf(error, sizeof error, "%s",
+                        open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
+                                           : "Can't open the output"),
+               0;
     running = 1;
     if (pthread_create(&out_th, 0, out_thread, 0)) return running = 0, play_stop(), 0;
     return 1;

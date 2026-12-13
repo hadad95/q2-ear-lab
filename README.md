@@ -4,6 +4,24 @@ Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains
 
 It is built on published listener-training research, mainly Harman's (see [Research basis](#research-basis)). It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: a threshold in dB, at a stated frequency resolution, at 70.7% correct.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: the 10 octave bands as buttons, 2 kHz chosen, No change under them, A and B above"></td>
+    <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: warmer was right, a peak at 300 Hz, its curve shown"></td>
+    <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: your own filter at 1.26 kHz, -7.5 dB, its curve, Frequency, Gain and Check"></td>
+    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, Curve 1 of 5, the wheel changes it"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, Test EQ 2 of 7, matched in loudness"></td>
+    <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
+    <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
+  </tr>
+</table>
+
+Drawn by Ear Lab's own code in the Q2's font, at the screen's 375 × 320, with example values.
+
 ## Requirements
 
 - A Shanling Q2 running Q2 Pod 2.0.0 or later. Ear Lab uses Pod's `screen`, `audio2`, `volume` and `player` features.

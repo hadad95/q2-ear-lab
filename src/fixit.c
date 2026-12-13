@@ -172,7 +172,7 @@ static void draw(void) {
         draw_result();
     } else if (fs.state == F_NOTHING) {
         header(FIXIT_TITLE, "", 0);
-        centred(150, fs.note, 15, HINT, 330);
+        note_draw(150, fs.note);
         footer("Return: leave");
     } else {
         snprintf(line, sizeof line, "attempt %d \xc2\xb7 make B sound like A", fs.tries + (fs.state == F_ADJUST));

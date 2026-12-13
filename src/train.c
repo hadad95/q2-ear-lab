@@ -288,7 +288,7 @@ static void draw(void) {
         draw_result();
     } else if (ts.state == T_NOTHING) {
         header(ts.m->title, ts.m->level, 0);
-        centred(150, ts.note, 15, HINT, 330);
+        note_draw(150, ts.note);
         footer("Return: leave");
     } else {
         snprintf(line, sizeof line, "%s \xc2\xb7 trial %d", ts.m->level, ts.st.trials + ts.catches + (ts.state == T_QUESTION));

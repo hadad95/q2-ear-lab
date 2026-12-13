@@ -45,6 +45,12 @@ int wrap(const char *msg, int px, int w, char (*lines)[160], int max) {
     return n;
 }
 
+void note_draw(int y, const char *msg) {
+    char lines[3][160];
+    int n = wrap(msg, 15, 320, lines, 3);
+    for (int i = 0; i < n; ++i) centred(y + i * 22, lines[i], 15, HINT, 330);
+}
+
 void popup(const char *msg) {
     /* msg's words wrapped to the box (a \n breaks a line too), three lines at most */
     enum { PX = 17, LINE = PX + 7, W = 290, PAD = 16 };

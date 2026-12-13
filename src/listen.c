@@ -43,6 +43,8 @@ static const shape_t SHAPES[] = {
 static const shape_t *TEST = CHECKS;
 static int TESTS = CHECKS_N;
 static const char *title = "A/B check", *who = "listen";
+/* what the wheel picks, by name: on the screen and in its footer */
+static const char *what = "Test EQ", *wheel = "Wheel: EQ \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
 
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
 static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
@@ -72,7 +74,7 @@ static void draw(void) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     header(title, ls.playing ? ls.src.name : "", 0);
     if (!ls.playing) {
-        centred(150, ls.note, 15, HINT, 320);
+        note_draw(150, ls.note);
         footer("Return: leave");
     } else {
         curve(&TEST[ls.test].p, !ls.b, 0, 0, 0);
@@ -80,11 +82,13 @@ static void draw(void) {
         side_box(VIEW_W - 40 - 140, ls.b, "B", "EQ");
         snprintf(line, sizeof line, "\xe2\x80\xb9 %s \xe2\x80\xba", TEST[ls.test].name);
         centred(208, line, 17, TEXT, 320);
+        snprintf(line, sizeof line, "%s %d of %d \xc2\xb7 the wheel changes it", what, ls.test + 1, TESTS);
+        centred(232, line, 15, HINT, 330);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
-        centred(236, line, 15, DIM, 320);
+        centred(256, line, 15, DIM, 320);
         if (ls.menu) menu_draw(MENU_ROW, MENU, ls.sel, &ls.vol);
-        footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : "Play/Pause: A or B \xc2\xb7 Return: menu");
+        footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : wheel);
     }
     if (ls.rest) break_draw();
     vol_draw(&ls.vol);
@@ -121,7 +125,7 @@ static int start_excerpt(void) {
     ls.b = 0;
     set_test(ls.test);
     if (!play_start(ls.src.ex.lr, ls.src.loop, &ls.cfg)) {
-        snprintf(why, sizeof why, "Can't play: %s", *play_error() ? play_error() : "the output didn't open");
+        snprintf(why, sizeof why, "%s", *play_error() ? play_error() : "Can't play: the output didn't open");
         note(why);
         return 0;
     }
@@ -184,7 +188,8 @@ int listen_main(int argc, char **argv) {
     memset(&ls, 0, sizeof ls);
     ls.vol.level = -1;
     const char *ctx = getenv("Q2_CONTEXT");
-    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph";
+    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph", what = "Curve",
+        wheel = "Wheel: curve \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
     source_init(&ls.src); /* before the sound is taken */
     if (!run_begin(who, argc, argv, &sound)) return 1;
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
