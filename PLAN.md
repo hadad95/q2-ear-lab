@@ -131,7 +131,7 @@ After each answer, show whether it was right, the true answer, and the curve.
 3. **Dips and Name the change (modes 3 and 4).** EQ Trainer's word table.
 4. **Fix it and Hear a graph (modes 5 and 6).**
 5. **Results and polish.** History and its chart, the per-band breakdown, the About page with the research list, theme colours from `Q2_POPUP`, an icon, the break reminder, handling for missing caps and full cards.
-   - The icon: `icon.png` (52 px) and `icon-40.png`, a white peak on a teal disc in the style of Pod's own, and `pane.png` (white on clear) for Home's Shortcut pane. Library → Apps rows show no icon.
+   - The icon: `pane.png` only, a white peak on clear, for Home's Shortcut pane (Split shows it; without it, the Games icon). Library → Apps rows show no icon, so `icon.png` would never be seen.
    - A full card: a trial the history can't save says so on the screen, and in the log.
 6. **Release.** A GitHub release zip that packs `.eqtrainer/q2-eqtrainer` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 

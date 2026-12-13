@@ -41,7 +41,7 @@ $(DIST)/q2app: card/q2app
 $(DIST)/run: card/run
 	@mkdir -p $(DIST)
 	cp $< $@ && chmod 755 $@
-ICONS = $(DIST)/icon.png $(DIST)/icon-40.png $(DIST)/pane.png
+ICONS = $(DIST)/pane.png # Home Shortcut pane art; Library → Apps rows show no icon
 $(DIST)/%.png: card/%.png
 	@mkdir -p $(DIST)
 	cp $< $@
