@@ -5,26 +5,27 @@
 #include "stair.h"
 
 #define MODE_BANDS_MAX 10
-enum { MODE_PEAKDIP, MODE_BAND };
+enum { MODE_PEAKDIP, MODE_BAND, MODE_WORD };
 
 typedef struct {
     const char *key;      /* the screen row's context, and the run's name in the log */
-    const char *title;    /* "Peak or dip?", "Which band: peaks" */
+    const char *title;    /* "Peak or dip?", "Which band: peaks", "Name the change" */
     const char *level;    /* "octave bands": the page's row and the result's line */
     const char *csv_mode, *csv_level; /* history.csv's mode and level */
     int kind;             /* MODE_ */
-    int sign;             /* +1: peaks only; 0: a peak or a dip, at random */
-    int n;                /* the bands a change can be in */
+    int sign;             /* +1: peaks only; -1: dips only; 0: a peak or a dip at random, or a word's own */
+    int n;                /* the bands a change can be in, or the words */
     double fc[MODE_BANDS_MAX];
     const char *label[MODE_BANDS_MAX];
     double q, octaves;    /* each change's Q, and its band's width for the band-energy check */
     stair_rules_t rules;
+    int word[MODE_BANDS_MAX]; /* MODE_WORD: the words (words.h), fc, label, q and octaves unused */
 } drill_t;
 
 extern const drill_t MODES[];
 extern const int MODE_COUNT;
 const drill_t *mode_find(const char *key); /* 0 when there's none */
-/* The answer's choices: the bands' labels, or Peak and Dip; how many. */
+/* The answer's choices: the bands' labels, the words, or Peak and Dip; how many. */
 int mode_choices(const drill_t *m, const char **label);
 
 #endif

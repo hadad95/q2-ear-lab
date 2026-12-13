@@ -1,5 +1,6 @@
-/* A training run ($Q2_URI "train", $Q2_CONTEXT the mode's key: PLAN.md, Modes 1 and 2). Each trial
- * adds a change to B, a peak (or a dip) in one of the mode's bands, at the staircase's gain; the
+/* A training run ($Q2_URI "train", $Q2_CONTEXT the mode's key: PLAN.md, Modes 1 to 4). Each trial
+ * adds a change to B, a peak or a dip in one of the mode's bands, or a word's change (words.h), at
+ * the staircase's gain; the
  * listener compares A and B with Play/Pause, picks an answer with the wheel and gives it with
  * Centre. The answer is shown with the change's curve; Centre goes on. Eight reversals end the run,
  * and its threshold is shown. Only a band the excerpt has enough energy in is asked about. */
@@ -9,6 +10,7 @@
 #include "run.h"
 #include "sound.h"
 #include "source.h"
+#include "words.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -31,7 +33,7 @@ static struct {
     int state, playing, b, menu, msel, dirty;
     int revealed[MODE_BANDS_MAX], nrev; /* the bands this excerpt can be asked about */
     int truth, sign, last;              /* the trial: its band, +1 peak or -1 dip; the band before */
-    double gain;                        /* the trial's, signed */
+    double gain, fc, q;                 /* the trial's: its gain, signed (a tilt's span), centre, Q */
     int sel, chosen, right;             /* the wheel's choice; the answer given, and whether right */
     int nchoice;
     const char *choice[MODE_BANDS_MAX];
@@ -50,8 +52,9 @@ static void note(const char *s) {
     draw();
 }
 
-/* the band [lo, hi] of band i */
+/* the band [lo, hi] of band (or word) i */
 static void band_span(int i, double *lo, double *hi) {
+    if (ts.m->kind == MODE_WORD) return word_span(ts.m->word[i], lo, hi);
     double half = pow(2, ts.m->octaves / 2);
     *lo = ts.m->fc[i] / half, *hi = ts.m->fc[i] * half;
 }
@@ -59,7 +62,7 @@ static void band_span(int i, double *lo, double *hi) {
 /* An excerpt that reveals enough of the mode's bands, playing; 0 when there's none. */
 static int next_excerpt(void) {
     char why[200];
-    int need = ts.m->kind == MODE_BAND ? 2 : 1;
+    int need = ts.m->kind == MODE_PEAKDIP ? 1 : 2;
     if (ts.playing) play_stop(), ts.playing = 0;
     for (int tries = 0; tries < EXCERPT_TRIES && !run_quit; ++tries) {
         if (!source_next(&ts.src, &run_quit, note, why, sizeof why)) return note(why), 0;
@@ -72,7 +75,7 @@ static int next_excerpt(void) {
                 ts.revealed[ts.nrev++] = i;
             } else {
                 size_t k = strlen(skipped);
-                snprintf(skipped + k, sizeof skipped - k, "%s%s (%.0f dB)", k ? ", " : "", ts.m->label[i],
+                snprintf(skipped + k, sizeof skipped - k, "%s%s (%.0f dB)", k ? ", " : "", ts.choice[i],
                          band_level(ts.src.thirds, lo, hi));
             }
         }
@@ -97,14 +100,21 @@ static void new_trial(void) {
     do k = ts.revealed[rand_next(&ts.src.seed) % (unsigned)ts.nrev];
     while (ts.nrev > 1 && k == ts.last);
     ts.truth = ts.last = k;
-    ts.sign = ts.m->sign ? ts.m->sign : rand_next(&ts.src.seed) & 1 ? 1 : -1;
-    ts.gain = ts.sign * ts.st.level;
-    ts.change = (preset_t){ 1, { { F_PK, ts.m->fc[k], ts.gain, ts.m->q } } };
+    if (ts.m->kind == MODE_WORD) {
+        const word_t *w = &WORD[ts.m->word[k]];
+        ts.sign = w->sign, ts.gain = w->sign * ts.st.level, ts.fc = w->fc, ts.q = w->q;
+        word_change(ts.m->word[k], ts.st.level, &ts.change);
+    } else {
+        ts.sign = ts.m->sign ? ts.m->sign : rand_next(&ts.src.seed) & 1 ? 1 : -1;
+        ts.gain = ts.sign * ts.st.level, ts.fc = ts.m->fc[k], ts.q = ts.m->q;
+        ts.change = (preset_t){ 1, { { F_PK, ts.fc, ts.gain, ts.q } } };
+    }
     long long t0 = mono_ms();
     ts.cfg = ab_config(ts.src.ex.lr, ts.src.loop, &ts.change, &ts.src.flat, ts.head, &match);
     ts.head = match.head_db;
-    LOG("train: trial %d: %.0f Hz %+.1f dB Q %.2f; gains A %.2f dB, B %.2f dB (%lld ms)", ts.st.trials + 1, ts.m->fc[k],
-        ts.gain, ts.m->q, match.a_db, match.b_db, mono_ms() - t0);
+    LOG("train: trial %d: %s%s%.0f Hz %+.1f dB Q %.2f; gains A %.2f dB, B %.2f dB (%lld ms)", ts.st.trials + 1,
+        ts.m->kind == MODE_WORD ? ts.choice[k] : "", ts.m->kind == MODE_WORD ? ": " : "", ts.fc, ts.gain, ts.q, match.a_db,
+        match.b_db, mono_ms() - t0);
     ts.b = 0, ts.state = T_QUESTION;
     ts.sel = ts.m->kind == MODE_BAND ? ts.nchoice / 2 : 0;
     if (ts.playing) play_side(0), play_config(&ts.cfg);
@@ -114,14 +124,16 @@ static void new_trial(void) {
 }
 
 static void answer(void) {
-    char ans[16];
+    char ans[32], band[32];
     ts.chosen = ts.sel;
     ts.right = ts.m->kind == MODE_PEAKDIP ? (ts.sel == 0) == (ts.sign > 0) : ts.sel == ts.truth;
     stair_answer(&ts.st, ts.right);
     if (ts.m->kind == MODE_PEAKDIP) snprintf(ans, sizeof ans, "%s", ts.sel ? "dip" : "peak");
+    else if (ts.m->kind == MODE_WORD) snprintf(ans, sizeof ans, "%s", ts.choice[ts.sel]);
     else snprintf(ans, sizeof ans, "%.6g", ts.m->fc[ts.sel]);
-    trial_rec_t t = { ts.run, time(0), ts.m->csv_mode, ts.m->csv_level, ts.m->fc[ts.truth], ts.gain, ts.m->q, ans,
-                      ts.right, ts.src.ex.path };
+    if (ts.m->kind == MODE_WORD) snprintf(band, sizeof band, "%s", ts.choice[ts.truth]);
+    else snprintf(band, sizeof band, "%.6g", ts.fc);
+    trial_rec_t t = { ts.run, time(0), ts.m->csv_mode, ts.m->csv_level, band, ts.gain, ts.q, ans, ts.right, ts.src.ex.path };
     history_add(&t);
     ts.state = T_FEEDBACK, ts.dirty = 1;
 }
@@ -146,20 +158,25 @@ static void pill(int x, int on, const char *s) {
     text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
 }
 
-static void chips(int y) {
-    int x0 = 22, x1 = VIEW_W - 22, gap = 4, n = ts.nchoice, w = (x1 - x0 - gap * (n - 1)) / n, h = 30;
+/* The choices from y, in one row of chips; the words in rows of three (or two, for four). The y
+ * under them. */
+static int chips(int y) {
+    int n = ts.nchoice, cols = ts.m->kind != MODE_WORD ? n : n == 4 ? 2 : 3;
+    int x0 = 22, x1 = VIEW_W - 22, gap = 4, w = (x1 - x0 - gap * (cols - 1)) / cols, h = cols < n ? 24 : 30;
     for (int i = 0; i < n; ++i) {
-        int x = x0 + i * (w + gap), px = n > 7 ? 13 : 15, truth;
+        int x = x0 + i % cols * (w + gap), px = cols > 7 ? 13 : 15, truth;
+        int yy = y + i / cols * (h + gap);
         truth = ts.m->kind == MODE_PEAKDIP ? (i == 0) == (ts.sign > 0) : i == ts.truth;
         pix bg = BOX, ink = TEXT;
         if (ts.state == T_QUESTION && i == ts.sel) bg = ACCENT, ink = ON_ACCENT;
         if (ts.state == T_FEEDBACK && truth) bg = ACCENT, ink = ON_ACCENT;
-        if (ts.state == T_FEEDBACK && i == ts.chosen && !ts.right) fill(x - 2, y - 2, w + 4, h + 4, TEXT), ink = TEXT;
-        fill(x, y, w, h, bg);
-        char fit[16];
+        if (ts.state == T_FEEDBACK && i == ts.chosen && !ts.right) fill(x - 2, yy - 2, w + 4, h + 4, TEXT), ink = TEXT;
+        fill(x, yy, w, h, bg);
+        char fit[32];
         text_fit(ts.choice[i], px, w - 2, fit, sizeof fit);
-        text_at(x + (w - text_w(fit, px)) / 2, y + (h - px) / 2 - 1, fit, px, ink);
+        text_at(x + (w - text_w(fit, px)) / 2, yy + (h - px) / 2 - 1, fit, px, ink);
     }
+    return y + (n + cols - 1) / cols * (h + gap);
 }
 
 /* band i as words: "2 kHz", "125 Hz", "Mid (1000 Hz)" */
@@ -171,9 +188,15 @@ static void freq_text(int i, char *out, size_t n) {
     else snprintf(out, n, "%s (%.0f Hz)", l, ts.m->fc[i]);
 }
 
-/* the trial's change as words: "a peak at 2 kHz, +9.0 dB" */
+/* the trial's change as words: "a peak at 2 kHz, +9.0 dB"; a word's, "warmer: a peak at 300 Hz, +6.0 dB" */
 static void change_text(char *out, size_t n) {
     char f[32], g[24];
+    if (ts.m->kind == MODE_WORD) {
+        char what[80];
+        word_text(ts.m->word[ts.truth], fabs(ts.gain), what, sizeof what);
+        snprintf(out, n, "%s: %s", ts.choice[ts.truth], what);
+        return;
+    }
     freq_text(ts.truth, f, sizeof f), db_text(ts.gain, g, sizeof g);
     snprintf(out, n, "%s at %s, %s", ts.sign > 0 ? "a peak" : "a dip", f, g);
 }
@@ -189,6 +212,7 @@ static void draw_result(void) {
     } else {
         db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
         if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
+        if (ts.m->kind == MODE_WORD) snprintf(th, sizeof th, "%.1f dB", round(t * 10) / 10); /* boosts and cuts */
         const char *head = ts.st.done == STAIR_FLOOR ? "%s or less" : ts.st.done == STAIR_CAP ? "Over %s" : "%s";
         snprintf(line, sizeof line, head, th);
         centred(86, line, 34, TEXT, 320);
@@ -201,8 +225,10 @@ static void draw_result(void) {
     else
         snprintf(line, sizeof line, "%d trials", ts.st.trials);
     centred(166, line, 13, DIM, 330);
-    const char *why = ts.st.done == STAIR_FLOOR   ? "Right at the hardest gain: try a finer level"
-                      : ts.st.done == STAIR_CAP   ? "Not heard at the easiest gain: try pink noise or fewer bands"
+    const char *why = ts.st.done == STAIR_FLOOR   ? ts.m->kind == MODE_WORD ? "Right at the hardest gain: try more words"
+                                                                            : "Right at the hardest gain: try a finer level"
+                      : ts.st.done == STAIR_CAP   ? ts.m->kind == MODE_WORD ? "Not heard at the easiest gain: try fewer words"
+                                                                            : "Not heard at the easiest gain: try pink noise or fewer bands"
                       : ts.st.done == STAIR_LONG  ? "Stopped at the most trials a run takes"
                       : ts.st.done == STAIR_GOING ? "Ended early: the threshold is a rough one"
                                                   : "";
@@ -224,21 +250,21 @@ static void draw(void) {
     } else {
         snprintf(line, sizeof line, "%s \xc2\xb7 trial %d", ts.m->level, ts.st.trials + (ts.state == T_QUESTION));
         header(ts.m->title, line, 0);
-        double f = ts.m->fc[ts.truth], db = ts.gain;
-        if (ts.state == T_FEEDBACK) curve(&ts.change, 0, &f, &db, 1);
+        double f = ts.fc, db = ts.gain;
+        if (ts.state == T_FEEDBACK) curve(&ts.change, 0, &f, &db, ts.m->kind != MODE_WORD); /* a shelf's has no peak */
         else curve(&(preset_t){ .n = 0 }, 1, 0, 0, 0); /* the change hidden till the answer */
         pill(VIEW_W / 2 - 96, !ts.b, "A  Flat");
         pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
-        chips(164);
+        int below = chips(ts.m->kind == MODE_WORD ? 160 : 164);
         if (ts.state == T_FEEDBACK && !ts.menu) {
             char what[96];
             change_text(what, sizeof what);
             if (ts.right) snprintf(line, sizeof line, "Right: %s", what);
             else snprintf(line, sizeof line, "It was %s", what);
-            centred(206, line, 15, TEXT, 330);
+            centred(below + 4, line, 15, TEXT, 340);
         }
         snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
-        if (!ts.menu) centred(232, line, 13, DIM, 330);
+        if (!ts.menu) centred(below + 28, line, 13, DIM, 330);
         if (ts.menu) {
             fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
             for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ts.msel, 0, MENU_ROW[i], 0, 0);

@@ -6,6 +6,7 @@
 #include "history.h"
 #include "loud.h"
 #include "modes.h"
+#include "words.h"
 #include "screen.h"
 #include "sound.h"
 #include <math.h>
@@ -618,7 +619,7 @@ static void check_bands(void) {
 
 static void check_history(void) {
     char path[PATH_N], row[1024], *s;
-    trial_rec_t t = { 1700000000, 1700000060, "band-peak", "octave", 1000, 9, 1.41, "2000", 0,
+    trial_rec_t t = { 1700000000, 1700000060, "band-peak", "octave", "1000", 9, 1.41, "2000", 0,
                       "/mnt/mmc/Music/Simon, Garfunkel/\"Boxer\".flac" };
     int n = history_row(&t, row, sizeof row);
     CHECK(n > 0 && row[n - 1] == '\n');
@@ -627,10 +628,10 @@ static void check_history(void) {
     snprintf(path, sizeof path, "%s/" HISTORY_FILE, dir);
     unlink(path);
     trial_rec_t u = t;
-    u.material = "pink noise", u.correct = 1, u.gain = -4.5;
+    u.material = "pink noise", u.correct = 1, u.gain = -4.5, u.mode = "name", u.band = "less air", u.answer = "darker";
     CHECK(history_add(&t) && history_add(&u));
     CHECK((s = file_get(path, 0)) && !strncmp(s, HISTORY_HEAD, strlen(HISTORY_HEAD)));
-    CHECK(s && strstr(s, ",-4.5,1.41,2000,1,pink noise\n") && !strstr(s + 1, HISTORY_HEAD));
+    CHECK(s && strstr(s, ",name,octave,less air,-4.5,1.41,darker,1,pink noise\n") && !strstr(s + 1, HISTORY_HEAD));
     int lines = 0;
     for (char *c = s; c && *c; ++c) lines += *c == '\n';
     CHECK(lines == 3);
@@ -674,13 +675,17 @@ static void check_material(void) {
 }
 
 /* each label names its centre (to 2%), centres rise, and every gain a run can reach is on the
- * small step's grid */
+ * small step's grid; a word level's words are distinct, and dips start easier than peaks */
 static void check_modes(void) {
     for (int i = 0; i < MODE_COUNT; ++i) {
         const drill_t *m = &MODES[i];
         const char *label[MODE_BANDS_MAX];
-        CHECK_QUIET(mode_find(m->key) == m && m->n <= MODE_BANDS_MAX && mode_choices(m, label) == (m->kind == MODE_BAND ? m->n : 2));
-        for (int k = 0; k < m->n; ++k) {
+        CHECK_QUIET(mode_find(m->key) == m && m->n <= MODE_BANDS_MAX && mode_choices(m, label) == (m->kind == MODE_PEAKDIP ? 2 : m->n));
+        for (int k = 0; m->kind == MODE_WORD && k < m->n; ++k) {
+            CHECK_QUIET(m->word[k] >= 0 && m->word[k] < WORDS && !strcmp(label[k], WORD[m->word[k]].word));
+            for (int j = 0; j < k; ++j) CHECK_QUIET(m->word[j] != m->word[k]);
+        }
+        for (int k = 0; m->kind != MODE_WORD && k < m->n; ++k) {
             char *end;
             double v = strtod(m->label[k], &end);
             if (end != m->label[k]) CHECK_QUIET(NEAR(v * (*end == 'k' ? 1000 : 1), m->fc[k], 0.02 * m->fc[k]));
@@ -692,6 +697,47 @@ static void check_modes(void) {
                     fmod(r->big, r->small) == 0);
     }
     CHECK(!mode_find("nothing") && !mode_find(0));
+    const drill_t *pk = mode_find("peakoct"), *dp = mode_find("dipoct");
+    CHECK(pk && dp && pk->sign == 1 && dp->sign == -1 && dp->rules.start > pk->rules.start && dp->rules.floor == pk->rules.floor);
+}
+
+/* The word table: every word's change bends the response its way where it says (a peak at fc, a
+ * shelf at its end, a tilt both ends), at the level asked; no two words make the same change;
+ * Attune's words keep Attune's filters. */
+static void check_words(void) {
+    double f[3] = { 20, 0, 20000 }, r[3];
+    for (int w = 0; w < WORDS; ++w) {
+        const word_t *d = &WORD[w];
+        preset_t p;
+        word_change(w, 6, &p);
+        f[1] = d->fc;
+        preset_response(&p, 48000, f, r, 3);
+        int s = d->sign;
+        if (d->type == F_PK) CHECK_QUIET(NEAR(r[1], 6 * s, 0.01) && fabs(r[0]) < 0.5);
+        if (d->type == F_LSC) CHECK_QUIET(NEAR(r[0], 6 * s, 0.3) && fabs(r[2]) < 0.1);
+        if (d->type == F_HSC) CHECK_QUIET(NEAR(r[2], 6 * s, 0.6) && fabs(r[0]) < 0.1);
+        if (d->type == W_TILT) CHECK_QUIET(NEAR(r[2] - r[0], 6 * s, 0.3) && fabs(r[1]) < 0.01);
+        double lo, hi;
+        word_span(w, &lo, &hi);
+        CHECK_QUIET(lo < hi && lo >= 20 && hi <= 20000 && (d->type == W_TILT || (lo <= d->fc && d->fc <= hi)));
+        if (d->type == F_PK) CHECK_QUIET(hi / lo >= 2 - 1e-9);
+        for (int v = 0; v < w; ++v)
+            CHECK_QUIET(strcmp(WORD[v].word, d->word) &&
+                        (WORD[v].type != d->type || WORD[v].fc != d->fc || WORD[v].q != d->q || WORD[v].sign != d->sign));
+    }
+    /* q2-attune's SLIDER: warmth PK 300 Hz Q 1, + warmer; air HSC 10 kHz Q 0.7; tilt 1 kHz Q 0.5 */
+    CHECK(WORD[W_WARMER].type == F_PK && WORD[W_WARMER].fc == 300 && WORD[W_WARMER].q == 1 && WORD[W_WARMER].sign > 0);
+    CHECK(WORD[W_MORE_AIR].type == F_HSC && WORD[W_MORE_AIR].fc == 10000 && WORD[W_MORE_AIR].q == 0.7);
+    CHECK(WORD[W_DARKER].type == W_TILT && WORD[W_DARKER].fc == 1000 && WORD[W_DARKER].q == 0.5 && WORD[W_DARKER].sign < 0);
+    char t[96];
+    word_text(W_WARMER, 6, t, sizeof t);
+    CHECK(!strcmp(t, "a peak at 300 Hz, +6.0 dB"));
+    word_text(W_LESS_AIR, 4.5, t, sizeof t);
+    CHECK(!strcmp(t, "a treble shelf from 10 kHz, \xe2\x88\x92" "4.5 dB"));
+    word_text(W_BRIGHTER, 3, t, sizeof t);
+    CHECK(!strcmp(t, "a tilt about 1 kHz, +3.0 dB"));
+    hz_text(1259.92, t, sizeof t);
+    CHECK(!strcmp(t, "1.26 kHz"));
 }
 
 static void check_page2(void) {
@@ -702,7 +748,13 @@ static void check_page2(void) {
     ask("Q2SPOT/1\n21\tpeaks\n");
     CHECK(strstr(reply, "screen\ttrain\t3 bands: low, mid, high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
           strstr(reply, "\tpeak3lo\t") && strstr(reply, "\tpeak3mid\t") && strstr(reply, "\tpeak3hi\t") &&
-          !strstr(reply, "peakdip"));
+          !strstr(reply, "peakdip") && !strstr(reply, "dip3"));
+    ask("Q2SPOT/1\n29\tdips\n");
+    CHECK(strstr(reply, "screen\ttrain\toctave bands\t\tdipoct\t") && strstr(reply, "\tdip3\t") &&
+          strstr(reply, "\tdip3hi\t") && !strstr(reply, "peak"));
+    ask("Q2SPOT/1\n30\twords\n");
+    CHECK(strstr(reply, "screen\ttrain\t4 words: tone\t\twords4\t") && strstr(reply, "\twordsdown\t") &&
+          !strstr(reply, "dip"));
     ask("Q2SPOT/1\n22\tmaterial\n");
     CHECK(strstr(reply, "action\tmat\tPink noise\t") && strstr(reply, "list\tfolders\tLibrary: a folder\t"));
     ask("Q2SPOT/1\n23\tmat\tnoise\n");
@@ -798,6 +850,7 @@ int main(void) {
     check_history();
     check_material();
     check_modes();
+    check_words();
     check_page2();
     check_theme();
     if (!fails) {

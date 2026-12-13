@@ -68,11 +68,14 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
 
 1. **Peak or dip?** One octave-wide band (Q 1.41, centred on one of the 8 octaves from 63 Hz to 8 kHz) is boosted or cut. Answer which one it is. The gain starts at ±12 dB and goes down to ±1.5 dB, in steps of 3 dB until the second reversal, then 1.5 dB.
 2. **Which band: peaks** (Harman's band identification). Flat against EQ; pick the band.
-   - The resolution is chosen per run, one row each under "Which band: peaks": 3 bands (low, mid, high: 125 Hz, 1 kHz, 8 kHz), the 10 octave bands (31 Hz to 16 kHz), or the 7 third-octave bands of one region (low 63–250 Hz, mid 500 Hz–2 kHz, high 4–16 kHz). When a run ends at the bottom of its gain range, the result suggests a finer level.
+   - The resolution is chosen per run, one row each under "Which band: peaks": 3 bands (low, mid, high: 125 Hz, 1 kHz, 8 kHz), the 10 octave bands (31 Hz to 16 kHz), or the 7 third-octave bands of one region (low 63–250 Hz, mid 500 Hz–2 kHz, high 2.5–10 kHz). When a run ends at the bottom of its gain range, the result suggests a finer level.
    - The gain starts at +12 dB and goes down to +3 dB, in steps of 3 dB until the second reversal, then 1.5 dB.
    - Q is 1.41 (about an octave) for the 3-band and octave levels and 4.32 (a third of an octave) for the third-octave levels.
-3. **Which band: dips.** The same task with cuts. Bücklein found dips much harder, so the levels start easier.
+3. **Which band: dips.** The same task with cuts, with the same five levels. Bücklein found dips much harder, so the gain starts at −15 dB, may go to −18 dB, and goes down to −3 dB as for peaks.
 4. **Name the change.** A change is applied, such as warmer, brighter, more air, boxy or sibilant, and you pick the word. Afterwards the frequency and the curve are shown. Its word-to-filter table is EQ Trainer's own, kept in one table in the code: it starts from Attune's slider words and filters (both ends of each: brighter/darker, fuller/thinner, warmer/clearer, more/less air…), so a word shared by both apps means the same filter, and adds words Attune has no slider for, such as boxy, nasal and sibilant (a boost). Each word's filter is a starting value, to be checked by ear.
+   - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); EQ Trainer's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
+   - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.
+   - Only words whose range the excerpt reveals are asked about (a peak's octave at least, a shelf's side of its frequency).
 5. **Fix it.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported: the correction undoes a change the app made up, so it says nothing about the user's IEMs, and Attune has no way to import an APO file.
 6. **Hear a graph.** A curve shape is shown and played, as a practice mode with no score: V-shape, U-shape, a bass shelf, an 8 kHz peak, a downward tilt. Switch between Flat and the shape.
 
@@ -92,7 +95,7 @@ After each answer, show whether it was right, the true answer, and the curve.
 - **Per run:** the mode, the material, the threshold reached and the percentage correct at it. For example: "Peaks, octave bands: threshold +3.5 dB (70.7%)".
 - **Per band:** which bands are hardest for you, after enough trials.
 - **History:** progress over time per mode, shown as a simple chart.
-- **Storage:** `/mnt/mmc/.eqtrainer/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
+- **Storage:** `/mnt/mmc/.eqtrainer/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
 - **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. EQ Trainer's own levels are its own.
 
 ## Stack and testing

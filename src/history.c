@@ -40,8 +40,8 @@ int history_row(const trial_rec_t *t, char *out, int n) {
     buf_t b = { out, n, 0 };
     iso(t->run, run, sizeof run), iso(t->time, now, sizeof now);
     text(&b, run), text(&b, ","), text(&b, now), text(&b, ",");
-    field(&b, t->mode), text(&b, ","), field(&b, t->level);
-    snprintf(num, sizeof num, ",%.6g,%.6g,%.6g,", t->band, t->gain, t->q);
+    field(&b, t->mode), text(&b, ","), field(&b, t->level), text(&b, ","), field(&b, t->band);
+    snprintf(num, sizeof num, ",%.6g,%.6g,", t->gain, t->q);
     text(&b, num), field(&b, t->answer), text(&b, t->correct ? ",1," : ",0,"), field(&b, t->material), text(&b, "\n");
     if (b.k > n - 1) return 0;
     out[b.k] = 0;

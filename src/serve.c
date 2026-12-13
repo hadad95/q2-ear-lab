@@ -132,15 +132,16 @@ static void menu(rep_t *r) {
     const drill_t *pd = mode_find("peakdip");
     row(r, "screen", "train", pd->title, "One octave boosted or cut: which?", pd->key);
     row(r, "list", "peaks", "Which band: peaks", "Find the band that's boosted", "");
+    row(r, "list", "dips", "Which band: dips", "Find the band that's cut: harder", "");
+    row(r, "list", "words", "Name the change", "Warmer, brighter, boxy\xe2\x80\xa6: which word?", "");
     row(r, "screen", "listen", "A/B check", "Flat against test EQs, matched in loudness", "");
     row(r, "list", "about", "About", "", "");
 }
 
-/* "peaks": the levels of Which band, each a run */
-static void peaks(rep_t *r) {
+/* "peaks", "dips", "words": a mode's levels, each a run */
+static void levels(rep_t *r, int kind, int sign) {
     for (int i = 0; i < MODE_COUNT; ++i)
-        if (MODES[i].kind == MODE_BAND && MODES[i].sign > 0)
-            row(r, "screen", "train", MODES[i].level, "", MODES[i].key);
+        if (MODES[i].kind == kind && MODES[i].sign == sign) row(r, "screen", "train", MODES[i].level, "", MODES[i].key);
 }
 
 /* ---- The material ------------------------------------------------------------------------------ */
@@ -253,7 +254,9 @@ static void about(rep_t *r) {
 
 static void op_menu(rep_t *r, int args, char **a) { menu(r); }
 static void op_about(rep_t *r, int args, char **a) { about(r); }
-static void op_peaks(rep_t *r, int args, char **a) { peaks(r); }
+static void op_peaks(rep_t *r, int args, char **a) { levels(r, MODE_BAND, 1); }
+static void op_dips(rep_t *r, int args, char **a) { levels(r, MODE_BAND, -1); }
+static void op_words(rep_t *r, int args, char **a) { levels(r, MODE_WORD, 0); }
 static void op_material(rep_t *r, int args, char **a) { material(r); }
 static void op_mat(rep_t *r, int args, char **a) { mat(r, a[0]); }
 static void op_matdir(rep_t *r, int args, char **a) { matdir(r, a[0]); }
@@ -266,7 +269,8 @@ static const struct {
     void (*run)(rep_t *r, int args, char **a);
 } OPS[] = {
     { "menu", 0, 1, 0, op_menu },         { "about", 0, 0, 0, op_about },
-    { "peaks", 0, 1, 1, op_peaks },       { "material", 0, 1, 1, op_material },
+    { "peaks", 0, 1, 1, op_peaks },       { "dips", 0, 1, 1, op_dips },
+    { "words", 0, 1, 1, op_words },       { "material", 0, 1, 1, op_material },
     { "mat", 1, 1, 1, op_mat },           { "folders", 0, 2, 1, folders },
     { "matdir", 1, 1, 1, op_matdir },
 };
