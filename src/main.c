@@ -1,7 +1,7 @@
 /* Adapted from q2-attune v1.2.0 (src/main.c). */
-/* EQ Trainer's binary: "q2-eqtrainer serve DIR", run's, serves the page; with $Q2_URI set, Q2 Pod
+/* Ear Lab's binary: "q2-earlab serve DIR", run's, serves the page; with $Q2_URI set, Q2 Pod
  * is running it for a screen row. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>

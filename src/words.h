@@ -1,4 +1,4 @@
-/* EQ Trainer's word table (PLAN.md, mode 4: Name the change): each word a change and its filter.
+/* Ear Lab's word table (PLAN.md, mode 4: Name the change): each word a change and its filter.
  * It starts from Attune's sliders (q2-attune src/dsp.c, SLIDER), both ends of each, with Attune's
  * filter for each, so a word both apps use means the same change; then adds words Attune has no
  * slider for: boxy, nasal, and sibilant (a boost). Every filter is a starting value, to be checked

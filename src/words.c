@@ -1,6 +1,6 @@
 /* The word table (words.h). Attune's: tilt HSC/LSC 1 kHz Q 0.5, rumble LSC 60 Hz Q 0.7, body PK
  * 120 Hz Q 1, warmth PK 300 Hz Q 1 (+ warmer), presence PK 2 kHz Q 1, edge PK 4 kHz Q 1.4,
- * sibilance PK 7 kHz Q 3 (a cut only there), air HSC 10 kHz Q 0.7. EQ Trainer's own: boxy, a peak
+ * sibilance PK 7 kHz Q 3 (a cut only there), air HSC 10 kHz Q 0.7. Ear Lab's own: boxy, a peak
  * at 500 Hz (the 300-600 Hz "box"); nasal, a narrower peak at 1 kHz; sibilant, Attune's sibilance
  * band boosted. */
 #include "words.h"

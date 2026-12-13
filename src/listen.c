@@ -3,7 +3,7 @@
  * looped, played flat (A) or through a curve (B), matched in loudness; Play/Pause switches at the
  * same place, the wheel picks the curve, < and > set the volume, Return opens the menu. The A/B
  * check's first curve is no change at all, so a click at the switch would be heard alone. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "run.h"
 #include "sound.h"
 #include "source.h"

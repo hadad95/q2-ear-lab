@@ -1,8 +1,8 @@
-/* make check: EQ Trainer's host checks, under ASan and UBSan. The page, log, socket, idle and
+/* make check: Ear Lab's host checks, under ASan and UBSan. The page, log, socket, idle and
  * handover checks are adapted from q2-attune v1.2.0's tests/check.c. */
 #include "ab.h"
 #include "bands.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "fix.h"
 #include "history.h"
 #include "loud.h"
@@ -73,7 +73,7 @@ static void check_requests(void) {
     CHECK(!strcmp(ask("Q2SPOT/1\n8\tabout\tx\n"), "Q2SPOT/1\n8\tbad\tBad request\t\n"));
     CHECK(!strcmp(ask("Q2SPOT/1\n9\tme%ZZnu\n"), "Q2SPOT/1\n0\tbad\tBad request\t\n"));
     ask("Q2SPOT/1\n3\tabout\n");
-    CHECK(!strncmp(reply, "Q2SPOT/1\n3\tok\t\t\ninfo\t\tEQ Trainer\tVersion " VERSION "\t\t\n", 40));
+    CHECK(!strncmp(reply, "Q2SPOT/1\n3\tok\t\t\ninfo\t\tEar Lab\tVersion " VERSION "\t\t\n", 40));
     CHECK(strstr(reply, "Not a hearing test") && strstr(reply, "BS.1770") && strstr(reply, "Levitt 1971") &&
           strstr(reply, "GPL-3.0"));
 }
@@ -90,7 +90,7 @@ static void check_menu(void) {
 
 static void check_log(void) {
     char path[PATH_N], *s;
-    snprintf(path, sizeof path, "%s/eqtrainer.log", dir);
+    snprintf(path, sizeof path, "%s/earlab.log", dir);
     unlink(path);
     LOG("hello %d", 42);
     CHECK((s = file_get(path, 0)) && strstr(s, "] hello 42\n"));
@@ -102,16 +102,16 @@ static void check_log(void) {
     LOG("after");
     struct stat st;
     CHECK(!stat(path, &st) && st.st_size < LOG_MAX);
-    snprintf(path, sizeof path, "%s/eqtrainer.log.1", dir);
+    snprintf(path, sizeof path, "%s/earlab.log.1", dir);
     CHECK(!stat(path, &st) && st.st_size > LOG_MAX);
 }
 
 /* The server itself: a child serving the socket, asked over it as Q2 Pod asks. */
 static void check_socket(void) {
     struct sockaddr_un a = { .sun_family = AF_UNIX };
-    CHECK(snprintf(a.sun_path, sizeof a.sun_path, "%s/q2-eqtrainer.browse.sock", dir) < (int)sizeof a.sun_path);
+    CHECK(snprintf(a.sun_path, sizeof a.sun_path, "%s/q2-earlab.browse.sock", dir) < (int)sizeof a.sun_path);
     unlink(a.sun_path);
-    setenv("EQT_IDLE_MS", "1500", 1);
+    setenv("EARLAB_IDLE_MS", "1500", 1);
     pid_t pid = fork();
     if (!pid) _exit(serve_main());
     int fd = -1;
@@ -130,7 +130,7 @@ static void check_socket(void) {
         while ((k = read(fd, reply + n, sizeof reply - 1 - n)) > 0) n += (size_t)k;
         reply[n] = 0;
         close(fd);
-        CHECK(!strncmp(reply, "Q2SPOT/1\n11\tok\t", 15) && strstr(reply, "EQ Trainer"));
+        CHECK(!strncmp(reply, "Q2SPOT/1\n11\tok\t", 15) && strstr(reply, "Ear Lab"));
     }
     int status = 0;
     waitpid(pid, &status, 0); /* ends itself once idle */
@@ -139,7 +139,7 @@ static void check_socket(void) {
 
 /* the server ends itself once idle, but not while a full-screen run holds its lock */
 static void check_idle(void) {
-    setenv("EQT_IDLE_MS", "600", 1);
+    setenv("EARLAB_IDLE_MS", "600", 1);
     pid_t run = fork(); /* a run holds the lock; the parent must not, or the children inherit it */
     if (!run) run_hold(), pause(), _exit(0);
     for (int i = 0; i < 100 && !run_held(); ++i) usleep(20000);
@@ -154,7 +154,7 @@ static void check_idle(void) {
     for (int i = 0; i < 150 && !(r = waitpid(pid, &status, WNOHANG)); ++i) usleep(20000);
     CHECK(r == pid && WIFEXITED(status) && !WEXITSTATUS(status));
     if (!r) kill(pid, SIGKILL), waitpid(pid, &status, 0);
-    setenv("EQT_IDLE_MS", "1500", 1);
+    setenv("EARLAB_IDLE_MS", "1500", 1);
 }
 
 /* Q2 Pod's side of the handover, played by a child: it answers "game" with answer, and removes
@@ -163,7 +163,7 @@ static pid_t fake_pod(const char *answer) {
     pid_t pid = fork();
     if (pid) return pid;
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-eqtrainer.audio", dir);
+    snprintf(path, sizeof path, "%s/q2-earlab.audio", dir);
     for (long long end = mono_ms() + 3000; mono_ms() < end; usleep(20000)) {
         char *s = file_get(path, 0);
         if (s && !strcmp(s, "game\n") && answer) file_put(path, answer, strlen(answer), 0);
@@ -189,7 +189,7 @@ static void check_handover(void) {
     waitpid(pod, &status, 0);
     CHECK(WIFEXITED(status) && !WEXITSTATUS(status));
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-eqtrainer.audio", dir);
+    snprintf(path, sizeof path, "%s/q2-earlab.audio", dir);
     CHECK(access(path, F_OK)); /* Q2 Pod removed it: the music has the sound */
 }
 
@@ -208,19 +208,19 @@ static void check_songs(void) {
           !song_file(".hidden.flac") && !song_file("flac"));
     song_name("/mnt/mmc/Music/Some Song.flac", root, sizeof root);
     CHECK(!strcmp(root, "Some Song"));
-    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.eqtrainer");
+    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.earlab");
     card_root(root, sizeof root);
     CHECK(!strcmp(root, "/mnt/mmc"));
     snprintf(app_dir, sizeof app_dir, "%s", dir);
 
     /* a card: songs at three depths, and what must be left out */
-    static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".eqtrainer", "LOST.DIR", "FOUND.000",
+    static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".earlab", "LOST.DIR", "FOUND.000",
                                         "Music/A/Deep/1", "Music/A/Deep/1/2", "Music/A/Deep/1/2/3", "Music/A/Deep/1/2/3/4",
                                         "Music/A/Deep/1/2/3/4/5", "Music/A/Deep/1/2/3/4/5/6", "Music/A/Deep/1/2/3/4/5/6/7" };
     for (size_t i = 0; i < sizeof DIRS / sizeof *DIRS; ++i) mk(DIRS[i], 1);
     static const char *const SONG[] = { "top.flac", "Music/a.mp3", "Music/b.m4a", "Music/A/c.opus", "Music/A/Deep/d.wv" };
     for (size_t i = 0; i < sizeof SONG / sizeof *SONG; ++i) mk(SONG[i], 0);
-    static const char *const NOT[] = { "Music/cover.jpg", ".eqtrainer/x.flac", "LOST.DIR/y.flac", "FOUND.000/z.mp3",
+    static const char *const NOT[] = { "Music/cover.jpg", ".earlab/x.flac", "LOST.DIR/y.flac", "FOUND.000/z.mp3",
                                        "Music/.hidden.flac", "Music/A/Deep/1/2/3/4/5/6/7/too-deep.flac" };
     for (size_t i = 0; i < sizeof NOT / sizeof *NOT; ++i) mk(NOT[i], 0);
     snprintf(root, sizeof root, "%s/card", dir);
@@ -864,13 +864,13 @@ static void check_results(void) {
 /* the break: 20 minutes of listening, counted across runs; a 5-minute pause starts the count again */
 static void check_rest(void) {
     char clock[32];
-    unsetenv("EQT_CLOCK_S");
+    unsetenv("EARLAB_CLOCK_S");
     char path[PATH_N];
-    snprintf(path, sizeof path, "%s/q2-eqtrainer.session", dir);
+    snprintf(path, sizeof path, "%s/q2-earlab.session", dir);
     unlink(path);
     break_begin();
     CHECK(!break_due());
-#define AT(s) (snprintf(clock, sizeof clock, "%d", (s)), setenv("EQT_CLOCK_S", clock, 1))
+#define AT(s) (snprintf(clock, sizeof clock, "%d", (s)), setenv("EARLAB_CLOCK_S", clock, 1))
     for (int s = 60; s < BREAK_AFTER_S; s += 60) AT(s), break_tick();
     CHECK(!break_due());
     AT(BREAK_AFTER_S), break_tick();
@@ -892,7 +892,7 @@ static void check_rest(void) {
     AT(4 * BREAK_AFTER_S), break_tick();
     CHECK(!break_due());
 #undef AT
-    unsetenv("EQT_CLOCK_S");
+    unsetenv("EARLAB_CLOCK_S");
 }
 
 static void check_page2(void) {
@@ -925,7 +925,7 @@ static void check_page2(void) {
     snprintf(req, sizeof req, "Q2SPOT/1\n25\tfolders\t%s/card\n", dir);
     ask(req);
     CHECK(strstr(reply, "action\tmatdir\tUse this folder\tcard\t") && strstr(reply, "list\tfolders\tMusic\t") &&
-          !strstr(reply, "LOST.DIR") && !strstr(reply, ".eqtrainer") && !strstr(reply, "FOUND.000"));
+          !strstr(reply, "LOST.DIR") && !strstr(reply, ".earlab") && !strstr(reply, "FOUND.000"));
     snprintf(req, sizeof req, "Q2SPOT/1\n26\tmatdir\t%s/card/Music\n", dir);
     ask(req);
     material_get(&m);
@@ -936,8 +936,8 @@ static void check_page2(void) {
 
 /* ---- The theme ----------------------------------------------------------------------------------- */
 
-/* Each theme's pop-up colours as Q2 Pod hands them, in dark and in Light Mode, every pair EQ
- * Trainer draws readable (Attune's check). */
+/* Each theme's pop-up colours as Q2 Pod hands them, in dark and in Light Mode, every pair Ear
+ * Lab draws readable (Attune's check). */
 static unsigned lflip(unsigned c) { /* a neutral grey flipped onto the light paper; colours kept */
     unsigned r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
     if (r != g || g != b) return c;
@@ -986,9 +986,9 @@ static void check_theme(void) {
 }
 
 int main(void) {
-    snprintf(dir, sizeof dir, "/tmp/eqtrainer-check.XXXXXX");
+    snprintf(dir, sizeof dir, "/tmp/earlab-check.XXXXXX");
     if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
-    setenv("EQT_TMP", dir, 1);
+    setenv("EARLAB_TMP", dir, 1);
     paths_init(dir);
     check_caps();
     check_requests();

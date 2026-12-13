@@ -1,5 +1,5 @@
-/* What a run plays (eqtrainer.h, material.c): the choice on the card, and pink noise. */
-#include "eqtrainer.h"
+/* What a run plays (earlab.h, material.c): the choice on the card, and pink noise. */
+#include "earlab.h"
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>

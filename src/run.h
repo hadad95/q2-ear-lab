@@ -27,7 +27,7 @@ void vol_draw(const vol_t *v);
 void menu_draw(const char *const *rows, int n, int sel, const vol_t *v);
 
 /* The break reminder (PLAN.md, Safe levels: fatigue lowers scores). Listening is counted across
- * runs in /tmp/q2-eqtrainer.session; a pause of BREAK_GAP_S or more, between runs or in one, starts
+ * runs in /tmp/q2-earlab.session; a pause of BREAK_GAP_S or more, between runs or in one, starts
  * the count again. break_tick while the excerpt plays; break_due at a trial's start (or any time,
  * for a run with no trials): 1 once BREAK_AFTER_S are up, the count then starting again. */
 #define BREAK_AFTER_S (20 * 60)

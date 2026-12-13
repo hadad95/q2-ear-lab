@@ -3,7 +3,7 @@
  * platform_q2.c (GPL-3.0), the text q2-videos' draw.c (GPL-3.0): stb_truetype over the Q2's own
  * font, in its rootfs. */
 #include "screen.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <fcntl.h>
 #include <linux/fb.h>
 #include <math.h>
@@ -59,7 +59,7 @@ int screen_open(void) {
         var.yres, var.xres_virtual, var.yres_virtual, var.yoffset, fix.line_length, fix.smem_len);
 
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
-    snprintf(sock_path, sizeof sock_path, "%s/q2-eqtrainer.input.sock", tmp_dir);
+    snprintf(sock_path, sizeof sock_path, "%s/q2-earlab.input.sock", tmp_dir);
     snprintf(addr.sun_path, sizeof addr.sun_path, "%s", sock_path);
     sock = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
     unlink(sock_path);
@@ -218,7 +218,7 @@ static glyph_t cache[GLYPHS];
 static int cached;
 
 int font_open(void) {
-    const char *path = getenv("EQT_FONT");
+    const char *path = getenv("EARLAB_FONT");
     struct stat st;
     int fd = open(path && *path ? path : FONT, O_RDONLY | O_CLOEXEC), down, gap;
     if (fd < 0) return LOG("screen: no font at %s", path && *path ? path : FONT), 0;

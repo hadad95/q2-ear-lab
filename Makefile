@@ -1,6 +1,6 @@
 # Adapted from q2-attune v1.2.0 (Makefile).
-# EQ Trainer for the Shanling Q2 (Q2 Pod card app). `make` builds dist/.eqtrainer/, the folder to
-# copy to the card's root, and dist/eqtrainer.zip; it needs the Q2 sysroot (tools/sysroot.sh) and
+# Ear Lab for the Shanling Q2 (Q2 Pod card app). `make` builds dist/.earlab/, the folder to
+# copy to the card's root, and dist/earlab.zip; it needs the Q2 sysroot (tools/sysroot.sh) and
 # FFmpeg 4.2's headers (tools/ffmpeg.sh, run by make when they are missing). `make check` runs the
 # host checks under ASan and UBSan; `make check-q2` runs the Q2's build under qemu-mipsel.
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
@@ -14,9 +14,9 @@ SRC = src/common.c src/log.c src/store.c src/serve.c src/dsp.c src/loud.c src/ab
       src/stair.c src/bands.c src/modes.c src/words.c src/fix.c src/results.c src/rest.c src/material.c src/history.c
 Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/chart.c src/ui.c src/screen.c src/sound.c src/excerpt.c src/source.c
 FFMPEG ?= $(HOME)/.cache/q2/ffmpeg-4.2
-DIST = dist/.eqtrainer
+DIST = dist/.earlab
 
-all: dist/eqtrainer.zip
+all: dist/earlab.zip
 
 LIBS_Q2 = libc.so.6 libm.so.6 libpthread.so.0 libasound.so.2 libavformat.so.58 libavcodec.so.58 \
           libavutil.so.56 libswresample.so.3 libgcc_s.so.1 ld-linux-mipsn8.so.1
@@ -30,7 +30,7 @@ build/q2/%.o: src/%.c src/*.h VERSION $(FFMPEG)/include-q2/libavutil/avconfig.h
 build/q2/crt-q2.o: src/crt-q2.c
 	@mkdir -p build/q2
 	$(CC_Q2) $(CFLAGS) -c $< -o $@
-$(DIST)/q2-eqtrainer: $(Q2_SRC:src/%.c=build/q2/%.o) build/q2/crt-q2.o
+$(DIST)/q2-earlab: $(Q2_SRC:src/%.c=build/q2/%.o) build/q2/crt-q2.o
 	@mkdir -p $(DIST)
 	ld.lld $(LDFLAGS_Q2) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 $(FFMPEG)/include-q2/libavutil/avconfig.h:
@@ -45,8 +45,8 @@ ICONS = $(DIST)/pane.png # Home Shortcut pane art; Library → Apps rows show no
 $(DIST)/%.png: card/%.png
 	@mkdir -p $(DIST)
 	cp $< $@
-dist/eqtrainer.zip: $(DIST)/q2-eqtrainer $(DIST)/q2app $(DIST)/run $(ICONS)
-	cd dist && rm -f eqtrainer.zip && zip -qr eqtrainer.zip .eqtrainer
+dist/earlab.zip: $(DIST)/q2-earlab $(DIST)/q2app $(DIST)/run $(ICONS)
+	cd dist && rm -f earlab.zip && zip -qr earlab.zip .earlab
 	@ls -l $@
 
 check: build/host/check

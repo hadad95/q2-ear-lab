@@ -1,9 +1,9 @@
 /* Adapted from q2-attune v1.2.0 (src/attune.h). */
-/* EQ Trainer, a Q2 Pod card app (PLAN.md): one binary that serves the app's page ("q2-eqtrainer
+/* Ear Lab, a Q2 Pod card app (PLAN.md): one binary that serves the app's page ("q2-earlab
  * serve DIR", started by run) and the full-screen runs Q2 Pod starts for its screen rows ($Q2_URI
  * set). This is what the parts share. */
-#ifndef EQTRAINER_H
-#define EQTRAINER_H
+#ifndef EARLAB_H
+#define EARLAB_H
 #include <stddef.h>
 
 /* VERSION is the Makefile's, from the file VERSION. */
@@ -11,8 +11,8 @@
 
 /* ---- common.c ------------------------------------------------------------------------------ */
 
-/* Where things are. app_dir is the app's card folder (/mnt/mmc/.eqtrainer), from run; tmp_dir
- * holds Q2 Pod's files (/tmp). On the host, $EQT_TMP moves tmp_dir, for the checks. */
+/* Where things are. app_dir is the app's card folder (/mnt/mmc/.earlab), from run; tmp_dir
+ * holds Q2 Pod's files (/tmp). On the host, $EARLAB_TMP moves tmp_dir, for the checks. */
 extern char app_dir[256], tmp_dir[256];
 void paths_init(const char *dir);
 
@@ -29,15 +29,15 @@ int has_cap(const char *word);
 long long mono_ms(void);
 
 /* A full-screen run calls run_hold once it is up: it holds a lock on
- * tmp_dir/q2-eqtrainer.screen until it ends. run_held says whether one does, so the server does
+ * tmp_dir/q2-earlab.screen until it ends. run_held says whether one does, so the server does
  * not end itself while the page is silent. */
 void run_hold(void);
 int run_held(void);
 
-/* ---- log.c: app_dir/eqtrainer.log, the only way to debug on a Q2 without a shell ----------- */
+/* ---- log.c: app_dir/earlab.log, the only way to debug on a Q2 without a shell ----------- */
 
 /* A line, printf-style, with the time and pid. The file is kept under LOG_MAX: past it, it moves
- * to eqtrainer.log.1 (one older file kept) and a new one starts. Never fails loudly. */
+ * to earlab.log.1 (one older file kept) and a new one starts. Never fails loudly. */
 #define LOG_MAX (128 * 1024)
 void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #define LOG(...) logf_(__VA_ARGS__)
@@ -92,7 +92,7 @@ int train_main(int argc, char **argv);  /* train.c: a training run, $Q2_CONTEXT 
 #define ROWS_MAX 50
 #define TEXT_MAX 255    /* a title or subtitle at most, cut on a character boundary */
 
-/* Answers Q2SPOT/1 on tmp_dir/q2-eqtrainer.browse.sock until TERM, or IDLE_MS without a request
+/* Answers Q2SPOT/1 on tmp_dir/q2-earlab.browse.sock until TERM, or IDLE_MS without a request
  * while no full-screen run holds its lock (run_hold).
  * Its exit status is the process's: 0 ends run's loop, anything else restarts it. */
 int serve_main(void);

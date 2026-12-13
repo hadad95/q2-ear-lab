@@ -7,7 +7,7 @@
  * Audio and Swap L/R are Q2 Pod's /tmp/q2mono and /tmp/q2swap. alsa-lib 1.1 deadlocks unless
  * LIBASOUND_THREAD_SAFE=0, and the MIPS FPU traps on denormals, so the thread flushes them. */
 #include "sound.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <alsa/asoundlib.h>
 #include <errno.h>
 #include <fcntl.h>

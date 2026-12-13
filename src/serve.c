@@ -1,8 +1,8 @@
 /* Adapted from q2-attune v1.2.0 (src/serve.c). */
-/* The page's server: EQ Trainer's lists over Q2SPOT/1 (q2-pod docs/librespot.md) on
- * tmp_dir/q2-eqtrainer.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
+/* The page's server: Ear Lab's lists over Q2SPOT/1 (q2-pod docs/librespot.md) on
+ * tmp_dir/q2-earlab.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
  * The socket handling and Q2SPOT/1's framing are adapted from q2-videos' serve.c. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "history.h"
 #include "modes.h"
 #include "results.h"
@@ -111,7 +111,7 @@ static void fail(rep_t *r, const char *status, const char *msg) {
 
 /* ---- Levels -------------------------------------------------------------------------------- */
 
-/* The words EQ Trainer can't do without, and the first of them this firmware lacks, else 0. */
+/* The words Ear Lab can't do without, and the first of them this firmware lacks, else 0. */
 static const char *missing_cap(void) {
     static const char *const NEED[] = { "screen", "audio2", "volume" };
     for (size_t i = 0; i < sizeof NEED / sizeof *NEED; ++i)
@@ -363,12 +363,12 @@ static void about(rep_t *r) {
         { "ITU-R BS.1770", "Loudness measurement" },
         { "Corey", "Audio Production and Critical Listening (Focal Press)" },
     };
-    row(r, "info", "", "EQ Trainer", "Version " VERSION, "");
+    row(r, "info", "", "Ear Lab", "Version " VERSION, "");
     row(r, "info", "", "Ear training for EQ", "Learn to hear and name changes in tone", "");
     row(r, "info", "", "Not a hearing test", "A training tool, played with your own music", "");
     row(r, "info", "", "Controls in a run", "Play/Pause: A or B \xc2\xb7 < and >: volume \xc2\xb7 Return: menu", "");
     for (size_t i = 0; i < sizeof SRC / sizeof *SRC; ++i) row(r, "info", "", SRC[i][0], SRC[i][1], "");
-    row(r, "info", "", "Not affiliated with Harman", "Its levels and scores are EQ Trainer's own", "");
+    row(r, "info", "", "Not affiliated with Harman", "Its levels and scores are Ear Lab's own", "");
     row(r, "info", "", "License", "GPL-3.0", "");
 }
 
@@ -461,12 +461,12 @@ int serve_main(void) {
     struct sigaction sa = { .sa_handler = on_term }; /* no SA_RESTART: a TERM ends a wait */
     long long idle = IDLE_MS;
 #ifdef HOST
-    if (getenv("EQT_IDLE_MS")) idle = atoll(getenv("EQT_IDLE_MS"));
+    if (getenv("EARLAB_IDLE_MS")) idle = atoll(getenv("EARLAB_IDLE_MS"));
 #endif
     sigaction(SIGTERM, &sa, 0), sigaction(SIGINT, &sa, 0);
     signal(SIGPIPE, SIG_IGN);
     prctl(PR_SET_PDEATHSIG, SIGTERM); /* the launcher gone: end as on its TERM */
-    if (snprintf(addr.sun_path, sizeof addr.sun_path, "%s/q2-eqtrainer.browse.sock", tmp_dir) >=
+    if (snprintf(addr.sun_path, sizeof addr.sun_path, "%s/q2-earlab.browse.sock", tmp_dir) >=
         (int)sizeof addr.sun_path)
         return 1;
     unlink(addr.sun_path);
@@ -479,7 +479,7 @@ int serve_main(void) {
     char path[PATH_N];
     snprintf(path, sizeof path, "%s/q2-addon.caps", tmp_dir);
     char *caps = file_get(path, 0);
-    LOG("serve: EQ Trainer %s, uid %d, caps: %s", VERSION, (int)getuid(),
+    LOG("serve: Ear Lab %s, uid %d, caps: %s", VERSION, (int)getuid(),
         caps ? caps[strcspn(caps, "\n")] = 0, caps : "(no caps file: Q2 Pod too old)");
     free(caps);
 

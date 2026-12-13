@@ -1,7 +1,7 @@
 /* The history (history.h). Appended a row at a time, in append mode: a crash loses at most the
  * row being written. */
 #include "history.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>

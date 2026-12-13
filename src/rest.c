@@ -1,14 +1,14 @@
-/* The break reminder's count (run.h): listening time across runs, in tmp_dir/q2-eqtrainer.session
+/* The break reminder's count (run.h): listening time across runs, in tmp_dir/q2-earlab.session
  * as "<start> <last>", seconds on the monotonic clock, which runs on across processes until the Q2
- * restarts. On the host, $EQT_CLOCK_S moves the clock on, for the checks. */
-#include "eqtrainer.h"
+ * restarts. On the host, $EARLAB_CLOCK_S moves the clock on, for the checks. */
+#include "earlab.h"
 #include "run.h"
 #include <stdio.h>
 #include <stdlib.h>
 
 static long long now_s(void) {
 #ifdef HOST
-    const char *m = getenv("EQT_CLOCK_S");
+    const char *m = getenv("EARLAB_CLOCK_S");
     if (m) return mono_ms() / 1000 + atoll(m);
 #endif
     return mono_ms() / 1000;
@@ -16,7 +16,7 @@ static long long now_s(void) {
 
 static long long brk_start, brk_last, brk_saved; /* seconds on the monotonic clock, which runs on
                                                   * across processes until the Q2 restarts */
-static void brk_path(char *p, size_t n) { snprintf(p, n, "%s/q2-eqtrainer.session", tmp_dir); }
+static void brk_path(char *p, size_t n) { snprintf(p, n, "%s/q2-earlab.session", tmp_dir); }
 
 static void brk_save(void) {
     char p[PATH_N], t[48];

@@ -4,7 +4,7 @@
  * left (fix.h) and shows the hidden change; Centre gives the next. Every attempt goes in the
  * history. Nothing is exported: the correction undoes a change the app made up. */
 #include "bands.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "fix.h"
 #include "history.h"
 #include "run.h"

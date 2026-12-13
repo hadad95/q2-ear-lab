@@ -2,7 +2,7 @@
 # Adapted from q2-attune v1.2.0 (tools/ffmpeg.sh).
 # FFmpeg 4.2's headers for the device build: tools/ffmpeg.sh [DIR], DIR by default
 # ~/.cache/q2/ffmpeg-4.2. The Q2 has FFmpeg 4.2's shared libraries (libavcodec 58.54.100, in Q2 Pod's
-# rootfs, which tools/sysroot.sh copies) and EQ Trainer links those; this gives it the matching headers
+# rootfs, which tools/sysroot.sh copies) and Ear Lab links those; this gives it the matching headers
 # in DIR/include-q2, with avconfig.h as a little-endian MIPS has it. Only configure runs: nothing
 # is compiled. Adapted from q2-videos' tools/ffmpeg.sh (GPL-3.0). Does nothing once they are there.
 # Needs curl, cc and make.

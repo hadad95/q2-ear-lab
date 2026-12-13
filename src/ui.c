@@ -2,7 +2,7 @@
 /* What the full-screen runs draw alike (screen.h): the header, the curve, list rows and the
  * footer, over the screen's 375 x 320 view and within the glass's rounded corners. */
 #include "screen.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

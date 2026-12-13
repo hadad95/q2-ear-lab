@@ -2,7 +2,7 @@
  * history, oldest on the left, as a line: the threshold in dB (lower is better: the axis runs
  * from the mode's easiest gain at the top to its hardest at the bottom), or Fix it's share of the
  * error removed (higher is better). A silent screen: the music plays on. Return leaves. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "results.h"
 #include "run.h"
 #include <math.h>

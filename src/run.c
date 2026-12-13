@@ -1,6 +1,6 @@
 /* What every full-screen run does alike (run.h). */
 #include "run.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "sound.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.0 (src/store.c): its card helpers only. */
 /* The card: song files and names, its root, and whether it is full. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -40,7 +40,7 @@ int song_file(const char *name) {
 }
 
 void card_root(char *out, size_t n) {
-    /* the card's root is the app folder's parent: /mnt/mmc/.eqtrainer -> /mnt/mmc */
+    /* the card's root is the app folder's parent: /mnt/mmc/.earlab -> /mnt/mmc */
     snprintf(out, n, "%s", app_dir);
     char *slash = strrchr(out, '/');
     if (slash && slash != out) *slash = 0;

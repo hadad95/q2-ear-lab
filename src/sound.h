@@ -5,11 +5,11 @@
 #define SOUND_H
 #include "ab.h"
 
-/* "game" in tmp_dir/q2-eqtrainer.audio, and Q2 Pod's answer: the output device, and on Bluetooth
+/* "game" in tmp_dir/q2-earlab.audio, and Q2 Pod's answer: the output device, and on Bluetooth
  * or USB the volume (q2-pod docs/internals.md, A game that switches the sound). 1 when taken;
  * the music is stopped, its place kept. */
 int sound_take(void);
-/* Q2 Pod's player paused when it plays (player=1's tmp_dir/q2-eqtrainer.player), before
+/* Q2 Pod's player paused when it plays (player=1's tmp_dir/q2-earlab.player), before
  * sound_take, so that sound_give leaves the music paused where it was. 1 when it was paused, or
  * wasn't playing. */
 int player_pause(void);
@@ -18,7 +18,7 @@ void sound_give(void);
 /* The answer's text: the device, and the gain to apply (0-100, -1 none: on the jack, or hNN,
  * which the DAC applies). 1 when it is an answer. */
 int sound_answer(const char *text, char *dev, int n, int *gain);
-/* "LEVEL\n" or "?\n" to tmp_dir/q2-eqtrainer.volume: Q2 Pod sets the volume, or answers with a
+/* "LEVEL\n" or "?\n" to tmp_dir/q2-earlab.volume: Q2 Pod sets the volume, or answers with a
  * 'v' datagram. */
 void volume_ask(const char *text);
 /* q2-groovebox's software volume for Bluetooth and USB: a level 0-100 as a linear gain. */

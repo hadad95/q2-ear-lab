@@ -2,7 +2,7 @@
  * once with the Q2's own FFmpeg 4.2 and resampled to 48 kHz stereo, held as s16 (3.8 MB). */
 #ifndef EXCERPT_H
 #define EXCERPT_H
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <signal.h>
 
 #define EXCERPT_S 20.0

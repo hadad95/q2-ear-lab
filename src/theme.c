@@ -2,11 +2,11 @@
 /* The full-screen runs' colours (screen.h's theme_t), from the theme's pop-up colours Q2 Pod hands
  * a run in Q2_POPUP (q2-pod docs/librespot.md; patch/games.c popup_env): "<style> <box> <frame>
  * <title> <text> <pick> <pick_text>", RRGGBB as the screen shows them, in Light Mode too, then more
- * fields to ignore. Whatever they are, what EQ Trainer draws stays readable: its greys are mixed from
+ * fields to ignore. Whatever they are, what Ear Lab draws stays readable: its greys are mixed from
  * the background toward the text until they reach a contrast ratio (WCAG's), and the accent and
  * the text on it likewise. No screen here, so the checks run it on the host. */
 #include "screen.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,7 +70,7 @@ void theme_init(void) {
     unsigned box, frame, title, text, pick, pick_text;
     if (!env || sscanf(env, "%15s %6x %6x %6x %6x %6x %6x", style, &box, &frame, &title, &text, &pick,
                        &pick_text) != 7) {
-        LOG("theme: none from Q2 Pod, EQ Trainer's own");
+        LOG("theme: none from Q2 Pod, Ear Lab's own");
         return;
     }
     /* the title's colour is the theme's strongest ink (text is its unchosen rows', grey in

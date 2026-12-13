@@ -1,10 +1,10 @@
-# EQ Trainer: critical listening training for Q2 Pod
+# Ear Lab: critical listening training for Q2 Pod
 
 A Q2 Pod card app that trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it. It is built on published listener-training research, mainly Harman's, and played with your own music.
 
 It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: thresholds in dB, at a stated frequency resolution and percentage correct. The research basis is listed in the README and on the app's About page.
 
-Repo `q2-eqtrainer`, app id `eqtrainer`, card folder `.eqtrainer/`, binary `q2-eqtrainer`.
+Repo `q2-earlab`, app id `earlab`, card folder `.earlab/`, binary `q2-earlab`.
 
 ## Working rules for this project
 
@@ -33,7 +33,7 @@ Each design decision below points to one of these. Don't add claims the sources 
 
 Read before relying on any detail: Pod's `docs/librespot.md` (the card app API) and `docs/internals.md` (Card apps, Q2 Shelf / Card games). Also read the q2-attune repo: its DSP code, full-screen UI, input handling, `run` launcher and logging.
 
-- **Manifest `q2app`:** `name=EQ Trainer`, `row=library`, `wifi=0`, `audio=2`, `player=1`, as Attune's. Training needs the sound to itself. With `audio=2` (internals, "A game that switches the sound") a run pauses Pod's player (`player=1`), then writes `game` to `/tmp/q2-eqtrainer.audio`; Pod stops the queue keeping its place, and answers in the same file with the output device (`plughw:0,0`, `plug:bluealsa`, or `usb`) and, on Bluetooth or USB, the volume. At the end the run closes its PCM and writes `music`, and the queue comes back paused where it was; a crash or Return held gives it back the same way. (`audio=1` was the first choice, but it stops the player and leaves it stopped after the run.) Volume goes through `/tmp/q2-eqtrainer.volume`; Pod holds it to the user's Maximum volume itself.
+- **Manifest `q2app`:** `name=Ear Lab`, `row=library`, `wifi=0`, `audio=2`, `player=1`, as Attune's. Training needs the sound to itself. With `audio=2` (internals, "A game that switches the sound") a run pauses Pod's player (`player=1`), then writes `game` to `/tmp/q2-earlab.audio`; Pod stops the queue keeping its place, and answers in the same file with the output device (`plughw:0,0`, `plug:bluealsa`, or `usb`) and, on Bluetooth or USB, the volume. At the end the run closes its PCM and writes `music`, and the queue comes back paused where it was; a crash or Return held gives it back the same way. (`audio=1` was the first choice, but it stops the player and leaves it stopped after the run.) Volume goes through `/tmp/q2-earlab.volume`; Pod holds it to the user's Maximum volume itself.
 - **Page:** the main list, served over Q2SPOT/1. Its `screen` rows start full-screen training runs. Input arrives as datagrams.
 - **Decoding:** in the process, with the Q2's own FFmpeg 4.2 libraries (libavformat, libavcodec, libswresample), as Attune's `sound.c` does, resampled to stereo at 48 kHz: Attune's rate, and the rate BS.1770 specifies its K-weighting at. Phase 0 confirmed under qemu, against Pod 2.0.0's libraries (libavcodec 58.54.100), that FLAC (44.1 and 96 kHz), MP3, AAC, ALAC, Opus, Vorbis and WavPack files decode (`tests/q2_decoders.c`); APE and DSD decoders are present too. There is no libopus, only FFmpeg's own Opus decoder. Missing formats are skipped and logged, never shown as an error mid-session.
 - **Memory:** the excerpt is held as s16 (20 s of stereo at 48 kHz is 3.8 MB; float would be 7.7 MB) and converted a block at a time. The heap stays under 8 MB, as Attune's preview does, checked under qemu.
@@ -44,7 +44,7 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 
 ## Program material
 
-- **Sources**, chosen on the page's Sound source row and kept in `.eqtrainer/material.txt` until changed:
+- **Sources**, chosen on the page's Sound source row and kept in `.earlab/material.txt` until changed:
   - **Library:** random tracks from the whole card (the default), or from a folder the user picks in a folder browser ("Use this folder"). Hidden and system folders are left out. A saved folder that is gone or off the card falls back to the whole card.
   - **Last song played:** the song Pod's player has playing or paused, read before the run takes the sound.
   - **Pink noise:** the easiest material, offered for beginners. Made in the app, no file.
@@ -72,8 +72,8 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
    - The gain starts at +12 dB and goes down to +3 dB, in steps of 3 dB until the second reversal, then 1.5 dB.
    - Q is 1.41 (about an octave) for the 3-band and octave levels and 4.32 (a third of an octave) for the third-octave levels.
 3. **Find the dip.** The same task with cuts, with the same five levels. Bücklein found dips much harder, so the gain starts at −15 dB, may go to −18 dB, and goes down to −3 dB as for peaks.
-4. **Name the change.** A change is applied, such as warmer, brighter, more air, boxy or sibilant, and you pick the word. Afterwards the frequency and the curve are shown. Its word-to-filter table is EQ Trainer's own, kept in one table in the code: it starts from Attune's slider words and filters (both ends of each: brighter/darker, fuller/thinner, warmer/clearer, more/less air…), so a word shared by both apps means the same filter, and adds words Attune has no slider for, such as boxy, nasal and sibilant (a boost). Each word's filter is a starting value, to be checked by ear.
-   - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); EQ Trainer's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
+4. **Name the change.** A change is applied, such as warmer, brighter, more air, boxy or sibilant, and you pick the word. Afterwards the frequency and the curve are shown. Its word-to-filter table is Ear Lab's own, kept in one table in the code: it starts from Attune's slider words and filters (both ends of each: brighter/darker, fuller/thinner, warmer/clearer, more/less air…), so a word shared by both apps means the same filter, and adds words Attune has no slider for, such as boxy, nasal and sibilant (a boost). Each word's filter is a starting value, to be checked by ear.
+   - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); Ear Lab's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
    - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.
    - Only words whose range the excerpt reveals are asked about (a peak's octave at least, a shelf's side of its frequency).
 5. **Fix it.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported: the correction undoes a change the app made up, so it says nothing about the user's IEMs, and Attune has no way to import an APO file.
@@ -100,8 +100,8 @@ After each answer, show whether it was right, the true answer, and the curve.
 - **History:** progress over time per mode, shown as a simple chart.
 - **Where:** the page's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
 - **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Fix it's runs show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
-- **Storage:** `/mnt/mmc/.eqtrainer/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
-- **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. EQ Trainer's own levels are its own.
+- **Storage:** `/mnt/mmc/.earlab/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
+- **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. Ear Lab's own levels are its own.
 
 ## Stack and testing
 
@@ -114,7 +114,7 @@ After each answer, show whether it was right, the true answer, and the curve.
   - the band-energy check, on synthetic signals;
   - the Fix it scoring;
   - the history CSV.
-- **On the device:** develop in WSL with the repos in the Linux filesystem. Install by copying `.eqtrainer/` to the card. Read `/mnt/mmc/.eqtrainer/eqtrainer.log`, which logs start, caps, decode results, skips and errors, capped in size. Test on the release-firmware Q2: card apps don't need dev firmware.
+- **On the device:** develop in WSL with the repos in the Linux filesystem. Install by copying `.earlab/` to the card. Read `/mnt/mmc/.earlab/earlab.log`, which logs start, caps, decode results, skips and errors, capped in size. Test on the release-firmware Q2: card apps don't need dev firmware.
 - **Timing:** confirm on the device that A/B switching is click-free, and that decoding plus two filter paths never underruns. Log any ALSA underruns.
 
 ## Phases
@@ -128,12 +128,12 @@ After each answer, show whether it was right, the true answer, and the curve.
 1. **Skeleton and audio.** `q2app`, `run`, the main page, the log, a full-screen run that plays a looped excerpt from the library with instant, loudness-matched A/B on Play/Pause. Done when switching is seamless and equally loud on the Q2.
    - The run is the page's **A/B check** row (`listen`). The wheel picks a test EQ: first *No change (B = A)*, so any click at the switch is heard alone, then peaks, a dip and shelves. The match's gains are on screen, and every decode, match, skip, underrun and clip is in the log with its time.
 2. **Peaks (modes 1 and 2).** The staircase, the answer UI, feedback, the band-energy check, and per-run results. Done when a run gives a stable threshold, with two runs in a row landing within one step.
-3. **Dips and Name the change (modes 3 and 4).** EQ Trainer's word table.
+3. **Dips and Name the change (modes 3 and 4).** Ear Lab's word table.
 4. **Fix it and Hear a graph (modes 5 and 6).**
 5. **Results and polish.** History and its chart, the per-band breakdown, the About page with the research list, theme colours from `Q2_POPUP`, an icon, the break reminder, handling for missing caps and full cards.
    - The icon: `pane.png` only, a white peak on clear, for Home's Shortcut pane (Split shows it; without it, the Games icon). Library → Apps rows show no icon, so `icon.png` would never be seen.
    - A full card: a trial the history can't save says so on the screen, and in the log.
-6. **Release.** A GitHub release zip that packs `.eqtrainer/q2-eqtrainer` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
+6. **Release.** A GitHub release zip that packs `.earlab/q2-earlab` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 
 ## Open questions
 

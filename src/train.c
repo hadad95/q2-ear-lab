@@ -4,7 +4,7 @@
  * listener compares A and B with Play/Pause, picks an answer with the wheel and gives it with
  * Centre. The answer is shown with the change's curve; Centre goes on. Eight reversals end the run,
  * and its threshold is shown. Only a band the excerpt has enough energy in is asked about. */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "history.h"
 #include "modes.h"
 #include "run.h"

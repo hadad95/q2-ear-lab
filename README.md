@@ -1,4 +1,4 @@
-# EQ Trainer
+# Ear Lab
 
 Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music.
 
@@ -6,18 +6,18 @@ It is built on published listener-training research, mainly Harman's (see [Resea
 
 ## Requirements
 
-- A Shanling Q2 running Q2 Pod 2.0.0 or later. EQ Trainer uses Pod's `screen`, `audio2`, `volume` and `player` features.
+- A Shanling Q2 running Q2 Pod 2.0.0 or later. Ear Lab uses Pod's `screen`, `audio2`, `volume` and `player` features.
 - A microSD card in the Q2, with music on it (or use the built-in pink noise).
 - Wired or Bluetooth IEMs or headphones.
 
 ## Install
 
-1. Download `eqtrainer.zip` from the [releases](https://github.com/hadad95/q2-eqtrainer/releases), or build it (below).
-2. Copy the `.eqtrainer` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.eqtrainer/`.
+1. Download `earlab.zip` from the [releases](https://github.com/hadad95/q2-earlab/releases), or build it (below).
+2. Copy the `.earlab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.earlab/`.
 
-Then, on the Q2, open **Library → Apps → EQ Trainer**.
+Then, on the Q2, open **Library → Apps → Ear Lab**.
 
-To update, copy the new `.eqtrainer` folder over the old one, without deleting the old one first: your history is in it.
+To update, copy the new `.earlab` folder over the old one, without deleting the old one first: your history is in it.
 
 ## Using it
 
@@ -50,17 +50,17 @@ A run pauses your music and plays a 20 s excerpt from the middle of a song, loop
 
 Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
 
-Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals, and its threshold is the mean of the last 6. After 20 minutes of listening, EQ Trainer suggests a break: fatigue lowers scores.
+Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals, and its threshold is the mean of the last 6. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
 
 ## Files on the card
 
-In `/mnt/mmc/.eqtrainer/`:
+In `/mnt/mmc/.earlab/`:
 
 | File | Holds |
 |---|---|
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `material.txt` | The material chosen on the Sound source row |
-| `eqtrainer.log` | A log of what EQ Trainer did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
+| `earlab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis
 
@@ -73,18 +73,18 @@ In `/mnt/mmc/.eqtrainer/`:
 7. ITU-R BS.1770, the loudness measurement standard. The A/B loudness match.
 8. Corey, *Audio Production and Critical Listening: Technical Ear Training*, Focal Press. The EQ identification drill format and band layouts.
 
-EQ Trainer is not affiliated with Harman. Its levels and scores are its own; Harman's *How to Listen* level scale is not reproduced or claimed.
+Ear Lab is not affiliated with Harman. Its levels and scores are its own; Harman's *How to Listen* level scale is not reproduced or claimed.
 
 ## Building
 
-EQ Trainer is C, cross-compiled for the Q2's MIPS CPU with clang and ld.lld, and linked against the Q2's own glibc, ALSA and FFmpeg 4.2 libraries.
+Ear Lab is C, cross-compiled for the Q2's MIPS CPU with clang and ld.lld, and linked against the Q2's own glibc, ALSA and FFmpeg 4.2 libraries.
 
 You need clang, lld, make, zip and a host C compiler, plus curl, tar, dpkg-deb and unsquashfs for the sysroot. On Debian or Ubuntu (including WSL):
 
 ```sh
 sudo apt install clang lld make zip curl dpkg squashfs-tools
 tools/sysroot.sh    # once: the Q2's libraries from Q2 Pod 2.0.0, in ~/.cache/q2/sysroot
-make                # builds dist/.eqtrainer/ and dist/eqtrainer.zip
+make                # builds dist/.earlab/ and dist/earlab.zip
 ```
 
 `make` fetches FFmpeg 4.2's headers the first time (`tools/ffmpeg.sh`).

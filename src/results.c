@@ -1,6 +1,6 @@
 /* Results (results.h). */
 #include "results.h"
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "fix.h"
 #include "history.h"
 #include <math.h>

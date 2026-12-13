@@ -6,7 +6,7 @@
  * Then the run's source: from a folder of songs (every one but SONG too short to give an excerpt,
  * so skipped), and pink noise, whose every octave must be revealed.
  *   q2_ab OUT.raw SONG */
-#include "eqtrainer.h"
+#include "earlab.h"
 #include "excerpt.h"
 #include "loud.h"
 #include "sound.h"
@@ -66,7 +66,7 @@ static void note_none(const char *s) { (void)s; }
 
 int main(int argc, char **argv) {
     if (argc != 3) return fprintf(stderr, "usage: q2_ab OUT.raw SONG\n"), 2;
-    paths_init("build"); /* the log: build/eqtrainer.log */
+    paths_init("build"); /* the log: build/earlab.log */
     taken = 1, gain_level = -1;
     excerpt_t e;
     char why[96];
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     if (!realpath(argv[2], real)) return printf("FAIL no %s\n", argv[2]), 1;
     *strrchr(real, '/') = 0;
     snprintf(mat.dir, sizeof mat.dir, "%s", real);
-    snprintf(app_dir, sizeof app_dir, "%s/.app", real); /* hidden, as .eqtrainer: its parent is the card */
+    snprintf(app_dir, sizeof app_dir, "%s/.app", real); /* hidden, as .earlab: its parent is the card */
     mkdir(app_dir, 0755);
     material_set(&mat);
     static source_t s;
