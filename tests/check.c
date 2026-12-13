@@ -6,6 +6,8 @@
 #include "fix.h"
 #include "history.h"
 #include "loud.h"
+#include "results.h"
+#include "run.h"
 #include "modes.h"
 #include "words.h"
 #include "screen.h"
@@ -767,6 +769,132 @@ static void check_fix(void) {
           NEAR(fix_hz(FIX_HIDE_MIN), 62.5, 1e-9) && NEAR(fix_hz(FIX_HIDE_MAX), 8000, 1e-9));
 }
 
+/* ---- Phase 5: results read back, the break reminder ------------------------------------------ */
+
+/* a run on a simulated listener, its rows appended to csv; its staircase, as the run kept it */
+static void sim_run(char *csv, size_t room, const char *key, time_t start, listener_t l, int stop_after, stair_t *st) {
+    const drill_t *m = mode_find(key);
+    char row[1024], band[16], ans[16];
+    stair_init(st, &m->rules);
+    for (int t = 0; !st->done && t != stop_after; ++t) {
+        int right = hears(&l, st->level), k = t % m->n;
+        snprintf(band, sizeof band, "%.6g", m->fc[k]);
+        snprintf(ans, sizeof ans, "%.6g", m->fc[right ? k : (k + 1) % m->n]);
+        trial_rec_t r = { start, start + t * 20, m->csv_mode, m->csv_level, band, m->sign * st->level, m->q, ans, right,
+                          "/mnt/mmc/Music/A, \"B\"\n.flac" }; /* a comma, quotes and a line end to read back */
+        stair_answer(st, right);
+        history_row(&r, row, sizeof row);
+        strncat(csv, row, room - strlen(csv) - 1);
+    }
+}
+
+static void check_results(void) {
+    static char csv[1 << 18];
+    static results_t r;
+    stair_t a, b, c;
+    strcpy(csv, HISTORY_HEAD);
+    sim_run(csv, sizeof csv, "peakoct", 1700000000, (listener_t){ 0.1, 6, 1.5, 21 }, -1, &a);
+    strcat(csv, "garbage line with no fields\n");
+    strcat(csv, "2023-11-14T22:13:20,2023-11-14T22:13:20,nomode,x,1000,3,1,1000,1,x\n"); /* a mode unknown here */
+    sim_run(csv, sizeof csv, "peakoct", 1700003600, (listener_t){ 0.1, 4, 1.5, 22 }, -1, &b);
+    sim_run(csv, sizeof csv, "dip3", 1700007200, (listener_t){ 1.0 / 3, 8, 1.5, 23 }, 7, &c); /* ended early */
+    /* Fix it: a 9 dB peak, 2.61 dB RMS, with 0.65 left: three quarters removed; and one made worse */
+    strcat(csv, "2023-11-15T01:00:00,2023-11-15T01:00:10,fixit,octave,2000,9,1.41,\"1782 Hz -9.0 dB, 0.65 dB left\",1,pink noise\n");
+    strcat(csv, "2023-11-15T01:00:00,2023-11-15T01:00:40,fixit,octave,250,-6,1.41,\"8000 Hz +6.0 dB, 9.99 dB left\",0,pink noise\n");
+    CHECK(results_parse(csv, &r) && r.n == 3);
+    const level_sum_t *oct = results_find(&r, "peakoct"), *dip = results_find(&r, "dip3"), *fix = results_find(&r, FIXIT_KEY);
+    CHECK(oct && dip && fix && &r.level[0] == oct && &r.level[2] == fix); /* the modes' order, Fix it last */
+    /* replayed, the thresholds are the runs' own */
+    CHECK(oct && oct->runs == 2 && NEAR(oct->run[0].value, stair_threshold(&a), 1e-9) &&
+          NEAR(oct->run[1].value, stair_threshold(&b), 1e-9) && oct->run[0].trials == a.trials &&
+          oct->run[0].done == a.done && strlen(oct->run[0].when) == 19);
+    CHECK(dip && dip->runs == 1 && dip->run[0].trials == 7 && dip->run[0].done == STAIR_GOING &&
+          NEAR(dip->run[0].value, stair_threshold(&c), 1e-9));
+    CHECK(fix && fix->runs == 1 && fix->run[0].trials == 2 && NEAR(fix->run[0].value, (1 - 0.65 / 2.61) / 2, 0.01));
+    const run_sum_t *best = oct ? results_best(oct) : 0;
+    CHECK(best && best->value == fmin(stair_threshold(&a), stair_threshold(&b)));
+    char t[32];
+    if (oct) results_text(oct, &oct->run[1], t, sizeof t);
+    CHECK(t[0] == '+' && strstr(t, " dB"));
+    if (dip) results_text(dip, &dip->run[0], t, sizeof t);
+    CHECK(!strncmp(t, "\xe2\x88\x92", 3) || !strcmp(t, "none"));
+    if (fix) results_text(fix, &fix->run[0], t, sizeof t);
+    CHECK(!strcmp(t, "38%"));
+    CHECK(oct && oct->band[0].n < BAND_ENOUGH && !results_hardest(oct, (const band_sum_t *[RESULTS_BANDS]){ 0 }, RESULTS_BANDS));
+    /* a history past file_get's 1 MiB is read whole, a character at a time: the same runs again
+     * and again (each copy a run of its own, as the level changes between them) */
+    char path[PATH_N], want[64];
+    snprintf(path, sizeof path, "%s/" HISTORY_FILE, dir);
+    FILE *f = fopen(path, "w");
+    int copies = (1 << 20) / (int)strlen(csv) + 2;
+    for (int i = 0; f && i < copies; ++i) fputs(csv, f);
+    long size = f ? ftell(f) : 0;
+    if (f) fclose(f);
+    CHECK(size > (1 << 20) && results_read(&r) && (oct = results_find(&r, "peakoct")) && oct->runs == 2 * copies);
+    /* the hardest bands: only those with BAND_ENOUGH trials, the lowest share right first */
+    const band_sum_t *h[RESULTS_BANDS];
+    int nh = oct ? results_hardest(oct, h, RESULTS_BANDS) : 0;
+    int sorted = 1;
+    for (int i = 0; i < nh; ++i) {
+        sorted &= h[i]->n >= BAND_ENOUGH;
+        if (i) sorted &= (double)h[i - 1]->right / h[i - 1]->n <= (double)h[i]->right / h[i]->n;
+    }
+    CHECK(nh == 10 && sorted);
+    /* the page */
+    put("q2-addon.caps", "screen audio2 volume player pages");
+    ask("Q2SPOT/1\n40\tmenu\n");
+    snprintf(want, sizeof want, "list\tresults\tResults\t%d runs: ", 4 * copies);
+    CHECK(strstr(reply, want));
+    ask("Q2SPOT/1\n41\tresults\n");
+    CHECK(strstr(reply, "list\tlevel\tWhich band: peaks\toctave bands \xc2\xb7 last ") && strstr(reply, "\tpeakoct\t") &&
+          strstr(reply, "list\tlevel\tFix it\tlast 38%") && strstr(reply, "\tdip3\t"));
+    ask("Q2SPOT/1\n42\tlevel\tpeakoct\n");
+    CHECK(strstr(reply, "screen\tchart\tProgress\t") && strstr(reply, "info\t\tBest\t") && strstr(reply, "list\thardest\tBands\tHardest first: ") &&
+          strstr(reply, " Nov "));
+    ask("Q2SPOT/1\n43\thardest\tpeakoct\n");
+    CHECK(strstr(reply, "info\t\t") && strstr(reply, "%25 right of ")); /* % goes out as %25 */
+    CHECK(!strncmp(ask("Q2SPOT/1\n44\tlevel\tnothing\n"), "Q2SPOT/1\n44\terror\t", 18));
+    unlink(path);
+    ask("Q2SPOT/1\n45\tmenu\n");
+    CHECK(strstr(reply, "list\tresults\tResults\tNothing yet\t"));
+    ask("Q2SPOT/1\n46\tresults\n");
+    CHECK(strstr(reply, "info\t\tNothing yet\t"));
+}
+
+/* the break: 20 minutes of listening, counted across runs; a 5-minute pause starts the count again */
+static void check_rest(void) {
+    char clock[32];
+    unsetenv("EQT_CLOCK_S");
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-eqtrainer.session", dir);
+    unlink(path);
+    break_begin();
+    CHECK(!break_due());
+#define AT(s) (snprintf(clock, sizeof clock, "%d", (s)), setenv("EQT_CLOCK_S", clock, 1))
+    for (int s = 60; s < BREAK_AFTER_S; s += 60) AT(s), break_tick();
+    CHECK(!break_due());
+    AT(BREAK_AFTER_S), break_tick();
+    CHECK(break_due() && !break_due()); /* once, then counted again */
+    for (int s = BREAK_AFTER_S + 60; s <= BREAK_AFTER_S + 600; s += 60) AT(s), break_tick(); /* ten minutes on */
+    break_end();
+    /* a new run soon after keeps counting: ten more minutes of it is due */
+    AT(BREAK_AFTER_S + 660), break_begin();
+    CHECK(!break_due());
+    for (int s = BREAK_AFTER_S + 720; s <= 2 * BREAK_AFTER_S + 30; s += 60) AT(s), break_tick();
+    CHECK(break_due());
+    /* a pause of BREAK_GAP_S: counting again, in a run or between runs */
+    AT(2 * BREAK_AFTER_S + 60), break_tick();
+    AT(2 * BREAK_AFTER_S + 60 + BREAK_GAP_S), break_tick();
+    AT(3 * BREAK_AFTER_S + 60 + BREAK_GAP_S - 10), break_tick();
+    CHECK(!break_due());
+    break_end();
+    AT(3 * BREAK_AFTER_S + 60 + 2 * BREAK_GAP_S), break_begin();
+    AT(4 * BREAK_AFTER_S), break_tick();
+    CHECK(!break_due());
+#undef AT
+    unsetenv("EQT_CLOCK_S");
+}
+
 static void check_page2(void) {
     put("q2-addon.caps", "screen audio2 volume player pages");
     ask("Q2SPOT/1\n20\tmenu\n");
@@ -882,6 +1010,8 @@ int main(void) {
     check_words();
     check_fix();
     check_page2();
+    check_results();
+    check_rest();
     check_theme();
     if (!fails) {
         char cmd[PATH_N];

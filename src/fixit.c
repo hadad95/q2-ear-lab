@@ -43,7 +43,8 @@ static struct {
     time_t run;
     int tries, fixed;       /* this run's attempts, and those fixed */
     double removed;         /* the sum of their fractions of the error removed */
-    char note[200], song_name[256];
+    int rest;               /* the break reminder is up, the excerpt paused */
+    char note[200], song_name[256], unsaved[160];
 } fs;
 
 static void draw(void);
@@ -98,6 +99,7 @@ static void new_trial(void) {
     if (fs.playing) play_side(fs.b);
     else if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
     else note(*play_error() ? play_error() : "The output didn't open"), fs.state = F_NOTHING;
+    if (fs.playing && break_due()) fs.rest = 1, play_pause(1);
     fs.dirty = 1;
 }
 
@@ -113,7 +115,7 @@ static void check(void) {
     snprintf(band, sizeof band, "%.6g", fs.hidden.fc);
     snprintf(ans, sizeof ans, "%.6g Hz %+.1f dB, %.2f dB left", fix_hz(fs.k), fs.g, fs.after);
     trial_rec_t t = { fs.run, time(0), "fixit", "octave", band, fs.hidden.gain, FIX_Q, ans, fixed, fs.src.ex.path };
-    history_add(&t);
+    if (!history_add(&t)) snprintf(fs.unsaved, sizeof fs.unsaved, "Not saved in the history: %s", write_error());
     fs.state = F_SCORED, fs.dirty = 1;
 }
 
@@ -200,6 +202,7 @@ static void draw(void) {
             centred(214, line, 15, TEXT, 340);
             snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before,
                      fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
+            if (*fs.unsaved) snprintf(line, sizeof line, "%s", fs.unsaved);
             if (!fs.menu) centred(238, line, 13, DIM, 330);
         } else if (!fs.menu) {
             snprintf(line, sizeof line, "%s", fs.song_name);
@@ -215,6 +218,7 @@ static void draw(void) {
                : fs.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: on to gain"
                                            : "Wheel: gain \xc2\xb7 Centre: on to check");
     }
+    if (fs.rest) break_draw();
     vol_draw(&fs.vol);
     screen_show();
     fs.dirty = 0;
@@ -281,6 +285,9 @@ static void wheel(int n) {
 static void input(const event_t *e) {
     if (vol_event(&fs.vol, e)) {
         fs.dirty = 1;
+    } else if (fs.rest) { /* the break reminder: Centre goes on, Return leaves */
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) fs.rest = 0, play_pause(0), fs.dirty = 1;
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_RETURN) run_quit = 1;
     } else if (e->kind == 'w') {
         int n = wheel_steps(e->a);
         if (n) wheel(n);
@@ -327,6 +334,7 @@ int fixit_main(int argc, char **argv) {
             if (fs.stale && fs.state == F_ADJUST) draw(), configure();
         }
         if (fs.playing) out_watch("fixit");
+        if (fs.playing && !fs.menu && !fs.rest) break_tick();
         if (fs.playing && *play_error()) fs.playing = 0, play_stop(), fs.state = F_NOTHING, note(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("fixit: idle, leaving"), run_quit = 1;
     }

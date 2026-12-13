@@ -3,6 +3,7 @@
 #include "eqtrainer.h"
 #include "sound.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define VOL_STEP 2
@@ -20,16 +21,26 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
     signal(SIGPIPE, SIG_IGN);
     LOG("%s: start, %d argument%s%s%s", name, argc - 1, argc == 2 ? "" : "s", argc > 1 ? ": " : "", argc > 1 ? argv[1] : "");
     run_hold(); /* the server keeps going while the page is silent */
-    *sound = 0;
+    if (sound) *sound = 0;
     if (!screen_open()) return 0;
     if (!font_open()) LOG("%s: no font: the screen has no text", name);
     theme_init();
+    if (!sound) return 1; /* a silent screen: the music plays on */
     player_pause(); /* so the music waits, paused, when the sound goes back */
     *sound = has_cap("audio2") && sound_take();
+    if (*sound) break_begin();
     return 1;
 }
 
+/* the break reminder's box (rest.c counts) */
+void break_draw(void) {
+    popup("20 minutes of listening.\nA few minutes' rest keeps your ears fair: tired ears score lower.");
+    fill(0, HINT_Y - 2, VIEW_W, VIEW_H - HINT_Y + 2, BG);
+    footer("Centre: go on \xc2\xb7 Return: leave");
+}
+
 void run_end(const char *name) {
+    break_end();
     sound_give();
     screen_close(); /* the last frame stays on screen until Q2 Pod draws its page again */
     LOG("%s: end", name);

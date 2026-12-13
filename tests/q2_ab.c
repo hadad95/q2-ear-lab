@@ -11,6 +11,8 @@
 #include "loud.h"
 #include "sound.h"
 #include "source.h"
+#include "history.h"
+#include "results.h"
 #include <limits.h>
 #include <malloc.h>
 #include <math.h>
@@ -114,5 +116,33 @@ int main(int argc, char **argv) {
            s.flat.lufs, all ? "yes" : "no", heap);
     ok &= all && heap < 8;
     source_free(&s);
+
+    /* results: half a megabyte of history, read back (the page does it after each run) */
+    char hist[PATH_MAX];
+    snprintf(hist, sizeof hist, "%s/" HISTORY_FILE, app_dir);
+    unlink(hist);
+    unsigned rs = 7;
+    for (int run = 0; run < 160; ++run) {
+        const drill_t *m = &MODES[run % MODE_COUNT];
+        stair_t st;
+        stair_init(&st, &m->rules);
+        for (int t = 0; !st.done; ++t) {
+            int right = rand_next(&rs) % 100 < 75;
+            trial_rec_t r = { 1700000000 + run * 3600, 1700000000 + run * 3600 + t * 20, m->csv_mode, m->csv_level, "1000",
+                              st.level, m->q, "1000", right, "/mnt/mmc/Music/Some Artist/Some Album/03 Some Song.flac" };
+            stair_answer(&st, right);
+            history_add(&r);
+        }
+    }
+    struct stat hs;
+    stat(hist, &hs);
+    static results_t res;
+    long long t1 = mono_ms();
+    int got_r = results_read(&res);
+    long long ms = mono_ms() - t1;
+    printf("%s results: %lld KB of history, %d levels read in %lld ms under qemu\n", got_r && res.n > 5 ? "ok  " : "FAIL",
+           (long long)hs.st_size / 1024, res.n, ms);
+    ok &= got_r && res.n > 5;
+    unlink(hist);
     return !ok;
 }

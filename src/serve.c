@@ -3,9 +3,13 @@
  * tmp_dir/q2-eqtrainer.browse.sock, one request a connection, one at a time; Q2 Pod draws the rows.
  * The socket handling and Q2SPOT/1's framing are adapted from q2-videos' serve.c. */
 #include "eqtrainer.h"
+#include "history.h"
 #include "modes.h"
+#include "results.h"
+#include "words.h"
 #include <dirent.h>
 #include <limits.h>
+#include <math.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -115,6 +119,114 @@ static const char *missing_cap(void) {
     return 0;
 }
 
+/* ---- Results ----------------------------------------------------------------------------------- */
+
+/* history.csv read back, again only when it changed */
+static const results_t *results(void) {
+    static results_t res;
+    static struct stat seen;
+    static int have;
+    char path[PATH_N];
+    struct stat st;
+    snprintf(path, sizeof path, "%s/" HISTORY_FILE, app_dir);
+    if (stat(path, &st)) memset(&st, 0, sizeof st);
+    if (have && st.st_size == seen.st_size && st.st_mtime == seen.st_mtime) return &res;
+    long long t0 = mono_ms();
+    results_read(&res);
+    seen = st, have = 1;
+    LOG("results: %lld bytes of history read in %lld ms: %d levels", (long long)st.st_size, mono_ms() - t0, res.n);
+    return &res;
+}
+
+/* "2026-12-13T14:05:00" as "13 Dec 14:05" */
+static void when_text(const char *iso, char *out, size_t n) {
+    static const char *const MON[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    int y, mo, d, h, mi;
+    if (sscanf(iso, "%d-%d-%dT%d:%d", &y, &mo, &d, &h, &mi) == 5 && mo >= 1 && mo <= 12)
+        snprintf(out, n, "%d %s %02d:%02d", d, MON[mo - 1], h, mi);
+    else
+        snprintf(out, n, "%.20s", iso);
+}
+
+static const char *level_title(const level_sum_t *l) { return l->m ? l->m->title : "Fix it"; }
+
+/* "results": each level run, with its last and best */
+static void results_page(rep_t *r) {
+    const results_t *res = results();
+    char sub[200], last[32], best[32];
+    for (int i = 0; i < res->n; ++i) {
+        const level_sum_t *l = &res->level[i];
+        const run_sum_t *b = results_best(l), *s = &l->run[(l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS) - 1];
+        results_text(l, s, last, sizeof last);
+        if (b) results_text(l, b, best, sizeof best);
+        snprintf(sub, sizeof sub, "%s%slast %s%s%s \xc2\xb7 %d run%s", l->m ? l->m->level : "", l->m ? " \xc2\xb7 " : "", last,
+                 b ? ", best " : "", b ? best : "", l->runs, l->runs == 1 ? "" : "s");
+        row(r, "list", "level", level_title(l), sub, l->key);
+    }
+    if (!res->n) row(r, "info", "", "Nothing yet", "A run's results show here once it has trials", "");
+}
+
+static const char *ended(const level_sum_t *l, const run_sum_t *s) {
+    if (!l->m) return "";
+    return s->done == STAIR_CONVERGED ? "" : s->done == STAIR_FLOOR ? ", at the hardest gain"
+           : s->done == STAIR_CAP    ? ", not heard at the easiest"
+           : s->done == STAIR_LONG   ? ", the most trials"
+                                     : ", ended early";
+}
+
+/* "level KEY": a level's chart, best, hardest bands and latest runs */
+static void level_page(rep_t *r, const char *key) {
+    const level_sum_t *l = results_find(results(), key);
+    char t[64], v[32], sub[200];
+    if (!l) return fail(r, "error", "No results for that");
+    int n = l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS, valued = 0;
+    for (int i = 0; i < n; ++i) valued += l->run[i].value >= 0;
+    if (valued >= 2)
+        row(r, "screen", "chart", "Progress", l->m ? "Your threshold, run by run" : "Error removed, run by run", key);
+    const run_sum_t *b = results_best(l);
+    if (b) {
+        results_text(l, b, v, sizeof v), when_text(b->when, t, sizeof t);
+        snprintf(sub, sizeof sub, "%s, %s", v, t);
+        row(r, "info", "", "Best", sub, "");
+    }
+    const band_sum_t *h[RESULTS_BANDS];
+    int nh = results_hardest(l, h, RESULTS_BANDS);
+    snprintf(sub, sizeof sub, "Ranked after %d trials of each", BAND_ENOUGH);
+    if (nh) {
+        char name[32];
+        if (l->m && l->m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", h[0]->name);
+        else hz_text(atof(h[0]->name), name, sizeof name);
+        snprintf(sub, sizeof sub, "Hardest first: %s", name);
+    }
+    row(r, "list", "hardest", l->m && l->m->kind == MODE_WORD ? "Words" : "Bands", sub, key);
+    for (int i = n - 1; i >= 0 && i >= n - 10; --i) { /* the latest ten, newest first */
+        const run_sum_t *s = &l->run[i];
+        when_text(s->when, t, sizeof t), results_text(l, s, v, sizeof v);
+        snprintf(sub, sizeof sub, "%s \xc2\xb7 %d trial%s, %d right%s", v, s->trials, s->trials == 1 ? "" : "s", s->right,
+                 ended(l, s));
+        row(r, "info", "", t, sub, "");
+    }
+}
+
+/* "hardest KEY": a level's bands or words by how often they were right, the hardest first */
+static void hardest_page(rep_t *r, const char *key) {
+    const level_sum_t *l = results_find(results(), key);
+    if (!l) return fail(r, "error", "No results for that");
+    const band_sum_t *h[RESULTS_BANDS];
+    char name[32], sub[64];
+    int nh = results_hardest(l, h, RESULTS_BANDS);
+    for (int i = 0; i < nh; ++i) {
+        if (l->m && l->m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", h[i]->name);
+        else hz_text(atof(h[i]->name), name, sizeof name);
+        snprintf(sub, sizeof sub, "%d%% right of %d", (int)lround(100.0 * h[i]->right / h[i]->n), h[i]->n);
+        row(r, "info", "", name, sub, "");
+    }
+    if (!nh) {
+        snprintf(sub, sizeof sub, "Each is ranked after %d trials of it", BAND_ENOUGH);
+        row(r, "info", "", "Not enough trials yet", sub, "");
+    }
+}
+
 static void menu(rep_t *r) {
     static const char *logged; /* a missing word is logged once, not at every ask */
     char name[PATH_N + 16];
@@ -137,6 +249,11 @@ static void menu(rep_t *r) {
     row(r, "screen", "fixit", "Fix it", "Undo a hidden peak or dip with your own", "");
     row(r, "screen", "listen", "Hear a graph", "Curve shapes to hear: practice, no score", "graph");
     row(r, "screen", "listen", "A/B check", "Flat against test EQs, matched in loudness", "");
+    const results_t *res = results();
+    int runs = 0;
+    for (int i = 0; i < res->n; ++i) runs += res->level[i].runs;
+    snprintf(name, sizeof name, runs ? "%d run%s: thresholds, progress, hardest bands" : "Nothing yet", runs, runs == 1 ? "" : "s");
+    row(r, "list", "results", "Results", name, "");
     row(r, "list", "about", "About", "", "");
 }
 
@@ -257,6 +374,9 @@ static void about(rep_t *r) {
 static void op_menu(rep_t *r, int args, char **a) { menu(r); }
 static void op_about(rep_t *r, int args, char **a) { about(r); }
 static void op_peaks(rep_t *r, int args, char **a) { levels(r, MODE_BAND, 1); }
+static void op_results(rep_t *r, int args, char **a) { results_page(r); }
+static void op_level(rep_t *r, int args, char **a) { level_page(r, a[0]); }
+static void op_hardest(rep_t *r, int args, char **a) { hardest_page(r, a[0]); }
 static void op_dips(rep_t *r, int args, char **a) { levels(r, MODE_BAND, -1); }
 static void op_words(rep_t *r, int args, char **a) { levels(r, MODE_WORD, 0); }
 static void op_material(rep_t *r, int args, char **a) { material(r); }
@@ -273,6 +393,8 @@ static const struct {
     { "menu", 0, 1, 0, op_menu },         { "about", 0, 0, 0, op_about },
     { "peaks", 0, 1, 1, op_peaks },       { "dips", 0, 1, 1, op_dips },
     { "words", 0, 1, 1, op_words },       { "material", 0, 1, 1, op_material },
+    { "results", 0, 1, 1, op_results },   { "level", 1, 1, 1, op_level },
+    { "hardest", 1, 1, 1, op_hardest },
     { "mat", 1, 1, 1, op_mat },           { "folders", 0, 2, 1, folders },
     { "matdir", 1, 1, 1, op_matdir },
 };

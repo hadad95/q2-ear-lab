@@ -41,7 +41,8 @@ static struct {
     ab_cfg_t cfg;
     double head;                        /* the run's turn-down so far (ab_match_of) */
     time_t run;
-    char note[200], song_name[256];
+    int rest;                           /* the break reminder is up, the excerpt paused */
+    char note[200], song_name[256], unsaved[160];
 } ts;
 
 /* ---- The material ------------------------------------------------------------------------------- */
@@ -120,6 +121,7 @@ static void new_trial(void) {
     if (ts.playing) play_side(0), play_config(&ts.cfg);
     else if (play_start(ts.src.ex.lr, ts.src.loop, &ts.cfg)) ts.playing = 1;
     else note(*play_error() ? play_error() : "The output didn't open"), ts.state = T_NOTHING;
+    if (ts.playing && break_due()) ts.rest = 1, play_pause(1);
     ts.dirty = 1;
 }
 
@@ -134,7 +136,7 @@ static void answer(void) {
     if (ts.m->kind == MODE_WORD) snprintf(band, sizeof band, "%s", ts.choice[ts.truth]);
     else snprintf(band, sizeof band, "%.6g", ts.fc);
     trial_rec_t t = { ts.run, time(0), ts.m->csv_mode, ts.m->csv_level, band, ts.gain, ts.q, ans, ts.right, ts.src.ex.path };
-    history_add(&t);
+    if (!history_add(&t)) snprintf(ts.unsaved, sizeof ts.unsaved, "Not saved in the history: %s", write_error());
     ts.state = T_FEEDBACK, ts.dirty = 1;
 }
 
@@ -264,6 +266,7 @@ static void draw(void) {
             centred(below + 4, line, 15, TEXT, 340);
         }
         snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
+        if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
         if (!ts.menu) centred(below + 28, line, 13, DIM, 330);
         if (ts.menu) {
             fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
@@ -273,6 +276,7 @@ static void draw(void) {
                : ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B"
                                         : "Centre: next \xc2\xb7 Play/Pause: A or B");
     }
+    if (ts.rest) break_draw();
     vol_draw(&ts.vol);
     screen_show();
     ts.dirty = 0;
@@ -328,6 +332,9 @@ static void input(const event_t *e) {
             int s = ts.sel + n;
             ts.sel = s < 0 ? 0 : s >= ts.nchoice ? ts.nchoice - 1 : s, ts.dirty = 1;
         }
+    } else if (ts.rest) { /* the break reminder: Centre goes on, Return leaves */
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ts.rest = 0, play_pause(0), ts.dirty = 1;
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_RETURN) run_quit = 1;
     } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
         switch (e->a) {
         case KEY_PLAY:
@@ -372,6 +379,7 @@ int train_main(int argc, char **argv) {
         if (ts.dirty || boxed) draw();
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
         if (ts.playing) out_watch("train");
+        if (ts.playing && !ts.menu && !ts.rest) break_tick();
         if (ts.playing && *play_error()) ts.playing = 0, play_stop(), ts.state = T_NOTHING, note(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("train: idle, leaving"), run_quit = 1;
     }

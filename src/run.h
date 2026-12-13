@@ -7,7 +7,8 @@
 
 extern volatile sig_atomic_t run_quit; /* a TERM (Return held) or the run's own end */
 
-/* 1 when the screen is up; *sound 1 when the sound was taken too. */
+/* 1 when the screen is up; *sound 1 when the sound was taken too. sound 0: a silent screen, which
+ * neither pauses the music nor takes the sound. */
 int run_begin(const char *name, int argc, char **argv, int *sound);
 void run_end(const char *name);
 
@@ -21,6 +22,18 @@ void vol_step(vol_t *v, int d);          /* < and >: d steps of VOL_STEP */
 int vol_event(vol_t *v, const event_t *e); /* a 'v' datagram's level and gain; 1 when it was one */
 int vol_boxed(const vol_t *v);           /* the box is up, or just went: draw again */
 void vol_draw(const vol_t *v);
+
+/* The break reminder (PLAN.md, Safe levels: fatigue lowers scores). Listening is counted across
+ * runs in /tmp/q2-eqtrainer.session; a pause of BREAK_GAP_S or more, between runs or in one, starts
+ * the count again. break_tick while the excerpt plays; break_due at a trial's start (or any time,
+ * for a run with no trials): 1 once BREAK_AFTER_S are up, the count then starting again. */
+#define BREAK_AFTER_S (20 * 60)
+#define BREAK_GAP_S (5 * 60)
+void break_begin(void); /* a run that plays starts: the count read, or started */
+void break_end(void);
+void break_tick(void);
+int break_due(void);
+void break_draw(void); /* the reminder over the screen, and its keys in the footer */
 
 /* The output's underruns and clipped samples, logged when they change (at most once a second). */
 void out_watch(const char *name);

@@ -60,7 +60,7 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 - **Safe levels:**
   - Boosts are capped at +12 dB, with headroom taken so peaks stay at or below −1 dBFS. Within a run the headroom only grows, so A's level does not jump between trials. The internal processing is float; the output clamps and counts any clipped sample in the log as the safety net (no limiter, since the headroom covers the whole excerpt).
   - The app never sets the volume above the user's Max Volume.
-  - After 20 minutes it suggests a break; fatigue lowers scores.
+  - After 20 minutes it suggests a break; fatigue lowers scores. Listening is counted across runs (in `/tmp`); a pause of 5 minutes or more, between runs or in one, starts the count again. The reminder comes at the next trial's start (in the A/B check and Hear a graph, when it's due), pauses the excerpt, and offers Centre to go on or Return to leave.
 
 ## Modes
 
@@ -96,8 +96,10 @@ After each answer, show whether it was right, the true answer, and the curve.
 ## Results
 
 - **Per run:** the mode, the material, the threshold reached and the percentage correct at it. For example: "Peaks, octave bands: threshold +3.5 dB (70.7%)".
-- **Per band:** which bands are hardest for you, after enough trials.
+- **Per band:** which bands are hardest for you, after enough trials (8 of a band or word), ranked by the share right.
 - **History:** progress over time per mode, shown as a simple chart.
+- **Where:** the page's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
+- **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Fix it's runs show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
 - **Storage:** `/mnt/mmc/.eqtrainer/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
 - **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. EQ Trainer's own levels are its own.
 
@@ -129,6 +131,8 @@ After each answer, show whether it was right, the true answer, and the curve.
 3. **Dips and Name the change (modes 3 and 4).** EQ Trainer's word table.
 4. **Fix it and Hear a graph (modes 5 and 6).**
 5. **Results and polish.** History and its chart, the per-band breakdown, the About page with the research list, theme colours from `Q2_POPUP`, an icon, the break reminder, handling for missing caps and full cards.
+   - The icon: `icon.png` (52 px) and `icon-40.png`, a white peak on a teal disc in the style of Pod's own, and `pane.png` (white on clear) for Home's Shortcut pane. Library → Apps rows show no icon.
+   - A full card: a trial the history can't save says so on the screen, and in the log.
 6. **Release.** A GitHub release zip that packs `.eqtrainer/q2-eqtrainer` and its files, with a version tag on every release (never `latest`), plus a README with the research basis. Listing it in Pod's `sources.list` and `docs/apps.md` is a pull request the user opens themselves.
 
 ## Open questions

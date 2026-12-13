@@ -54,6 +54,7 @@ static struct {
     ab_cfg_t cfg;
     ab_match_t match;
     double head; /* the run's turn-down so far: only grows, so A's level stays put */
+    int rest;    /* the break reminder is up, the excerpt paused */
     char note[160];
 } ls;
 
@@ -88,6 +89,7 @@ static void draw(void) {
         }
         footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : "Play/Pause: A or B \xc2\xb7 Return: menu");
     }
+    if (ls.rest) break_draw();
     vol_draw(&ls.vol);
     screen_show();
     ls.dirty = 0;
@@ -149,6 +151,9 @@ static void menu_pick(void) {
 static void input(const event_t *e) {
     if (vol_event(&ls.vol, e)) {
         ls.dirty = 1;
+    } else if (ls.rest) { /* the break reminder: Centre goes on, Return leaves */
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ls.rest = 0, play_pause(0), ls.dirty = 1;
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_RETURN) run_quit = 1;
     } else if (e->kind == 'w') {
         int n = wheel_steps(e->a);
         if (!n) return;
@@ -197,6 +202,10 @@ int listen_main(int argc, char **argv) {
         if (ls.dirty || boxed) draw();
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
         if (ls.playing) out_watch(who);
+        if (ls.playing && !ls.menu && !ls.rest) { /* no trials here: the reminder comes when it's due */
+            break_tick();
+            if (break_due()) ls.rest = 1, play_pause(1), ls.dirty = 1;
+        }
         if (ls.playing && *play_error()) ls.playing = 0, play_stop(), note(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("%s: idle, leaving", who), run_quit = 1;
     }
