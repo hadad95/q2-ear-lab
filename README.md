@@ -25,10 +25,10 @@ The page lists:
 
 | Row | What it does |
 |---|---|
-| **Material** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
+| **Sound source** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
 | **Peak or dip?** | One octave is boosted or cut: which? |
-| **Which band: peaks** | Find the band that's boosted: 3 bands, the 10 octave bands, or the third-octave bands of the lows, mids or highs. |
-| **Which band: dips** | The same with cuts, which are much harder to hear. |
+| **Find the peak** | Find the band that's boosted: 3 bands, the 10 octave bands, or the third-octave bands of the lows, mids or highs. |
+| **Find the dip** | The same with cuts, which are much harder to hear. |
 | **Name the change** | Warmer, brighter, more air, boxy, sibilant…: which word? Four levels, from 4 words to 9 boosts or 8 cuts. |
 | **Fix it** | A hidden peak or dip is applied: undo it with your own filter. Scored on the error left. |
 | **Hear a graph** | Curve shapes to hear (V, U, bass shelf, a peak, a tilt) against flat. Practice, no score. |
@@ -59,7 +59,7 @@ In `/mnt/mmc/.eqtrainer/`:
 | File | Holds |
 |---|---|
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
-| `material.txt` | The material chosen on the Material row |
+| `material.txt` | The material chosen on the Sound source row |
 | `eqtrainer.log` | A log of what EQ Trainer did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis

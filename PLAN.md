@@ -44,7 +44,7 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 
 ## Program material
 
-- **Sources**, chosen on the page's Material row and kept in `.eqtrainer/material.txt` until changed:
+- **Sources**, chosen on the page's Sound source row and kept in `.eqtrainer/material.txt` until changed:
   - **Library:** random tracks from the whole card (the default), or from a folder the user picks in a folder browser ("Use this folder"). Hidden and system folders are left out. A saved folder that is gone or off the card falls back to the whole card.
   - **Last song played:** the song Pod's player has playing or paused, read before the run takes the sound.
   - **Pink noise:** the easiest material, offered for beginners. Made in the app, no file.
@@ -67,11 +67,11 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 A run fixes the number of choices, the Q and, for bands, the resolution; its staircase moves the gain. The number of choices stays fixed within a run because it sets the chance level (1/3 against 1/10), and a staircase that changed it would no longer converge on a comparable 70.7% point. Thresholds are reported per resolution.
 
 1. **Peak or dip?** One octave-wide band (Q 1.41, centred on one of the 8 octaves from 63 Hz to 8 kHz) is boosted or cut. Answer which one it is. The gain starts at ±12 dB and goes down to ±1.5 dB, in steps of 3 dB until the second reversal, then 1.5 dB.
-2. **Which band: peaks** (Harman's band identification). Flat against EQ; pick the band.
-   - The resolution is chosen per run, one row each under "Which band: peaks": 3 bands (low, mid, high: 125 Hz, 1 kHz, 8 kHz), the 10 octave bands (31 Hz to 16 kHz), or the 7 third-octave bands of one region (low 63–250 Hz, mid 500 Hz–2 kHz, high 2.5–10 kHz). When a run ends at the bottom of its gain range, the result suggests a finer level.
+2. **Find the peak** (Harman's band identification). Flat against EQ; pick the band.
+   - The resolution is chosen per run, one row each under "Find the peak": 3 bands (low, mid, high: 125 Hz, 1 kHz, 8 kHz), the 10 octave bands (31 Hz to 16 kHz), or the 7 third-octave bands of one region (low 63–250 Hz, mid 500 Hz–2 kHz, high 2.5–10 kHz). When a run ends at the bottom of its gain range, the result suggests a finer level.
    - The gain starts at +12 dB and goes down to +3 dB, in steps of 3 dB until the second reversal, then 1.5 dB.
    - Q is 1.41 (about an octave) for the 3-band and octave levels and 4.32 (a third of an octave) for the third-octave levels.
-3. **Which band: dips.** The same task with cuts, with the same five levels. Bücklein found dips much harder, so the gain starts at −15 dB, may go to −18 dB, and goes down to −3 dB as for peaks.
+3. **Find the dip.** The same task with cuts, with the same five levels. Bücklein found dips much harder, so the gain starts at −15 dB, may go to −18 dB, and goes down to −3 dB as for peaks.
 4. **Name the change.** A change is applied, such as warmer, brighter, more air, boxy or sibilant, and you pick the word. Afterwards the frequency and the curve are shown. Its word-to-filter table is EQ Trainer's own, kept in one table in the code: it starts from Attune's slider words and filters (both ends of each: brighter/darker, fuller/thinner, warmer/clearer, more/less air…), so a word shared by both apps means the same filter, and adds words Attune has no slider for, such as boxy, nasal and sibilant (a boost). Each word's filter is a starting value, to be checked by ear.
    - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); EQ Trainer's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
    - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.

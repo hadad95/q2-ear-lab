@@ -42,7 +42,7 @@ static void draw(const level_sum_t *l) {
         screen_show();
         return;
     }
-    snprintf(t, sizeof t, "%s", l->m ? l->m->level : "Error removed");
+    snprintf(t, sizeof t, "%s", l->m ? l->m->level : "How much you fixed");
     header(l->m ? l->m->title : "Fix it", t, 0);
     /* the axis: a drill's gains from its floor (better, at the bottom) to its cap; Fix it 0-100% */
     double lo = l->m ? l->m->rules.floor : 0, hi = l->m ? l->m->rules.cap : 1, step = l->m ? 3 : 0.25;

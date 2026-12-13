@@ -23,7 +23,7 @@
 
 enum { T_NOTHING, T_QUESTION, T_FEEDBACK, T_RESULT };
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
-static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End the run" };
+static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
 
 static struct {
     const drill_t *m;
@@ -268,10 +268,7 @@ static void draw(void) {
         snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
         if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
         if (!ts.menu) centred(below + 28, line, 15, DIM, 330);
-        if (ts.menu) {
-            fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
-            for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ts.msel, 0, MENU_ROW[i], 0, 0);
-        }
+        if (ts.menu) menu_draw(MENU_ROW, MENU, ts.msel, &ts.vol);
         footer(ts.menu                   ? "Centre: choose \xc2\xb7 Return: resume"
                : ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B"
                                         : "Centre: next \xc2\xb7 Play/Pause: A or B");

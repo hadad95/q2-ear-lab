@@ -647,7 +647,7 @@ static void check_material(void) {
     snprintf(path, sizeof path, "%s/material.txt", dir);
     unlink(path);
     material_get(&m);
-    CHECK(m.kind == MAT_CARD && !strcmp(material_name(&m, name, sizeof name), "Library: the whole card"));
+    CHECK(m.kind == MAT_CARD && !strcmp(material_name(&m, name, sizeof name), "Whole card"));
     for (int k = MAT_CARD; k <= MAT_NOISE; ++k) {
         if (k == MAT_FOLDER) continue;
         material_t w = { k, "" };
@@ -660,7 +660,7 @@ static void check_material(void) {
     CHECK(material_set(&f));
     material_get(&m);
     CHECK(m.kind == MAT_FOLDER && strstr(m.dir, "/card/Music"));
-    CHECK(strstr(material_name(&m, name, sizeof name), "Library: ") && strstr(name, "card/Music"));
+    CHECK(strstr(material_name(&m, name, sizeof name), "Folder: ") && strstr(name, "card/Music"));
     put("material.txt", "folder /nowhere/at/all\n"); /* off the card, or gone: the whole card */
     material_get(&m);
     CHECK(m.kind == MAT_CARD);
@@ -843,16 +843,16 @@ static void check_results(void) {
     /* the page */
     put("q2-addon.caps", "screen audio2 volume player pages");
     ask("Q2SPOT/1\n40\tmenu\n");
-    snprintf(want, sizeof want, "list\tresults\tResults\t%d runs: ", 4 * copies);
+    snprintf(want, sizeof want, "list\tresults\tResults\t%d runs so far: ", 4 * copies);
     CHECK(strstr(reply, want));
     ask("Q2SPOT/1\n41\tresults\n");
-    CHECK(strstr(reply, "list\tlevel\tWhich band: peaks\toctave bands \xc2\xb7 last ") && strstr(reply, "\tpeakoct\t") &&
+    CHECK(strstr(reply, "list\tlevel\tFind the peak\t10 octave bands \xc2\xb7 last ") && strstr(reply, "\tpeakoct\t") &&
           strstr(reply, "list\tlevel\tFix it\tlast 38%") && strstr(reply, "\tdip3\t"));
     ask("Q2SPOT/1\n42\tlevel\tpeakoct\n");
-    CHECK(strstr(reply, "screen\tchart\tProgress\t") && strstr(reply, "info\t\tBest\t") && strstr(reply, "list\thardest\tBands\tHardest first: ") &&
+    CHECK(strstr(reply, "screen\tchart\tProgress\t") && strstr(reply, "info\t\tBest\t") && strstr(reply, "list\thardest\tHardest bands\tHardest: ") &&
           strstr(reply, " Nov "));
     ask("Q2SPOT/1\n43\thardest\tpeakoct\n");
-    CHECK(strstr(reply, "info\t\t") && strstr(reply, "%25 right of ")); /* % goes out as %25 */
+    CHECK(strstr(reply, "info\t\t") && strstr(reply, "%25 right in ")); /* % goes out as %25 */
     CHECK(!strncmp(ask("Q2SPOT/1\n44\tlevel\tnothing\n"), "Q2SPOT/1\n44\terror\t", 18));
     unlink(path);
     ask("Q2SPOT/1\n45\tmenu\n");
@@ -898,22 +898,22 @@ static void check_rest(void) {
 static void check_page2(void) {
     put("q2-addon.caps", "screen audio2 volume player pages");
     ask("Q2SPOT/1\n20\tmenu\n");
-    CHECK(strstr(reply, "list\tmaterial\tMaterial\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
-          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tWhich band: peaks\t") &&
+    CHECK(strstr(reply, "list\tmaterial\tSound source\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
+          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tFind the peak\t") &&
           strstr(reply, "screen\tfixit\tFix it\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
           strstr(reply, "\tgraph\t\n"));
     ask("Q2SPOT/1\n21\tpeaks\n");
-    CHECK(strstr(reply, "screen\ttrain\t3 bands: low, mid, high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
+    CHECK(strstr(reply, "screen\ttrain\tLow, mid or high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
           strstr(reply, "\tpeak3lo\t") && strstr(reply, "\tpeak3mid\t") && strstr(reply, "\tpeak3hi\t") &&
           !strstr(reply, "peakdip") && !strstr(reply, "dip3"));
     ask("Q2SPOT/1\n29\tdips\n");
-    CHECK(strstr(reply, "screen\ttrain\toctave bands\t\tdipoct\t") && strstr(reply, "\tdip3\t") &&
+    CHECK(strstr(reply, "screen\ttrain\t10 octave bands\t\tdipoct\t") && strstr(reply, "\tdip3\t") &&
           strstr(reply, "\tdip3hi\t") && !strstr(reply, "peak"));
     ask("Q2SPOT/1\n30\twords\n");
-    CHECK(strstr(reply, "screen\ttrain\t4 words: tone\t\twords4\t") && strstr(reply, "\twordsdown\t") &&
+    CHECK(strstr(reply, "screen\ttrain\t4 basic words\t\twords4\t") && strstr(reply, "\twordsdown\t") &&
           !strstr(reply, "dip"));
     ask("Q2SPOT/1\n22\tmaterial\n");
-    CHECK(strstr(reply, "action\tmat\tPink noise\t") && strstr(reply, "list\tfolders\tLibrary: a folder\t"));
+    CHECK(strstr(reply, "action\tmat\tPink noise\t") && strstr(reply, "list\tfolders\tOne folder\t"));
     ask("Q2SPOT/1\n23\tmat\tnoise\n");
     CHECK(!strncmp(reply, "Q2SPOT/1\n23\tok\tPink noise\t", 26));
     material_t m;
@@ -929,7 +929,7 @@ static void check_page2(void) {
     snprintf(req, sizeof req, "Q2SPOT/1\n26\tmatdir\t%s/card/Music\n", dir);
     ask(req);
     material_get(&m);
-    CHECK(!strncmp(reply, "Q2SPOT/1\n26\tok\tLibrary: ", 24) && m.kind == MAT_FOLDER && strstr(m.dir, "card/Music"));
+    CHECK(!strncmp(reply, "Q2SPOT/1\n26\tok\tFolder: ", 23) && m.kind == MAT_FOLDER && strstr(m.dir, "card/Music"));
     CHECK(!strncmp(ask("Q2SPOT/1\n27\tmatdir\t/etc\n"), "Q2SPOT/1\n27\terror\t", 18));
     CHECK(!strncmp(ask("Q2SPOT/1\n28\tfolders\t/etc\n"), "Q2SPOT/1\n28\terror\t", 18));
 }

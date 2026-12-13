@@ -45,7 +45,7 @@ static int TESTS = CHECKS_N;
 static const char *title = "A/B check", *who = "listen";
 
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
-static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End" };
+static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
 
 static struct {
     source_t src;
@@ -83,10 +83,7 @@ static void draw(void) {
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
         centred(236, line, 15, DIM, 320);
-        if (ls.menu) {
-            fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
-            for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ls.sel, 0, MENU_ROW[i], 0, 0);
-        }
+        if (ls.menu) menu_draw(MENU_ROW, MENU, ls.sel, &ls.vol);
         footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : "Play/Pause: A or B \xc2\xb7 Return: menu");
     }
     if (ls.rest) break_draw();

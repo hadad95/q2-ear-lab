@@ -44,13 +44,13 @@ const char *material_name(const material_t *m, char *out, size_t n) {
     case MAT_FOLDER:
         card_root(root, sizeof root);
         if (!strncmp(m->dir, root, strlen(root)) && m->dir[strlen(root)] == '/')
-            snprintf(out, n, "Library: %s", m->dir + strlen(root) + 1);
+            snprintf(out, n, "Folder: %s", m->dir + strlen(root) + 1);
         else
-            snprintf(out, n, "Library: %s", m->dir);
+            snprintf(out, n, "Folder: %s", m->dir);
         break;
     case MAT_LAST: snprintf(out, n, "Last song played"); break;
     case MAT_NOISE: snprintf(out, n, "Pink noise"); break;
-    default: snprintf(out, n, "Library: the whole card");
+    default: snprintf(out, n, "Whole card");
     }
     return out;
 }

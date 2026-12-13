@@ -22,6 +22,9 @@ void vol_step(vol_t *v, int d);          /* < and >: d steps of VOL_STEP */
 int vol_event(vol_t *v, const event_t *e); /* a 'v' datagram's level and gain; 1 when it was one */
 int vol_boxed(const vol_t *v);           /* the box is up, or just went: draw again */
 void vol_draw(const vol_t *v);
+/* A run's Return menu over the screen, n rows with sel chosen, and the volume's keys under it when
+ * Q2 Pod gives the volume */
+void menu_draw(const char *const *rows, int n, int sel, const vol_t *v);
 
 /* The break reminder (PLAN.md, Safe levels: fatigue lowers scores). Listening is counted across
  * runs in /tmp/q2-eqtrainer.session; a pause of BREAK_GAP_S or more, between runs or in one, starts

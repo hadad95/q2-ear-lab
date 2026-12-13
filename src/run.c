@@ -75,6 +75,12 @@ void vol_draw(const vol_t *v) {
     if (v->level >= 0 && mono_ms() < v->until) volume_box(v->level);
 }
 
+void menu_draw(const char *const *rows, int n, int sel, const vol_t *v) {
+    fill(0, ROW_Y - 4, VIEW_W, HINT_Y - ROW_Y + 2, BG);
+    for (int i = 0; i < n; ++i) list_row(ROW_Y + i * ROW_H, i == sel, 0, rows[i], 0, 0);
+    if (v->level >= 0) centred(ROW_Y + n * ROW_H + 12, "< and >: volume", 15, HINT, 290);
+}
+
 void out_watch(const char *name) {
     static unsigned u, c;
     static long long told;

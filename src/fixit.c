@@ -23,7 +23,7 @@
 enum { F_NOTHING, F_ADJUST, F_SCORED, F_RESULT };
 enum { FOCUS_FREQ, FOCUS_GAIN, FOCUS_CHECK };
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
-static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End the run" };
+static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
 static const double GAINS[] = { 6, 9, 12 }; /* the hidden change's size, either way */
 
 static struct {
@@ -208,10 +208,7 @@ static void draw(void) {
             snprintf(line, sizeof line, "%s", fs.song_name);
             centred(238, line, 15, DIM, 330);
         }
-        if (fs.menu) {
-            fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
-            for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == fs.msel, 0, MENU_ROW[i], 0, 0);
-        }
+        if (fs.menu) menu_draw(MENU_ROW, MENU, fs.msel, &fs.vol);
         footer(fs.menu                     ? "Centre: choose \xc2\xb7 Return: resume"
                : fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
                : fs.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: back to frequency"

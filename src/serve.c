@@ -163,14 +163,14 @@ static void results_page(rep_t *r) {
                  b ? ", best " : "", b ? best : "", l->runs, l->runs == 1 ? "" : "s");
         row(r, "list", "level", level_title(l), sub, l->key);
     }
-    if (!res->n) row(r, "info", "", "Nothing yet", "A run's results show here once it has trials", "");
+    if (!res->n) row(r, "info", "", "Nothing yet", "Finish a run to see your scores here", "");
 }
 
 static const char *ended(const level_sum_t *l, const run_sum_t *s) {
     if (!l->m) return "";
-    return s->done == STAIR_CONVERGED ? "" : s->done == STAIR_FLOOR ? ", at the hardest gain"
-           : s->done == STAIR_CAP    ? ", not heard at the easiest"
-           : s->done == STAIR_LONG   ? ", the most trials"
+    return s->done == STAIR_CONVERGED ? "" : s->done == STAIR_FLOOR ? ", heard even the smallest change"
+           : s->done == STAIR_CAP    ? ", missed even the biggest change"
+           : s->done == STAIR_LONG   ? ", reached the trial limit"
                                      : ", ended early";
 }
 
@@ -182,7 +182,7 @@ static void level_page(rep_t *r, const char *key) {
     int n = l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS, valued = 0;
     for (int i = 0; i < n; ++i) valued += l->run[i].value >= 0;
     if (valued >= 2)
-        row(r, "screen", "chart", "Progress", l->m ? "Your threshold, run by run" : "Error removed, run by run", key);
+        row(r, "screen", "chart", "Progress", l->m ? "Your threshold, run by run" : "How much you fixed, run by run", key);
     const run_sum_t *b = results_best(l);
     if (b) {
         results_text(l, b, v, sizeof v), when_text(b->when, t, sizeof t);
@@ -191,18 +191,18 @@ static void level_page(rep_t *r, const char *key) {
     }
     const band_sum_t *h[RESULTS_BANDS];
     int nh = results_hardest(l, h, RESULTS_BANDS);
-    snprintf(sub, sizeof sub, "Ranked after %d trials of each", BAND_ENOUGH);
+    snprintf(sub, sizeof sub, "Shown once each has had %d tries", BAND_ENOUGH);
     if (nh) {
         char name[32];
         if (l->m && l->m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", h[0]->name);
         else hz_text(atof(h[0]->name), name, sizeof name);
-        snprintf(sub, sizeof sub, "Hardest first: %s", name);
+        snprintf(sub, sizeof sub, "Hardest: %s", name);
     }
-    row(r, "list", "hardest", l->m && l->m->kind == MODE_WORD ? "Words" : "Bands", sub, key);
+    row(r, "list", "hardest", l->m && l->m->kind == MODE_WORD ? "Hardest words" : "Hardest bands", sub, key);
     for (int i = n - 1; i >= 0 && i >= n - 10; --i) { /* the latest ten, newest first */
         const run_sum_t *s = &l->run[i];
         when_text(s->when, t, sizeof t), results_text(l, s, v, sizeof v);
-        snprintf(sub, sizeof sub, "%s \xc2\xb7 %d trial%s, %d right%s", v, s->trials, s->trials == 1 ? "" : "s", s->right,
+        snprintf(sub, sizeof sub, "%s \xc2\xb7 %d of %d right%s", v, s->right, s->trials,
                  ended(l, s));
         row(r, "info", "", t, sub, "");
     }
@@ -218,11 +218,11 @@ static void hardest_page(rep_t *r, const char *key) {
     for (int i = 0; i < nh; ++i) {
         if (l->m && l->m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", h[i]->name);
         else hz_text(atof(h[i]->name), name, sizeof name);
-        snprintf(sub, sizeof sub, "%d%% right of %d", (int)lround(100.0 * h[i]->right / h[i]->n), h[i]->n);
+        snprintf(sub, sizeof sub, "%d%% right in %d tries", (int)lround(100.0 * h[i]->right / h[i]->n), h[i]->n);
         row(r, "info", "", name, sub, "");
     }
     if (!nh) {
-        snprintf(sub, sizeof sub, "Each is ranked after %d trials of it", BAND_ENOUGH);
+        snprintf(sub, sizeof sub, "Each shows once it has had %d tries", BAND_ENOUGH);
         row(r, "info", "", "Not enough trials yet", sub, "");
     }
 }
@@ -240,19 +240,19 @@ static void menu(rep_t *r) {
     }
     material_t m;
     material_get(&m);
-    row(r, "list", "material", "Material", material_name(&m, name, sizeof name), "");
+    row(r, "list", "material", "Sound source", material_name(&m, name, sizeof name), "");
     const drill_t *pd = mode_find("peakdip");
-    row(r, "screen", "train", pd->title, "One octave boosted or cut: which?", pd->key);
-    row(r, "list", "peaks", "Which band: peaks", "Find the band that's boosted", "");
-    row(r, "list", "dips", "Which band: dips", "Find the band that's cut: harder", "");
-    row(r, "list", "words", "Name the change", "Warmer, brighter, boxy\xe2\x80\xa6: which word?", "");
-    row(r, "screen", "fixit", "Fix it", "Undo a hidden peak or dip with your own", "");
-    row(r, "screen", "listen", "Hear a graph", "Curve shapes to hear: practice, no score", "graph");
-    row(r, "screen", "listen", "A/B check", "Flat against test EQs, matched in loudness", "");
+    row(r, "screen", "train", pd->title, "Was a range turned up or down?", pd->key);
+    row(r, "list", "peaks", "Find the peak", "Which range was turned up?", "");
+    row(r, "list", "dips", "Find the dip", "Which range was turned down? Harder", "");
+    row(r, "list", "words", "Name the change", "Warmer? Brighter? Boxy? Pick the word", "");
+    row(r, "screen", "fixit", "Fix it", "Undo a hidden change with your own EQ", "");
+    row(r, "screen", "listen", "Hear a graph", "Hear how EQ curves sound, no score", "graph");
+    row(r, "screen", "listen", "A/B check", "Switch between flat and a test EQ", "");
     const results_t *res = results();
     int runs = 0;
     for (int i = 0; i < res->n; ++i) runs += res->level[i].runs;
-    snprintf(name, sizeof name, runs ? "%d run%s: thresholds, progress, hardest bands" : "Nothing yet", runs, runs == 1 ? "" : "s");
+    snprintf(name, sizeof name, runs ? "%d run%s so far: scores and progress" : "Nothing yet", runs, runs == 1 ? "" : "s");
     row(r, "list", "results", "Results", name, "");
     row(r, "list", "about", "About", "", "");
 }
@@ -267,16 +267,16 @@ static void levels(rep_t *r, int kind, int sign) {
 
 static void material(rep_t *r) {
     material_t m;
-    char path[PATH_N], title[256], name[PATH_N + 16];
+    char path[PATH_N], title[256], name[PATH_N + 32];
     material_get(&m);
     const char *in_use = "In use";
-    row(r, "action", "mat", "Library: the whole card", m.kind == MAT_CARD ? in_use : "Songs at random", "card");
-    row(r, "list", "folders", "Library: a folder", m.kind == MAT_FOLDER ? material_name(&m, name, sizeof name) : "Songs at random from it", "");
+    row(r, "action", "mat", "Whole card", m.kind == MAT_CARD ? in_use : "Random songs from anywhere on the card", "card");
+    row(r, "list", "folders", "One folder", m.kind == MAT_FOLDER ? material_name(&m, name, sizeof name) : "Random songs from a folder you pick", "");
     int playing = has_cap("player") && playing_song(path, sizeof path, title, sizeof title);
-    snprintf(name, sizeof name, "%s%s%s", m.kind == MAT_LAST ? "In use: " : "", playing ? "now " : "",
-             playing ? (*title ? title : path) : "Nothing on the card is playing");
+    snprintf(name, sizeof name, "%s%s%s", m.kind == MAT_LAST ? "In use: " : "", playing ? "playing now, " : "",
+             playing ? (*title ? title : path) : "Nothing is playing right now");
     row(r, "action", "mat", "Last song played", name, "last");
-    row(r, "action", "mat", "Pink noise", m.kind == MAT_NOISE ? "In use: the easiest, every band there" : "The easiest: every band is there", "noise");
+    row(r, "action", "mat", "Pink noise", m.kind == MAT_NOISE ? "In use: the easiest, covers every band" : "The easiest: a steady sound that covers every band", "noise");
 }
 
 static void mat(rep_t *r, const char *what) {
@@ -364,8 +364,9 @@ static void about(rep_t *r) {
         { "Corey", "Audio Production and Critical Listening (Focal Press)" },
     };
     row(r, "info", "", "EQ Trainer", "Version " VERSION, "");
-    row(r, "info", "", "Trains critical listening", "Hearing and naming changes in frequency response", "");
+    row(r, "info", "", "Ear training for EQ", "Learn to hear and name changes in tone", "");
     row(r, "info", "", "Not a hearing test", "A training tool, played with your own music", "");
+    row(r, "info", "", "Controls in a run", "Play/Pause: A or B \xc2\xb7 < and >: volume \xc2\xb7 Return: menu", "");
     for (size_t i = 0; i < sizeof SRC / sizeof *SRC; ++i) row(r, "info", "", SRC[i][0], SRC[i][1], "");
     row(r, "info", "", "Not affiliated with Harman", "Its levels and scores are EQ Trainer's own", "");
     row(r, "info", "", "License", "GPL-3.0", "");
