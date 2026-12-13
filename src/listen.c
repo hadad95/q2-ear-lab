@@ -1,22 +1,26 @@
-/* The A/B check ($Q2_URI "listen", PLAN.md phase 1): an excerpt of the material chosen on the
- * page, looped, played flat (A) or through a test EQ (B), matched in loudness; Play/Pause switches
- * at the same place, the wheel picks the test EQ, < and > set the volume, Return opens the menu.
- * The first test EQ is no change at all, so a click at the switch would be heard alone. */
+/* The A/B check ($Q2_URI "listen", PLAN.md phase 1) and Hear a graph (the same, $Q2_CONTEXT
+ * "graph": PLAN.md mode 6, practice with no score): an excerpt of the material chosen on the page,
+ * looped, played flat (A) or through a curve (B), matched in loudness; Play/Pause switches at the
+ * same place, the wheel picks the curve, < and > set the volume, Return opens the menu. The A/B
+ * check's first curve is no change at all, so a click at the switch would be heard alone. */
 #include "eqtrainer.h"
 #include "run.h"
 #include "sound.h"
 #include "source.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define IDLE_MS (10 * 60000) /* untouched this long, the run leaves (it has the sound, so Q2 Pod's
                               * own two-minute close doesn't apply) */
 
-static const struct {
+typedef struct {
     const char *name;
     preset_t p;
-} TEST[] = {
+} shape_t;
+
+static const shape_t CHECKS[] = {
     { "No change (B = A)", { .n = 0 } },
     { "Peak +6 dB at 1 kHz", { 1, { { F_PK, 1000, 6, 1.41 } } } },
     { "Dip \xe2\x88\x92" "6 dB at 1 kHz", { 1, { { F_PK, 1000, -6, 1.41 } } } },
@@ -25,7 +29,20 @@ static const struct {
     { "Bass shelf +6 dB", { 1, { { F_LSC, 200, 6, 0.7 } } } },
     { "Treble shelf \xe2\x88\x92" "6 dB", { 1, { { F_HSC, 4000, -6, 0.7 } } } },
 };
-#define TESTS ((int)(sizeof TEST / sizeof *TEST))
+/* Hear a graph's shapes: the plan's five, each a starting value to be checked by ear */
+static const shape_t SHAPES[] = {
+    { "V-shape",
+      { 3, { { F_LSC, 100, 6, 0.7 }, { F_PK, 1000, -3, 0.7 }, { F_HSC, 8000, 6, 0.7 } } } },
+    { "U-shape", { 2, { { F_LSC, 250, 4, 0.5 }, { F_HSC, 3000, 4, 0.5 } } } },
+    { "Bass shelf, +6 dB", { 1, { { F_LSC, 105, 6, 0.7 } } } },
+    { "Peak at 8 kHz, +6 dB", { 1, { { F_PK, 8000, 6, 2 } } } },
+    { "Downward tilt, \xe2\x88\x92" "6 dB", { 2, { { F_HSC, 1000, -3, 0.5 }, { F_LSC, 1000, 3, 0.5 } } } },
+};
+#define CHECKS_N ((int)(sizeof CHECKS / sizeof *CHECKS))
+#define SHAPES_N ((int)(sizeof SHAPES / sizeof *SHAPES))
+static const shape_t *TEST = CHECKS;
+static int TESTS = CHECKS_N;
+static const char *title = "A/B check", *who = "listen";
 
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
 static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End" };
@@ -36,6 +53,7 @@ static struct {
     int playing, b, test, menu, sel, dirty;
     ab_cfg_t cfg;
     ab_match_t match;
+    double head; /* the run's turn-down so far: only grows, so A's level stays put */
     char note[160];
 } ls;
 
@@ -51,7 +69,7 @@ static void side_box(int x, int on, const char *key, const char *what) {
 static void draw(void) {
     char line[200], a[24], b[24];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    header("A/B check", ls.playing ? ls.src.name : "", 0);
+    header(title, ls.playing ? ls.src.name : "", 0);
     if (!ls.playing) {
         centred(150, ls.note, 15, HINT, 320);
         footer("Return: leave");
@@ -85,9 +103,10 @@ static void note(const char *s) {
 static void set_test(int t) {
     long long t0 = mono_ms();
     ls.test = (t % TESTS + TESTS) % TESTS;
-    ls.cfg = ab_config(ls.src.ex.lr, ls.src.loop, &TEST[ls.test].p, &ls.src.flat, 0, &ls.match);
-    LOG("listen: %s: A %.1f LUFS, B %.1f LUFS; gains A %.2f dB, B %.2f dB (%lld ms)", TEST[ls.test].name,
-        ls.match.a_lufs, ls.match.b_lufs, ls.match.a_db, ls.match.b_db, mono_ms() - t0);
+    ls.cfg = ab_config(ls.src.ex.lr, ls.src.loop, &TEST[ls.test].p, &ls.src.flat, ls.head, &ls.match);
+    ls.head = ls.match.head_db;
+    LOG("%s: %s: A %.1f LUFS, B %.1f LUFS; gains A %.2f dB, B %.2f dB (%lld ms)",
+        who, TEST[ls.test].name, ls.match.a_lufs, ls.match.b_lufs, ls.match.a_db, ls.match.b_db, mono_ms() - t0);
     if (ls.playing) play_config(&ls.cfg);
     ls.dirty = 1;
 }
@@ -162,8 +181,10 @@ int listen_main(int argc, char **argv) {
     int sound;
     memset(&ls, 0, sizeof ls);
     ls.vol.level = -1;
+    const char *ctx = getenv("Q2_CONTEXT");
+    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph";
     source_init(&ls.src); /* before the sound is taken */
-    if (!run_begin("listen", argc, argv, &sound)) return 1;
+    if (!run_begin(who, argc, argv, &sound)) return 1;
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
     else if (start_excerpt()) vol_init(&ls.vol);
     for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
@@ -175,12 +196,12 @@ int listen_main(int argc, char **argv) {
         int boxed = vol_boxed(&ls.vol);
         if (ls.dirty || boxed) draw();
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
-        if (ls.playing) out_watch("listen");
+        if (ls.playing) out_watch(who);
         if (ls.playing && *play_error()) ls.playing = 0, play_stop(), note(play_error());
-        if (mono_ms() - last > IDLE_MS) LOG("listen: idle, leaving"), run_quit = 1;
+        if (mono_ms() - last > IDLE_MS) LOG("%s: idle, leaving", who), run_quit = 1;
     }
     if (ls.playing) play_stop();
     source_free(&ls.src);
-    run_end("listen");
+    run_end(who);
     return 0;
 }

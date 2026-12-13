@@ -85,6 +85,8 @@ void volume_box(int level);
 /* p's response from 20 Hz to 20 kHz, +-12 dB, in the accent colour or grey; dots (n of them,
  * may be 0) marked at f[i], db[i]. */
 void curve(const preset_t *p, int grey, const double *f, const double *db, int n);
+/* Another response over the last curve's grid. */
+void curve_over(const preset_t *p, int grey);
 /* "+1.5 dB", "-2.0 dB" (a real minus), "0 dB" */
 void db_text(double v, char *out, size_t n);
 /* A list row at y: its name, and on the right val; with a bar from lo to hi, its zero at zero

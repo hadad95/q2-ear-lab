@@ -3,6 +3,7 @@
 #include "ab.h"
 #include "bands.h"
 #include "eqtrainer.h"
+#include "fix.h"
 #include "history.h"
 #include "loud.h"
 #include "modes.h"
@@ -740,11 +741,39 @@ static void check_words(void) {
     CHECK(!strcmp(t, "1.26 kHz"));
 }
 
+/* Fix it's score: a perfect fix leaves nothing (the cookbook's peaks at +g and -g, same fc and Q,
+ * are each other's inverse), no fix leaves it all, the wrong sign doubles it; a near fix scores
+ * near; the grid covers the hidden range */
+static void check_fix(void) {
+    band_t h = { F_PK, fix_hz(6), 9, FIX_Q };
+    preset_t p = { 1, { h } }, both;
+    double before = fix_rms(&p);
+    fix_both(&h, 6, -9, &both);
+    CHECK(before > 1 && fix_rms(&both) < 1e-6);
+    fix_both(&h, 6, 0, &both);
+    CHECK(NEAR(fix_rms(&both), before, 1e-9));
+    fix_both(&h, 6, 9, &both);
+    double twice = fix_rms(&both);
+    fix_both(&h, 7, -9, &both); /* a sixth of an octave off */
+    double near = fix_rms(&both);
+    fix_both(&h, 6, -7, &both); /* 2 dB short */
+    double shy = fix_rms(&both);
+    printf("fix: +9 dB at 2 kHz: %.2f dB RMS; doubled %.2f; a sixth of an octave off %.2f; 2 dB short %.2f\n", before, twice,
+           near, shy);
+    CHECK(NEAR(twice, 2 * before, 0.15 * before) && near < FIX_FIXED * before && shy < FIX_FIXED * before);
+    fix_both(&h, 9, -9, &both); /* half an octave off: not fixed */
+    CHECK(fix_rms(&both) > FIX_FIXED * before);
+    CHECK(NEAR(fix_hz(0), 1000, 1e-9) && NEAR(fix_hz(FIX_K_MIN), 31.25, 1e-9) && NEAR(fix_hz(FIX_K_MAX), 16000, 1e-9) &&
+          NEAR(fix_hz(FIX_HIDE_MIN), 62.5, 1e-9) && NEAR(fix_hz(FIX_HIDE_MAX), 8000, 1e-9));
+}
+
 static void check_page2(void) {
     put("q2-addon.caps", "screen audio2 volume player pages");
     ask("Q2SPOT/1\n20\tmenu\n");
     CHECK(strstr(reply, "list\tmaterial\tMaterial\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
-          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tWhich band: peaks\t"));
+          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tWhich band: peaks\t") &&
+          strstr(reply, "screen\tfixit\tFix it\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
+          strstr(reply, "\tgraph\t\n"));
     ask("Q2SPOT/1\n21\tpeaks\n");
     CHECK(strstr(reply, "screen\ttrain\t3 bands: low, mid, high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
           strstr(reply, "\tpeak3lo\t") && strstr(reply, "\tpeak3mid\t") && strstr(reply, "\tpeak3hi\t") &&
@@ -851,6 +880,7 @@ int main(void) {
     check_material();
     check_modes();
     check_words();
+    check_fix();
     check_page2();
     check_theme();
     if (!fails) {

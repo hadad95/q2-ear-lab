@@ -80,7 +80,8 @@ void pink_noise(short *lr, int frames, double rms_db, unsigned seed);
 
 /* ---- The full-screen runs ------------------------------------------------------------------ */
 
-int listen_main(int argc, char **argv); /* listen.c: the A/B check */
+int listen_main(int argc, char **argv); /* listen.c: the A/B check, and Hear a graph ($Q2_CONTEXT "graph") */
+int fixit_main(int argc, char **argv);  /* fixit.c: Fix it */
 int train_main(int argc, char **argv);  /* train.c: a training run, $Q2_CONTEXT its mode's key */
 
 /* ---- serve.c ------------------------------------------------------------------------------- */

@@ -134,6 +134,8 @@ static void menu(rep_t *r) {
     row(r, "list", "peaks", "Which band: peaks", "Find the band that's boosted", "");
     row(r, "list", "dips", "Which band: dips", "Find the band that's cut: harder", "");
     row(r, "list", "words", "Name the change", "Warmer, brighter, boxy\xe2\x80\xa6: which word?", "");
+    row(r, "screen", "fixit", "Fix it", "Undo a hidden peak or dip with your own", "");
+    row(r, "screen", "listen", "Hear a graph", "Curve shapes to hear: practice, no score", "graph");
     row(r, "screen", "listen", "A/B check", "Flat against test EQs, matched in loudness", "");
     row(r, "list", "about", "About", "", "");
 }

@@ -65,6 +65,7 @@ void volume_box(int level) {
 }
 
 static int db_y(double db) {
+    if (fabs(db) < 1e-3) db = 0; /* 0 dB is half a pixel: a rounding error would flip a flat line between two rows */
     if (db > CURVE_DB) db = CURVE_DB;
     if (db < -CURVE_DB) db = -CURVE_DB;
     return CURVE_Y + (int)lround((CURVE_DB - db) / (2 * CURVE_DB) * (CURVE_H - 1));
@@ -84,6 +85,12 @@ void curve(const preset_t *p, int grey, const double *f, const double *db, int n
         fill(x, CURVE_Y, 1, CURVE_H, GRID);
         text_at(x + 3, CURVE_Y + CURVE_H - 14, L[i], 12, DIM);
     }
+    curve_over(p, grey);
+    for (int i = 0; i < n; ++i) fill(f_x(f[i]) - 2, db_y(db[i]) - 2, 5, 5, TEXT);
+}
+
+void curve_over(const preset_t *p, int grey) {
+    const int w = CX1 - CX0;
     pix line = grey ? DIM : ACCENT;
     int zero = db_y(0), prev = -1;
     double fx[CX1 - CX0], rx[CX1 - CX0];
@@ -98,7 +105,6 @@ void curve(const preset_t *p, int grey, const double *f, const double *db, int n
         fill(x, y + 1, 1, 1, line); /* two pixels thick */
         prev = y;
     }
-    for (int i = 0; i < n; ++i) fill(f_x(f[i]) - 2, db_y(db[i]) - 2, 5, 5, TEXT);
 }
 
 void db_text(double v, char *out, size_t n) {
