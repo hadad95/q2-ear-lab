@@ -44,14 +44,14 @@ The page lists:
 | Row | What it does |
 |---|---|
 | **Sound source** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
-| **Peak or dip?** | One octave is boosted or cut: which? |
-| **Find the peak** | Find the band that's boosted: 3 bands, the 10 octave bands, or the third-octave bands of the lows, mids or highs. |
-| **Find the dip** | The same with cuts, which are much harder to hear. |
-| **Name the change** | Warmer, brighter, more air, boxy, sibilant…: which word? Four levels, from 4 words to 9 boosts or 8 cuts. |
+| **Peak or dip?** | Part of the sound is turned up or down: which? |
+| **Find the peak** | Find the range that's turned up: low, mid or high, the 10 octave bands, or the bass, mids or treble in fine steps (third octaves). |
+| **Find the dip** | The same with a range turned down, which is much harder to hear. |
+| **Name the change** | Warmer, brighter, more air, boxy, sibilant…: pick the word. Four levels: 4 basic words, 8 in opposite pairs, 9 for boosts, 8 for cuts. |
 | **Spot and fix the EQ change** | A hidden peak or dip is applied: find it, then undo it with your own EQ. Scored on the error left. |
-| **Hear a graph** | Curve shapes to hear (V, U, bass shelf, a peak, a tilt) against flat. Practice, no score. |
-| **A/B check** | Flat against test EQs, matched in loudness. |
-| **Results** | Each level you've run: its last and best threshold, a progress chart, and your hardest bands or words. |
+| **Hear a graph** | Hear what EQ curves sound like (V, U, bass shelf, a peak, a tilt) against flat; the wheel changes the curve. Practice, no score. |
+| **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
+| **Results** | Each level you've run: its last and best score, a progress chart, and your hardest bands or words. |
 | **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
 | **About** | The version, the controls, the listening level and the research basis. |
 
@@ -59,17 +59,17 @@ The page lists:
 
 | Key | Does |
 |---|---|
-| Wheel | Moves through the answers |
-| Centre | Answers |
+| Wheel | Picks an answer; in Hear a graph and the A/B check, the curve or EQ; in Spot and fix the EQ change, the frequency or gain |
+| Centre | Answers, or goes on |
 | Play/Pause | Switches between A (flat) and B (with the EQ), at the same place in the song |
 | `<` and `>` | Volume |
-| Return | Pause: resume, play from the start, or end |
+| Return | The menu: Resume, Play from the start, Another clip, or End |
 
 A run pauses your music and plays a 20 s excerpt from the middle of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. Now and then (about one trial in 8) B is the same as A: answer **No change**, which is on every trial. These trials catch guessing, don't move your score, and the result shows how many you spotted. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
 
 Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
 
-Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals, and its threshold is the mean of the last 6. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
+Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals (the screen shows them as Progress), and its score, the threshold, is the mean of the last 6: the smallest change you hear about 7 times in 10. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
 
 ## Files on the card
 

@@ -1,0 +1,14 @@
+# Changelog
+
+- **1.0.0**: The first release, for Q2 Pod 2.0.0 or later.
+  - Peak or dip?: part of the sound in B is turned up or down; say which.
+  - Find the peak and Find the dip: find the range that's turned up or down, from low, mid or high to third octaves. Dips are a mode of their own, as they're much harder to hear.
+  - Name the change: pick the word for what changed, such as warmer, brighter, boxy or more air, in four levels.
+  - Spot and fix the EQ change: find a hidden peak or dip and undo it with your own EQ, scored on what's left.
+  - Hear a graph: hear what EQ curves sound like, against flat. Practice, no score.
+  - A/B check: flat against test EQs, to check switching and loudness matching.
+  - Difficulty adapts as you answer, and each run gives a score: the smallest change you hear about 7 times in 10. A and B are always matched in loudness, and about one trial in 8 is a no-change trial, to catch guessing.
+  - Your own music, chosen from the whole card, a folder or the last song played, or pink noise. Only ranges the music has enough sound in are asked about.
+  - Results: each level's last and best score, a progress chart and your hardest bands or words, from `history.csv` on the card.
+  - How it works: a short getting-started guide and a page on each mode, each shown by itself the first time.
+  - A break reminder after 20 minutes of listening.
