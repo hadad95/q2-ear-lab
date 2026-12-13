@@ -1,0 +1,186 @@
+/* The A/B check ($Q2_URI "listen", PLAN.md phase 1): an excerpt of the material chosen on the
+ * page, looped, played flat (A) or through a test EQ (B), matched in loudness; Play/Pause switches
+ * at the same place, the wheel picks the test EQ, < and > set the volume, Return opens the menu.
+ * The first test EQ is no change at all, so a click at the switch would be heard alone. */
+#include "eqtrainer.h"
+#include "run.h"
+#include "sound.h"
+#include "source.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define IDLE_MS (10 * 60000) /* untouched this long, the run leaves (it has the sound, so Q2 Pod's
+                              * own two-minute close doesn't apply) */
+
+static const struct {
+    const char *name;
+    preset_t p;
+} TEST[] = {
+    { "No change (B = A)", { .n = 0 } },
+    { "Peak +6 dB at 1 kHz", { 1, { { F_PK, 1000, 6, 1.41 } } } },
+    { "Dip \xe2\x88\x92" "6 dB at 1 kHz", { 1, { { F_PK, 1000, -6, 1.41 } } } },
+    { "Peak +12 dB at 125 Hz", { 1, { { F_PK, 125, 12, 1.41 } } } },
+    { "Peak +12 dB at 8 kHz", { 1, { { F_PK, 8000, 12, 1.41 } } } },
+    { "Bass shelf +6 dB", { 1, { { F_LSC, 200, 6, 0.7 } } } },
+    { "Treble shelf \xe2\x88\x92" "6 dB", { 1, { { F_HSC, 4000, -6, 0.7 } } } },
+};
+#define TESTS ((int)(sizeof TEST / sizeof *TEST))
+
+enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
+static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End" };
+
+static struct {
+    source_t src;
+    vol_t vol;
+    int playing, b, test, menu, sel, dirty;
+    ab_cfg_t cfg;
+    ab_match_t match;
+    char note[160];
+} ls;
+
+/* ---- Drawing ------------------------------------------------------------------------------------ */
+
+static void side_box(int x, int on, const char *key, const char *what) {
+    int w = 140, h = 64, y = 132;
+    fill(x, y, w, h, on ? ACCENT : SEL);
+    text_at(x + (w - text_w(key, 28)) / 2, y + 6, key, 28, on ? ON_ACCENT : TEXT);
+    text_at(x + (w - text_w(what, 15)) / 2, y + 40, what, 15, on ? ON_ACCENT : HINT);
+}
+
+static void draw(void) {
+    char line[200], a[24], b[24];
+    fill(0, 0, VIEW_W, VIEW_H, BG);
+    header("A/B check", ls.playing ? ls.src.name : "", 0);
+    if (!ls.playing) {
+        centred(150, ls.note, 15, HINT, 320);
+        footer("Return: leave");
+    } else {
+        curve(&TEST[ls.test].p, !ls.b, 0, 0, 0);
+        side_box(40, !ls.b, "A", "Flat");
+        side_box(VIEW_W - 40 - 140, ls.b, "B", "EQ");
+        snprintf(line, sizeof line, "\xe2\x80\xb9 %s \xe2\x80\xba", TEST[ls.test].name);
+        centred(208, line, 17, TEXT, 320);
+        db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
+        snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
+        centred(236, line, 13, DIM, 320);
+        if (ls.menu) {
+            fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
+            for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ls.sel, 0, MENU_ROW[i], 0, 0);
+        }
+        footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : "Play/Pause: A or B \xc2\xb7 Return: menu");
+    }
+    vol_draw(&ls.vol);
+    screen_show();
+    ls.dirty = 0;
+}
+
+static void note(const char *s) {
+    snprintf(ls.note, sizeof ls.note, "%s", s);
+    draw();
+}
+
+/* ---- Playing ------------------------------------------------------------------------------------ */
+
+static void set_test(int t) {
+    long long t0 = mono_ms();
+    ls.test = (t % TESTS + TESTS) % TESTS;
+    ls.cfg = ab_config(ls.src.ex.lr, ls.src.loop, &TEST[ls.test].p, &ls.src.flat, 0, &ls.match);
+    LOG("listen: %s: A %.1f LUFS, B %.1f LUFS; gains A %.2f dB, B %.2f dB (%lld ms)", TEST[ls.test].name,
+        ls.match.a_lufs, ls.match.b_lufs, ls.match.a_db, ls.match.b_db, mono_ms() - t0);
+    if (ls.playing) play_config(&ls.cfg);
+    ls.dirty = 1;
+}
+
+/* Another excerpt, playing on A; 0 when there's none to play. */
+static int start_excerpt(void) {
+    char why[160];
+    if (ls.playing) play_stop(), ls.playing = 0;
+    if (!source_next(&ls.src, &run_quit, note, why, sizeof why)) {
+        note(why);
+        return 0;
+    }
+    ls.b = 0;
+    set_test(ls.test);
+    if (!play_start(ls.src.ex.lr, ls.src.loop, &ls.cfg)) {
+        snprintf(why, sizeof why, "Can't play: %s", *play_error() ? play_error() : "the output didn't open");
+        note(why);
+        return 0;
+    }
+    ls.playing = 1;
+    return 1;
+}
+
+/* ---- Input -------------------------------------------------------------------------------------- */
+
+static void menu_open(int open) {
+    ls.menu = open, ls.sel = 0, ls.dirty = 1;
+    if (ls.playing) play_pause(open);
+}
+
+static void menu_pick(void) {
+    switch (ls.sel) {
+    case M_RESUME: menu_open(0); break;
+    case M_RESTART: play_restart(), menu_open(0); break;
+    case M_NEXT: menu_open(0), start_excerpt(); break;
+    case M_END: run_quit = 1; break;
+    }
+}
+
+static void input(const event_t *e) {
+    if (vol_event(&ls.vol, e)) {
+        ls.dirty = 1;
+    } else if (e->kind == 'w') {
+        int n = wheel_steps(e->a);
+        if (!n) return;
+        if (ls.menu) {
+            int s = ls.sel + n;
+            ls.sel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, ls.dirty = 1;
+        } else if (ls.playing)
+            set_test(ls.test + n);
+    } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
+        switch (e->a) {
+        case KEY_PLAY:
+            if (ls.playing && !ls.menu) ls.b = !ls.b, play_side(ls.b), ls.dirty = 1;
+            break;
+        case KEY_CENTRE:
+            if (ls.menu) menu_pick();
+            break;
+        case KEY_RETURN:
+            if (!ls.playing) run_quit = 1;
+            else menu_open(!ls.menu);
+            break;
+        case KEY_PREV: vol_step(&ls.vol, -1), ls.dirty = 1; break;
+        case KEY_NEXT: vol_step(&ls.vol, 1), ls.dirty = 1; break;
+        }
+    }
+}
+
+/* ---- The run ------------------------------------------------------------------------------------ */
+
+int listen_main(int argc, char **argv) {
+    int sound;
+    memset(&ls, 0, sizeof ls);
+    ls.vol.level = -1;
+    source_init(&ls.src); /* before the sound is taken */
+    if (!run_begin("listen", argc, argv, &sound)) return 1;
+    if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
+    else if (start_excerpt()) vol_init(&ls.vol);
+    for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
+        if (e.kind == 'v') input(&e);
+    ls.dirty = 1;
+    long long last = mono_ms();
+    while (!run_quit) {
+        event_t e;
+        int boxed = vol_boxed(&ls.vol);
+        if (ls.dirty || boxed) draw();
+        if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
+        if (ls.playing) out_watch("listen");
+        if (ls.playing && *play_error()) ls.playing = 0, play_stop(), note(play_error());
+        if (mono_ms() - last > IDLE_MS) LOG("listen: idle, leaving"), run_quit = 1;
+    }
+    if (ls.playing) play_stop();
+    source_free(&ls.src);
+    run_end("listen");
+    return 0;
+}

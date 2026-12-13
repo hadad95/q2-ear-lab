@@ -1,0 +1,30 @@
+/* The training modes and their levels (PLAN.md, Modes), as one table: what the page lists and what
+ * a run asks. A run fixes the choices, the Q and the bands; its staircase moves the gain. */
+#ifndef MODES_H
+#define MODES_H
+#include "stair.h"
+
+#define MODE_BANDS_MAX 10
+enum { MODE_PEAKDIP, MODE_BAND };
+
+typedef struct {
+    const char *key;      /* the screen row's context, and the run's name in the log */
+    const char *title;    /* "Peak or dip?", "Which band: peaks" */
+    const char *level;    /* "octave bands": the page's row and the result's line */
+    const char *csv_mode, *csv_level; /* history.csv's mode and level */
+    int kind;             /* MODE_ */
+    int sign;             /* +1: peaks only; 0: a peak or a dip, at random */
+    int n;                /* the bands a change can be in */
+    double fc[MODE_BANDS_MAX];
+    const char *label[MODE_BANDS_MAX];
+    double q, octaves;    /* each change's Q, and its band's width for the band-energy check */
+    stair_rules_t rules;
+} drill_t;
+
+extern const drill_t MODES[];
+extern const int MODE_COUNT;
+const drill_t *mode_find(const char *key); /* 0 when there's none */
+/* The answer's choices: the bands' labels, or Peak and Dip; how many. */
+int mode_choices(const drill_t *m, const char **label);
+
+#endif

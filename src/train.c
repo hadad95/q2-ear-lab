@@ -1,0 +1,357 @@
+/* A training run ($Q2_URI "train", $Q2_CONTEXT the mode's key: PLAN.md, Modes 1 and 2). Each trial
+ * adds a change to B, a peak (or a dip) in one of the mode's bands, at the staircase's gain; the
+ * listener compares A and B with Play/Pause, picks an answer with the wheel and gives it with
+ * Centre. The answer is shown with the change's curve; Centre goes on. Eight reversals end the run,
+ * and its threshold is shown. Only a band the excerpt has enough energy in is asked about. */
+#include "eqtrainer.h"
+#include "history.h"
+#include "modes.h"
+#include "run.h"
+#include "sound.h"
+#include "source.h"
+#include <ctype.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define IDLE_MS (10 * 60000)
+#define EXCERPT_TRIES 6 /* excerpts tried for one that reveals enough of the mode's bands */
+
+enum { T_NOTHING, T_QUESTION, T_FEEDBACK, T_RESULT };
+enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
+static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another excerpt", "End the run" };
+
+static struct {
+    const drill_t *m;
+    source_t src;
+    vol_t vol;
+    stair_t st;
+    int state, playing, b, menu, msel, dirty;
+    int revealed[MODE_BANDS_MAX], nrev; /* the bands this excerpt can be asked about */
+    int truth, sign, last;              /* the trial: its band, +1 peak or -1 dip; the band before */
+    double gain;                        /* the trial's, signed */
+    int sel, chosen, right;             /* the wheel's choice; the answer given, and whether right */
+    int nchoice;
+    const char *choice[MODE_BANDS_MAX];
+    preset_t change;
+    ab_cfg_t cfg;
+    double head;                        /* the run's turn-down so far (ab_match_of) */
+    time_t run;
+    char note[200], song_name[256];
+} ts;
+
+/* ---- The material ------------------------------------------------------------------------------- */
+
+static void draw(void);
+static void note(const char *s) {
+    snprintf(ts.note, sizeof ts.note, "%s", s);
+    draw();
+}
+
+/* the band [lo, hi] of band i */
+static void band_span(int i, double *lo, double *hi) {
+    double half = pow(2, ts.m->octaves / 2);
+    *lo = ts.m->fc[i] / half, *hi = ts.m->fc[i] * half;
+}
+
+/* An excerpt that reveals enough of the mode's bands, playing; 0 when there's none. */
+static int next_excerpt(void) {
+    char why[200];
+    int need = ts.m->kind == MODE_BAND ? 2 : 1;
+    if (ts.playing) play_stop(), ts.playing = 0;
+    for (int tries = 0; tries < EXCERPT_TRIES && !run_quit; ++tries) {
+        if (!source_next(&ts.src, &run_quit, note, why, sizeof why)) return note(why), 0;
+        char skipped[200] = "";
+        ts.nrev = 0;
+        for (int i = 0; i < ts.m->n; ++i) {
+            double lo, hi;
+            band_span(i, &lo, &hi);
+            if (band_revealed(ts.src.thirds, lo, hi)) {
+                ts.revealed[ts.nrev++] = i;
+            } else {
+                size_t k = strlen(skipped);
+                snprintf(skipped + k, sizeof skipped - k, "%s%s (%.0f dB)", k ? ", " : "", ts.m->label[i],
+                         band_level(ts.src.thirds, lo, hi));
+            }
+        }
+        if (*skipped) LOG("train: %s: not asking about %s: under the excerpt's average by more than %.0f dB", ts.src.ex.path,
+                          skipped, BANDS_MARGIN);
+        if (ts.nrev >= need) {
+            snprintf(ts.song_name, sizeof ts.song_name, "%s", ts.src.name);
+            return 1;
+        }
+        LOG("train: skipped %s: only %d of the %d bands can be asked about", ts.src.ex.path, ts.nrev, ts.m->n);
+    }
+    if (!run_quit) note("No excerpt has enough in these bands: try other music, or pink noise");
+    return 0;
+}
+
+/* ---- Trials ------------------------------------------------------------------------------------- */
+
+static void new_trial(void) {
+    ab_match_t match;
+    /* a revealed band at random, not the last one twice running when there's a choice */
+    int k;
+    do k = ts.revealed[rand_next(&ts.src.seed) % (unsigned)ts.nrev];
+    while (ts.nrev > 1 && k == ts.last);
+    ts.truth = ts.last = k;
+    ts.sign = ts.m->sign ? ts.m->sign : rand_next(&ts.src.seed) & 1 ? 1 : -1;
+    ts.gain = ts.sign * ts.st.level;
+    ts.change = (preset_t){ 1, { { F_PK, ts.m->fc[k], ts.gain, ts.m->q } } };
+    long long t0 = mono_ms();
+    ts.cfg = ab_config(ts.src.ex.lr, ts.src.loop, &ts.change, &ts.src.flat, ts.head, &match);
+    ts.head = match.head_db;
+    LOG("train: trial %d: %.0f Hz %+.1f dB Q %.2f; gains A %.2f dB, B %.2f dB (%lld ms)", ts.st.trials + 1, ts.m->fc[k],
+        ts.gain, ts.m->q, match.a_db, match.b_db, mono_ms() - t0);
+    ts.b = 0, ts.state = T_QUESTION;
+    ts.sel = ts.m->kind == MODE_BAND ? ts.nchoice / 2 : 0;
+    if (ts.playing) play_side(0), play_config(&ts.cfg);
+    else if (play_start(ts.src.ex.lr, ts.src.loop, &ts.cfg)) ts.playing = 1;
+    else note(*play_error() ? play_error() : "The output didn't open"), ts.state = T_NOTHING;
+    ts.dirty = 1;
+}
+
+static void answer(void) {
+    char ans[16];
+    ts.chosen = ts.sel;
+    ts.right = ts.m->kind == MODE_PEAKDIP ? (ts.sel == 0) == (ts.sign > 0) : ts.sel == ts.truth;
+    stair_answer(&ts.st, ts.right);
+    if (ts.m->kind == MODE_PEAKDIP) snprintf(ans, sizeof ans, "%s", ts.sel ? "dip" : "peak");
+    else snprintf(ans, sizeof ans, "%.6g", ts.m->fc[ts.sel]);
+    trial_rec_t t = { ts.run, time(0), ts.m->csv_mode, ts.m->csv_level, ts.m->fc[ts.truth], ts.gain, ts.m->q, ans,
+                      ts.right, ts.src.ex.path };
+    history_add(&t);
+    ts.state = T_FEEDBACK, ts.dirty = 1;
+}
+
+static void result_log(const char *how) {
+    double th = stair_threshold(&ts.st);
+    LOG("train: %s, %s: %s after %d trials, %d reversals: threshold %.2f dB, %d of %d right after the big steps", ts.m->title,
+        ts.m->level, how, ts.st.trials, ts.st.reversals, th, ts.st.right_late, ts.st.trials_late);
+}
+
+static void run_start(void) {
+    stair_init(&ts.st, &ts.m->rules);
+    ts.run = time(0), ts.last = -1, ts.head = 0;
+    new_trial();
+}
+
+/* ---- Drawing ------------------------------------------------------------------------------------ */
+
+static void pill(int x, int on, const char *s) {
+    int w = 90, h = 24, y = 126;
+    fill(x, y, w, h, on ? ACCENT : SEL);
+    text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
+}
+
+static void chips(int y) {
+    int x0 = 22, x1 = VIEW_W - 22, gap = 4, n = ts.nchoice, w = (x1 - x0 - gap * (n - 1)) / n, h = 30;
+    for (int i = 0; i < n; ++i) {
+        int x = x0 + i * (w + gap), px = n > 7 ? 13 : 15, truth;
+        truth = ts.m->kind == MODE_PEAKDIP ? (i == 0) == (ts.sign > 0) : i == ts.truth;
+        pix bg = BOX, ink = TEXT;
+        if (ts.state == T_QUESTION && i == ts.sel) bg = ACCENT, ink = ON_ACCENT;
+        if (ts.state == T_FEEDBACK && truth) bg = ACCENT, ink = ON_ACCENT;
+        if (ts.state == T_FEEDBACK && i == ts.chosen && !ts.right) fill(x - 2, y - 2, w + 4, h + 4, TEXT), ink = TEXT;
+        fill(x, y, w, h, bg);
+        char fit[16];
+        text_fit(ts.choice[i], px, w - 2, fit, sizeof fit);
+        text_at(x + (w - text_w(fit, px)) / 2, y + (h - px) / 2 - 1, fit, px, ink);
+    }
+}
+
+/* band i as words: "2 kHz", "125 Hz", "Mid (1000 Hz)" */
+static void freq_text(int i, char *out, size_t n) {
+    const char *l = ts.m->label[i];
+    size_t len = strlen(l);
+    if (len && l[len - 1] == 'k') snprintf(out, n, "%.*s kHz", (int)len - 1, l);
+    else if (isdigit((unsigned char)l[0])) snprintf(out, n, "%s Hz", l);
+    else snprintf(out, n, "%s (%.0f Hz)", l, ts.m->fc[i]);
+}
+
+/* the trial's change as words: "a peak at 2 kHz, +9.0 dB" */
+static void change_text(char *out, size_t n) {
+    char f[32], g[24];
+    freq_text(ts.truth, f, sizeof f), db_text(ts.gain, g, sizeof g);
+    snprintf(out, n, "%s at %s, %s", ts.sign > 0 ? "a peak" : "a dip", f, g);
+}
+
+static void draw_result(void) {
+    char line[320], th[24];
+    double t = stair_threshold(&ts.st);
+    snprintf(line, sizeof line, "%s \xc2\xb7 %s", ts.m->title, ts.m->level);
+    header("Result", line, 1);
+    if (t < 0) {
+        centred(92, "No threshold", 28, TEXT, 320);
+        centred(136, "Too few reversals to tell", 15, HINT, 320);
+    } else {
+        db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
+        if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
+        const char *head = ts.st.done == STAIR_FLOOR ? "%s or less" : ts.st.done == STAIR_CAP ? "Over %s" : "%s";
+        snprintf(line, sizeof line, head, th);
+        centred(86, line, 34, TEXT, 320);
+        snprintf(line, sizeof line, "Your threshold: the gain you get %.1f%% right", STAIR_TARGET);
+        centred(136, line, 15, HINT, 330);
+    }
+    if (ts.st.trials_late)
+        snprintf(line, sizeof line, "%d trials \xc2\xb7 %d%% right after the first %d reversals", ts.st.trials,
+                 (int)lround(100.0 * ts.st.right_late / ts.st.trials_late), STAIR_REV_BIG);
+    else
+        snprintf(line, sizeof line, "%d trials", ts.st.trials);
+    centred(166, line, 13, DIM, 330);
+    const char *why = ts.st.done == STAIR_FLOOR   ? "Right at the hardest gain: try a finer level"
+                      : ts.st.done == STAIR_CAP   ? "Not heard at the easiest gain: try pink noise or fewer bands"
+                      : ts.st.done == STAIR_LONG  ? "Stopped at the most trials a run takes"
+                      : ts.st.done == STAIR_GOING ? "Ended early: the threshold is a rough one"
+                                                  : "";
+    if (*why) centred(190, why, 13, DIM, 330);
+    snprintf(line, sizeof line, "Material: %s", ts.song_name);
+    centred(214, line, 13, DIM, 330);
+    footer("Centre: run again \xc2\xb7 Return: leave");
+}
+
+static void draw(void) {
+    char line[320];
+    fill(0, 0, VIEW_W, VIEW_H, BG);
+    if (ts.state == T_RESULT) {
+        draw_result();
+    } else if (ts.state == T_NOTHING) {
+        header(ts.m->title, ts.m->level, 0);
+        centred(150, ts.note, 15, HINT, 330);
+        footer("Return: leave");
+    } else {
+        snprintf(line, sizeof line, "%s \xc2\xb7 trial %d", ts.m->level, ts.st.trials + (ts.state == T_QUESTION));
+        header(ts.m->title, line, 0);
+        double f = ts.m->fc[ts.truth], db = ts.gain;
+        if (ts.state == T_FEEDBACK) curve(&ts.change, 0, &f, &db, 1);
+        else curve(&(preset_t){ .n = 0 }, 1, 0, 0, 0); /* the change hidden till the answer */
+        pill(VIEW_W / 2 - 96, !ts.b, "A  Flat");
+        pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
+        chips(164);
+        if (ts.state == T_FEEDBACK && !ts.menu) {
+            char what[96];
+            change_text(what, sizeof what);
+            if (ts.right) snprintf(line, sizeof line, "Right: %s", what);
+            else snprintf(line, sizeof line, "It was %s", what);
+            centred(206, line, 15, TEXT, 330);
+        }
+        snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
+        if (!ts.menu) centred(232, line, 13, DIM, 330);
+        if (ts.menu) {
+            fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
+            for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ts.msel, 0, MENU_ROW[i], 0, 0);
+        }
+        footer(ts.menu                   ? "Centre: choose \xc2\xb7 Return: resume"
+               : ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B"
+                                        : "Centre: next \xc2\xb7 Play/Pause: A or B");
+    }
+    vol_draw(&ts.vol);
+    screen_show();
+    ts.dirty = 0;
+}
+
+/* ---- Input -------------------------------------------------------------------------------------- */
+
+static void menu_open(int open) {
+    ts.menu = open, ts.msel = 0, ts.dirty = 1;
+    if (ts.playing) play_pause(open);
+}
+
+static void end_run(const char *how) {
+    result_log(how);
+    ts.state = T_RESULT, ts.dirty = 1;
+    if (ts.playing) play_stop(), ts.playing = 0; /* silent on the result; a rerun starts it again */
+}
+
+static void menu_pick(void) {
+    switch (ts.msel) {
+    case M_RESUME: menu_open(0); break;
+    case M_RESTART: play_restart(), menu_open(0); break;
+    case M_NEXT:
+        menu_open(0);
+        if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
+        else ts.state = T_NOTHING;
+        break;
+    case M_END: menu_open(0), end_run("ended early"); break;
+    }
+}
+
+static void centre(void) {
+    if (ts.menu) return menu_pick();
+    if (ts.state == T_QUESTION) return answer();
+    if (ts.state == T_FEEDBACK) {
+        if (ts.st.done) end_run("ended");
+        else new_trial();
+    } else if (ts.state == T_RESULT && ts.src.ex.lr) {
+        run_start();
+    }
+}
+
+static void input(const event_t *e) {
+    if (vol_event(&ts.vol, e)) {
+        ts.dirty = 1;
+    } else if (e->kind == 'w') {
+        int n = wheel_steps(e->a);
+        if (!n) return;
+        if (ts.menu) {
+            int s = ts.msel + n;
+            ts.msel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, ts.dirty = 1;
+        } else if (ts.state == T_QUESTION) {
+            int s = ts.sel + n;
+            ts.sel = s < 0 ? 0 : s >= ts.nchoice ? ts.nchoice - 1 : s, ts.dirty = 1;
+        }
+    } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
+        switch (e->a) {
+        case KEY_PLAY:
+            if (ts.playing && !ts.menu && (ts.state == T_QUESTION || ts.state == T_FEEDBACK))
+                ts.b = !ts.b, play_side(ts.b), ts.dirty = 1;
+            break;
+        case KEY_CENTRE: centre(); break;
+        case KEY_RETURN:
+            if (ts.state == T_QUESTION || ts.state == T_FEEDBACK) menu_open(!ts.menu);
+            else run_quit = 1;
+            break;
+        case KEY_PREV: vol_step(&ts.vol, -1), ts.dirty = 1; break;
+        case KEY_NEXT: vol_step(&ts.vol, 1), ts.dirty = 1; break;
+        }
+    }
+}
+
+/* ---- The run ------------------------------------------------------------------------------------ */
+
+int train_main(int argc, char **argv) {
+    int sound;
+    const char *key = getenv("Q2_CONTEXT");
+    memset(&ts, 0, sizeof ts);
+    ts.vol.level = -1;
+    if (!(ts.m = mode_find(key))) {
+        LOG("train: no mode \"%s\"", key ? key : "");
+        return 0;
+    }
+    source_init(&ts.src); /* before the sound is taken */
+    if (!run_begin("train", argc, argv, &sound)) return 1;
+    ts.nchoice = mode_choices(ts.m, ts.choice);
+    LOG("train: %s, %s", ts.m->title, ts.m->level);
+    if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
+    else if (next_excerpt()) run_start(), vol_init(&ts.vol);
+    for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
+        if (e.kind == 'v') input(&e);
+    ts.dirty = 1;
+    long long last = mono_ms();
+    while (!run_quit) {
+        event_t e;
+        int boxed = vol_boxed(&ts.vol);
+        if (ts.dirty || boxed) draw();
+        if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
+        if (ts.playing) out_watch("train");
+        if (ts.playing && *play_error()) ts.playing = 0, play_stop(), ts.state = T_NOTHING, note(play_error());
+        if (mono_ms() - last > IDLE_MS) LOG("train: idle, leaving"), run_quit = 1;
+    }
+    if (ts.state == T_QUESTION || ts.state == T_FEEDBACK) result_log("left");
+    if (ts.playing) play_stop();
+    source_free(&ts.src);
+    run_end("train");
+    return 0;
+}

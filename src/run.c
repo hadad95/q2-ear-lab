@@ -1,0 +1,75 @@
+/* What every full-screen run does alike (run.h). */
+#include "run.h"
+#include "eqtrainer.h"
+#include "sound.h"
+#include <stdio.h>
+#include <string.h>
+
+#define VOL_STEP 2
+#define VOLUME_MS 1500
+
+volatile sig_atomic_t run_quit;
+static void on_term(int sig) {
+    (void)sig;
+    run_quit = 1;
+}
+
+int run_begin(const char *name, int argc, char **argv, int *sound) {
+    struct sigaction sa = { .sa_handler = on_term }; /* no SA_RESTART: a TERM ends the wait */
+    sigaction(SIGTERM, &sa, 0), sigaction(SIGINT, &sa, 0);
+    signal(SIGPIPE, SIG_IGN);
+    LOG("%s: start, %d argument%s%s%s", name, argc - 1, argc == 2 ? "" : "s", argc > 1 ? ": " : "", argc > 1 ? argv[1] : "");
+    run_hold(); /* the server keeps going while the page is silent */
+    *sound = 0;
+    if (!screen_open()) return 0;
+    if (!font_open()) LOG("%s: no font: the screen has no text", name);
+    theme_init();
+    player_pause(); /* so the music waits, paused, when the sound goes back */
+    *sound = has_cap("audio2") && sound_take();
+    return 1;
+}
+
+void run_end(const char *name) {
+    sound_give();
+    screen_close(); /* the last frame stays on screen until Q2 Pod draws its page again */
+    LOG("%s: end", name);
+}
+
+void vol_init(vol_t *v) {
+    v->level = -1, v->until = 0;
+    if (has_cap("volume") && screen_input_ok()) volume_ask("?\n");
+}
+
+void vol_step(vol_t *v, int d) {
+    char t[8];
+    if (v->level < 0) return;
+    int l = v->level + d * VOL_STEP;
+    l = l < 0 ? 0 : l > 100 ? 100 : l;
+    snprintf(t, sizeof t, "%d\n", l);
+    volume_ask(t);
+    v->until = mono_ms() + VOLUME_MS; /* the box at once; its level as Pod answers */
+}
+
+int vol_event(vol_t *v, const event_t *e) {
+    if (e->kind != 'v') return 0;
+    if (v->level >= 0 && e->a != v->level) v->until = mono_ms() + VOLUME_MS;
+    v->level = e->a;
+    play_gain(e->b);
+    return 1;
+}
+
+int vol_boxed(const vol_t *v) { return mono_ms() < v->until + 100; }
+
+void vol_draw(const vol_t *v) {
+    if (v->level >= 0 && mono_ms() < v->until) volume_box(v->level);
+}
+
+void out_watch(const char *name) {
+    static unsigned u, c;
+    static long long told;
+    unsigned nu = play_underruns(), nc = play_clips();
+    if (nu < u || nc < c) u = c = 0; /* counted again from a new play_start */
+    if ((nu == u && nc == c) || mono_ms() - told < 1000) return;
+    u = nu, c = nc, told = mono_ms();
+    LOG("%s: output: %u underrun%s, %u sample%s clipped so far", name, u, u == 1 ? "" : "s", c, c == 1 ? "" : "s");
+}

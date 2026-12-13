@@ -1,0 +1,810 @@
+/* make check: EQ Trainer's host checks, under ASan and UBSan. The page, log, socket, idle and
+ * handover checks are adapted from q2-attune v1.2.0's tests/check.c. */
+#include "ab.h"
+#include "bands.h"
+#include "eqtrainer.h"
+#include "history.h"
+#include "loud.h"
+#include "modes.h"
+#include "screen.h"
+#include "sound.h"
+#include <math.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static int fails, checks;
+#define CHECK(c)                                                                                   \
+    do {                                                                                           \
+        ++checks;                                                                                  \
+        if (!(c)) ++fails, fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #c);        \
+    } while (0)
+/* inside loops: one count however many times it runs, every failure reported */
+#define CHECK_QUIET(c)                                                                             \
+    do {                                                                                           \
+        if (!(c)) ++fails, fprintf(stderr, "%s:%d: failed: %s\n", __FILE__, __LINE__, #c);       \
+    } while (0)
+#define NEAR(a, b, tol) (fabs((a) - (b)) <= (tol))
+#define PI 3.14159265358979323846
+
+static char dir[256];
+static char reply[REPLY_MAX + 1];
+
+static void put(const char *name, const char *text) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    CHECK(file_put(path, text, strlen(text), 0));
+}
+
+static const char *ask(const char *req) {
+    size_t n = serve_reply(req, strlen(req), reply);
+    reply[n] = 0;
+    return reply;
+}
+
+/* ---- The page, the log, the server ------------------------------------------------------------- */
+
+static void check_caps(void) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-addon.caps", dir);
+    unlink(path);
+    CHECK(!has_cap("screen"));
+    put("q2-addon.caps", "playlist screenx audio2\n");
+    CHECK(!has_cap("screen"));
+    CHECK(has_cap("audio2") && !has_cap("audio"));
+    put("q2-addon.caps", "screen");
+    CHECK(has_cap("screen") && !has_cap(""));
+}
+
+static void check_requests(void) {
+    CHECK(!strcmp(ask("nonsense"), "Q2SPOT/1\n0\tbad\tBad request\t\n"));
+    CHECK(!strcmp(ask("Q2SPOT/1\nx1\tmenu\n"), "Q2SPOT/1\n0\tbad\tBad request\t\n"));
+    CHECK(!strcmp(ask("Q2SPOT/1\n7\tdance\n"), "Q2SPOT/1\n7\tunsupported\tNot supported\t\n"));
+    CHECK(!strcmp(ask("Q2SPOT/1\n8\tabout\tx\n"), "Q2SPOT/1\n8\tbad\tBad request\t\n"));
+    CHECK(!strcmp(ask("Q2SPOT/1\n9\tme%ZZnu\n"), "Q2SPOT/1\n0\tbad\tBad request\t\n"));
+    ask("Q2SPOT/1\n3\tabout\n");
+    CHECK(!strncmp(reply, "Q2SPOT/1\n3\tok\t\t\ninfo\t\tEQ Trainer\tVersion " VERSION "\t\t\n", 40));
+    CHECK(strstr(reply, "Not a hearing test") && strstr(reply, "BS.1770") && strstr(reply, "Levitt 1971") &&
+          strstr(reply, "GPL-3.0"));
+}
+
+static void check_menu(void) {
+    put("q2-addon.caps", "screen audio2");
+    ask("Q2SPOT/1\n4\tmenu\n");
+    CHECK(strstr(reply, "info\t\tNeeds a newer Q2 Pod\t") && !strstr(reply, "screen\tlisten"));
+    put("q2-addon.caps", "screen audio2 volume player");
+    ask("Q2SPOT/1\n5\tmenu\n");
+    CHECK(!strncmp(reply, "Q2SPOT/1\n5\tok\t\t\n", 16) && strstr(reply, "screen\tlisten\tA/B check\t") &&
+          strstr(reply, "list\tabout\tAbout\t") && !strstr(reply, "Needs a newer"));
+}
+
+static void check_log(void) {
+    char path[PATH_N], *s;
+    snprintf(path, sizeof path, "%s/eqtrainer.log", dir);
+    unlink(path);
+    LOG("hello %d", 42);
+    CHECK((s = file_get(path, 0)) && strstr(s, "] hello 42\n"));
+    free(s);
+    /* past LOG_MAX it moves aside, and a new file starts */
+    char big[2000];
+    memset(big, 'x', sizeof big - 1), big[sizeof big - 1] = 0;
+    for (int i = 0; i < LOG_MAX / 900; ++i) LOG("%s", big);
+    LOG("after");
+    struct stat st;
+    CHECK(!stat(path, &st) && st.st_size < LOG_MAX);
+    snprintf(path, sizeof path, "%s/eqtrainer.log.1", dir);
+    CHECK(!stat(path, &st) && st.st_size > LOG_MAX);
+}
+
+/* The server itself: a child serving the socket, asked over it as Q2 Pod asks. */
+static void check_socket(void) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    CHECK(snprintf(a.sun_path, sizeof a.sun_path, "%s/q2-eqtrainer.browse.sock", dir) < (int)sizeof a.sun_path);
+    unlink(a.sun_path);
+    setenv("EQT_IDLE_MS", "1500", 1);
+    pid_t pid = fork();
+    if (!pid) _exit(serve_main());
+    int fd = -1;
+    for (int i = 0; i < 100; ++i, usleep(20000)) {
+        fd = socket(AF_UNIX, SOCK_STREAM, 0);
+        if (!connect(fd, (struct sockaddr *)&a, sizeof a)) break;
+        close(fd), fd = -1;
+    }
+    CHECK(fd >= 0);
+    if (fd >= 0) {
+        const char *req = "Q2SPOT/1\n11\tabout\n";
+        CHECK(write(fd, req, strlen(req)) == (ssize_t)strlen(req));
+        shutdown(fd, SHUT_WR);
+        size_t n = 0;
+        ssize_t k;
+        while ((k = read(fd, reply + n, sizeof reply - 1 - n)) > 0) n += (size_t)k;
+        reply[n] = 0;
+        close(fd);
+        CHECK(!strncmp(reply, "Q2SPOT/1\n11\tok\t", 15) && strstr(reply, "EQ Trainer"));
+    }
+    int status = 0;
+    waitpid(pid, &status, 0); /* ends itself once idle */
+    CHECK(WIFEXITED(status) && !WEXITSTATUS(status) && access(a.sun_path, F_OK));
+}
+
+/* the server ends itself once idle, but not while a full-screen run holds its lock */
+static void check_idle(void) {
+    setenv("EQT_IDLE_MS", "600", 1);
+    pid_t run = fork(); /* a run holds the lock; the parent must not, or the children inherit it */
+    if (!run) run_hold(), pause(), _exit(0);
+    for (int i = 0; i < 100 && !run_held(); ++i) usleep(20000);
+    CHECK(run_held());
+    pid_t pid = fork();
+    if (!pid) _exit(serve_main());
+    usleep(1800000); /* three idle periods */
+    int status = 0, r = waitpid(pid, &status, WNOHANG);
+    CHECK(r == 0);
+    kill(run, SIGKILL), waitpid(run, &status, 0);
+    CHECK(!run_held());
+    for (int i = 0; i < 150 && !(r = waitpid(pid, &status, WNOHANG)); ++i) usleep(20000);
+    CHECK(r == pid && WIFEXITED(status) && !WEXITSTATUS(status));
+    if (!r) kill(pid, SIGKILL), waitpid(pid, &status, 0);
+    setenv("EQT_IDLE_MS", "1500", 1);
+}
+
+/* Q2 Pod's side of the handover, played by a child: it answers "game" with answer, and removes
+ * the file on "music". */
+static pid_t fake_pod(const char *answer) {
+    pid_t pid = fork();
+    if (pid) return pid;
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-eqtrainer.audio", dir);
+    for (long long end = mono_ms() + 3000; mono_ms() < end; usleep(20000)) {
+        char *s = file_get(path, 0);
+        if (s && !strcmp(s, "game\n") && answer) file_put(path, answer, strlen(answer), 0);
+        if (s && !strcmp(s, "music\n")) unlink(path), free(s), _exit(0);
+        free(s);
+    }
+    _exit(1);
+}
+
+static void check_handover(void) {
+    char dev[64];
+    int g;
+    CHECK(sound_answer("plughw:0,0\n", dev, sizeof dev, &g) && !strcmp(dev, "plughw:0,0") && g == -1);
+    CHECK(sound_answer("plug:bluealsa 40", dev, sizeof dev, &g) && !strcmp(dev, "plug:bluealsa") && g == 40);
+    CHECK(sound_answer("usb h40\n", dev, sizeof dev, &g) && !strcmp(dev, "usb") && g == -1);
+    CHECK(!sound_answer("game\n", dev, sizeof dev, &g) && !sound_answer("", dev, sizeof dev, &g) &&
+          !sound_answer(0, dev, sizeof dev, &g));
+    CHECK(NEAR(bt_gain(100), 1, 1e-6) && NEAR(bt_gain(50), 0.1, 1e-6) && bt_gain(-5) == 0);
+    int status;
+    pid_t pod = fake_pod("plug:bluealsa 35\n");
+    CHECK(sound_take());
+    sound_give();
+    waitpid(pod, &status, 0);
+    CHECK(WIFEXITED(status) && !WEXITSTATUS(status));
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-eqtrainer.audio", dir);
+    CHECK(access(path, F_OK)); /* Q2 Pod removed it: the music has the sound */
+}
+
+/* ---- The card ---------------------------------------------------------------------------------- */
+
+static void mk(const char *rel, int is_dir) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/card/%s", dir, rel);
+    if (is_dir) CHECK_QUIET(!mkdir(path, 0755));
+    else CHECK_QUIET(file_put(path, "x", 1, 0));
+}
+
+static void check_songs(void) {
+    char root[PATH_N], out[8][PATH_N];
+    CHECK(song_file("a.FLAC") && song_file("b.mp3") && song_file("c.opus") && !song_file("d.txt") &&
+          !song_file(".hidden.flac") && !song_file("flac"));
+    song_name("/mnt/mmc/Music/Some Song.flac", root, sizeof root);
+    CHECK(!strcmp(root, "Some Song"));
+    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.eqtrainer");
+    card_root(root, sizeof root);
+    CHECK(!strcmp(root, "/mnt/mmc"));
+    snprintf(app_dir, sizeof app_dir, "%s", dir);
+
+    /* a card: songs at three depths, and what must be left out */
+    static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".eqtrainer", "LOST.DIR", "FOUND.000",
+                                        "Music/A/Deep/1", "Music/A/Deep/1/2", "Music/A/Deep/1/2/3", "Music/A/Deep/1/2/3/4",
+                                        "Music/A/Deep/1/2/3/4/5", "Music/A/Deep/1/2/3/4/5/6", "Music/A/Deep/1/2/3/4/5/6/7" };
+    for (size_t i = 0; i < sizeof DIRS / sizeof *DIRS; ++i) mk(DIRS[i], 1);
+    static const char *const SONG[] = { "top.flac", "Music/a.mp3", "Music/b.m4a", "Music/A/c.opus", "Music/A/Deep/d.wv" };
+    for (size_t i = 0; i < sizeof SONG / sizeof *SONG; ++i) mk(SONG[i], 0);
+    static const char *const NOT[] = { "Music/cover.jpg", ".eqtrainer/x.flac", "LOST.DIR/y.flac", "FOUND.000/z.mp3",
+                                       "Music/.hidden.flac", "Music/A/Deep/1/2/3/4/5/6/7/too-deep.flac" };
+    for (size_t i = 0; i < sizeof NOT / sizeof *NOT; ++i) mk(NOT[i], 0);
+    snprintf(root, sizeof root, "%s/card", dir);
+    unsigned seed = 7;
+    int n = songs_pick(root, out, 8, &seed);
+    CHECK(n == 5);
+    int found[5] = { 0 };
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < 5; ++j) {
+            char want[2 * PATH_N];
+            snprintf(want, sizeof want, "%s/%s", root, SONG[j]);
+            found[j] += !strcmp(out[i], want);
+        }
+    CHECK(found[0] == 1 && found[1] == 1 && found[2] == 1 && found[3] == 1 && found[4] == 1);
+    /* fewer than there are: each song about as likely, over many picks */
+    int count[5] = { 0 }, picks = 2000;
+    for (int t = 0; t < picks; ++t) {
+        CHECK_QUIET(songs_pick(root, out, 2, &seed) == 2 && strcmp(out[0], out[1]));
+        for (int j = 0; j < 5; ++j) {
+            char want[2 * PATH_N];
+            snprintf(want, sizeof want, "%s/%s", root, SONG[j]);
+            count[j] += !strcmp(out[0], want) + !strcmp(out[1], want);
+        }
+    }
+    for (int j = 0; j < 5; ++j) CHECK_QUIET(NEAR(count[j], 2.0 * picks / 5, 0.1 * 2.0 * picks / 5));
+    snprintf(root, sizeof root, "%s/nothing-here", dir);
+    CHECK(songs_pick(root, out, 8, &seed) == 0);
+}
+
+/* ---- The filters ------------------------------------------------------------------------------- */
+
+static double one_db(band_t b, double f) {
+    preset_t p = { 1, { b } };
+    return preset_db(&p, f, 48000);
+}
+
+static void check_biquads(void) {
+    /* the RBJ cookbook's own points: a peak's gain at its centre, a shelf's half-gain at its
+     * frequency and its full gain far from it */
+    CHECK(NEAR(one_db((band_t){ F_PK, 1000, 6, 1 }, 1000), 6, 1e-9));
+    CHECK(NEAR(one_db((band_t){ F_PK, 2000, -4, 3 }, 2000), -4, 1e-9));
+    CHECK(NEAR(one_db((band_t){ F_PK, 1000, 6, 1 }, 20), 0, 0.05));
+    CHECK(NEAR(one_db((band_t){ F_LSC, 60, 6, 0.7 }, 60), 3, 1e-9));
+    CHECK(NEAR(one_db((band_t){ F_LSC, 60, 6, 0.7 }, 1), 6, 0.01));
+    CHECK(NEAR(one_db((band_t){ F_LSC, 60, 6, 0.7 }, 20000), 0, 0.01));
+    CHECK(NEAR(one_db((band_t){ F_HSC, 10000, -4, 0.7 }, 10000), -2, 1e-9));
+    CHECK(NEAR(one_db((band_t){ F_HSC, 10000, -4, 0.7 }, 23999), -4, 0.1));
+    /* Q 1.41 is an octave wide: the half-gain (in dB) points an octave apart, about the centre */
+    double lo = 1000 / sqrt(2), hi = 1000 * sqrt(2);
+    CHECK(NEAR(one_db((band_t){ F_PK, 1000, 12, 1.41 }, lo), one_db((band_t){ F_PK, 1000, 12, 1.41 }, hi), 0.1));
+    /* identity: 0 dB, and a centre past Nyquist */
+    coeff_t k = band_coeff(&(band_t){ F_PK, 1000, 0, 1 }, 48000);
+    CHECK(k.b0 == 1 && !k.b1 && !k.b2 && !k.a1 && !k.a2);
+    k = band_coeff(&(band_t){ F_PK, 30000, 6, 1 }, 48000);
+    CHECK(k.b0 == 1 && !k.a1);
+    /* a cascade's dB is the sum of its bands' */
+    preset_t p = { 3, { { F_PK, 300, 3, 1 }, { F_LSC, 100, -2, 0.7 }, { F_HSC, 8000, 4, 0.7 } } };
+    for (double f = 30; f < 20000; f *= 1.7)
+        CHECK_QUIET(NEAR(preset_db(&p, f, 48000), one_db(p.b[0], f) + one_db(p.b[1], f) + one_db(p.b[2], f), 1e-9));
+    /* the chain plays what the response says: a sine's level through it, past its settling */
+    static float x[2 * 48000];
+    chain_t c;
+    chain_mem_t m = { 0 };
+    chain_make(&p, 48000, -3, &c);
+    for (int i = 0; i < 48000; ++i) x[2 * i] = x[2 * i + 1] = (float)(0.25 * sin(2 * PI * 440 * i / 48000));
+    chain_run(&c, &m, x, 48000);
+    double e = 0;
+    for (int i = 24000; i < 48000; ++i) e += (double)x[2 * i] * x[2 * i];
+    CHECK(NEAR(10 * log10(e / 24000 * 2 / (0.25 * 0.25)), preset_db(&p, 440, 48000) - 3, 0.02));
+}
+
+/* ---- Loudness: BS.1770-4's coefficients, and EBU Tech 3341's minimum test cases -------------- */
+
+static void check_kweight(void) {
+    coeff_t k[2];
+    kweight(48000, k);
+    /* BS.1770-4, annex 1, tables 1 and 2: the coefficients at 48 kHz */
+    CHECK(NEAR(k[0].b0, 1.53512485958697, 1e-8) && NEAR(k[0].b1, -2.69169618940638, 1e-8) &&
+          NEAR(k[0].b2, 1.19839281085285, 1e-8) && NEAR(k[0].a1, -1.69065929318241, 1e-8) &&
+          NEAR(k[0].a2, 0.73248077421585, 1e-8));
+    CHECK(k[1].b0 == 1 && k[1].b1 == -2 && k[1].b2 == 1 && NEAR(k[1].a1, -1.99004745483398, 1e-8) &&
+          NEAR(k[1].a2, 0.99007225036621, 1e-8));
+}
+
+/* a 1 kHz sine on both channels, in segments of (seconds, peak dBFS), as s16 */
+static short *tone(const double (*seg)[2], int n, int *frames) {
+    int total = 0;
+    for (int i = 0; i < n; ++i) total += (int)lround(seg[i][0] * 48000);
+    short *lr = malloc(sizeof(short) * 2 * (size_t)total);
+    int at = 0;
+    for (int i = 0; i < n; ++i) {
+        double a = pow(10, seg[i][1] / 20) * 32767;
+        for (int j = 0; j < (int)lround(seg[i][0] * 48000); ++j, ++at)
+            lr[2 * at] = lr[2 * at + 1] = (short)lrint(a * sin(2 * PI * 1000 * at / 48000));
+    }
+    *frames = total;
+    return lr;
+}
+
+static double tone_lufs(const double (*seg)[2], int n) {
+    int frames;
+    short *lr = tone(seg, n, &frames);
+    double l = loudness(lr, frames, 48000, 0).lufs;
+    free(lr);
+    return l;
+}
+
+static void check_loudness(void) {
+    /* EBU Tech 3341 (v4), table 1: cases 1 to 5, each to within 0.1 LU */
+    static const double C1[][2] = { { 20, -23 } }, C2[][2] = { { 20, -33 } },
+                        C3[][2] = { { 10, -36 }, { 60, -23 }, { 10, -36 } },
+                        C4[][2] = { { 10, -72 }, { 10, -36 }, { 60, -23 }, { 10, -36 }, { 10, -72 } },
+                        C5[][2] = { { 20, -26 }, { 20.1, -20 }, { 20, -26 } };
+    double l1 = tone_lufs(C1, 1), l2 = tone_lufs(C2, 1), l3 = tone_lufs(C3, 3), l4 = tone_lufs(C4, 5),
+           l5 = tone_lufs(C5, 3);
+    printf("loudness: EBU 3341 cases 1-5: %.2f %.2f %.2f %.2f %.2f LUFS (want -23 -33 -23 -23 -23)\n", l1, l2, l3, l4, l5);
+    CHECK(NEAR(l1, -23, 0.1) && NEAR(l2, -33, 0.1) && NEAR(l3, -23, 0.1) && NEAR(l4, -23, 0.1) && NEAR(l5, -23, 0.1));
+    /* silence, and a signal all under the absolute gate */
+    static const double Q[][2] = { { 5, -90 } };
+    short zero[2 * 4800] = { 0 };
+    CHECK(loudness(zero, 4800, 48000, 0).lufs == LOUD_SILENT && tone_lufs(Q, 1) == LOUD_SILENT);
+    /* the peak, before and after a chain */
+    int frames;
+    short *lr = tone(C1, 1, &frames);
+    preset_t p = { 1, { { F_PK, 1000, 6, 1 } } };
+    chain_t c;
+    chain_make(&p, 48000, 0, &c);
+    loud_t a = loudness(lr, frames, 48000, 0), b = loudness(lr, frames, 48000, &c);
+    CHECK(NEAR(20 * log10(a.peak), -23, 0.01) && NEAR(20 * log10(b.peak), -17, 0.05));
+    CHECK(NEAR(b.lufs - a.lufs, 6, 0.05)); /* a 1 kHz tone through +6 dB at 1 kHz */
+    free(lr);
+}
+
+/* ---- A against B --------------------------------------------------------------------------------- */
+
+/* stereo noise, about pink (Paul Kellet's filter), at peak dBFS, seeded */
+static short *noise(int frames, double rms_db, unsigned seed) {
+    short *lr = malloc(sizeof(short) * 2 * (size_t)frames);
+    double b[2][7] = { { 0 } };
+    double *raw = malloc(sizeof(double) * 2 * (size_t)frames), e = 0;
+    for (int i = 0; i < frames; ++i)
+        for (int ch = 0; ch < 2; ++ch) {
+            double w = (double)rand_next(&seed) / 4294967296.0 * 2 - 1, *k = b[ch];
+            k[0] = 0.99886 * k[0] + w * 0.0555179, k[1] = 0.99332 * k[1] + w * 0.0750759;
+            k[2] = 0.96900 * k[2] + w * 0.1538520, k[3] = 0.86650 * k[3] + w * 0.3104856;
+            k[4] = 0.55000 * k[4] + w * 0.5329522, k[5] = -0.7616 * k[5] - w * 0.0168980;
+            raw[2 * i + ch] = k[0] + k[1] + k[2] + k[3] + k[4] + k[5] + k[6] + w * 0.5362, k[6] = w * 0.115926;
+            e += raw[2 * i + ch] * raw[2 * i + ch];
+        }
+    double g = pow(10, rms_db / 20) / sqrt(e / (2.0 * frames)) * 32767;
+    for (int i = 0; i < 2 * frames; ++i) {
+        double v = raw[i] * g;
+        lr[i] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : lrint(v));
+    }
+    free(raw);
+    return lr;
+}
+
+static void check_match(void) {
+    /* the louder turned down, never the quieter up */
+    ab_match_t m = ab_match_of(-20, 0.1, -17, 0.1, 0);
+    CHECK(m.a_db == 0 && NEAR(m.b_db, -3, 1e-9));
+    m = ab_match_of(-17, 0.1, -20, 0.1, 0);
+    CHECK(NEAR(m.a_db, -3, 1e-9) && m.b_db == 0);
+    /* a peak past the headroom lowers both alike, so the match holds */
+    m = ab_match_of(-20, 0.5, -17, 1.4, 0);
+    CHECK(NEAR(m.a_db - m.b_db, 3, 1e-9));
+    CHECK(NEAR(20 * log10(1.4) + m.b_db, AB_HEADROOM_DB, 1e-9) && 20 * log10(0.5) + m.a_db <= AB_HEADROOM_DB);
+    /* a run's turn-down so far holds even when this trial needs less */
+    m = ab_match_of(-20, 0.1, -17, 0.1, -4);
+    CHECK(NEAR(m.a_db, -4, 1e-9) && NEAR(m.b_db, -7, 1e-9) && m.head_db == -4);
+    m = ab_match_of(-20, 0.5, -17, 1.4, -0.5); /* and goes further when it needs more */
+    CHECK(m.head_db < -0.5 && NEAR(20 * log10(1.4) + m.b_db, AB_HEADROOM_DB, 1e-9));
+    /* nothing to match against silence */
+    m = ab_match_of(LOUD_SILENT, 0, -20, 0.1, 0);
+    CHECK(m.a_db == 0 && m.b_db == 0);
+
+    /* on pink noise loud enough to need headroom: each test's A and B, as played, equally loud
+     * and within the headroom */
+    int frames = 10 * 48000;
+    short *lr = noise(frames, -12, 3);
+    static const preset_t P[] = { { 1, { { F_PK, 1000, 12, 1.41 } } }, { 1, { { F_PK, 125, 12, 1.41 } } },
+                                  { 1, { { F_PK, 8000, -12, 1.41 } } }, { 1, { { F_HSC, 4000, -6, 0.7 } } },
+                                  { .n = 0 } };
+    for (size_t i = 0; i < sizeof P / sizeof *P; ++i) {
+        ab_cfg_t c = ab_config(lr, frames, &P[i], 0, 0, &m);
+        chain_t a = { .n = 0, .g = c.ga };
+        loud_t la = loudness(lr, frames, 48000, &a), lb = loudness(lr, frames, 48000, &c.b);
+        CHECK_QUIET(NEAR(la.lufs, lb.lufs, 0.01));
+        CHECK_QUIET(20 * log10(la.peak) <= AB_HEADROOM_DB + 1e-6 && 20 * log10(lb.peak) <= AB_HEADROOM_DB + 1e-6);
+        CHECK_QUIET(m.a_db <= 0 && m.b_db <= 0);
+        if (!P[i].n) CHECK_QUIET(m.a_db == m.b_db);
+    }
+    free(lr);
+}
+
+/* the largest step between neighbouring samples of out's left channel, over [from, to) */
+static double max_step(const float *out, int from, int to) {
+    double s = 0;
+    for (int i = from > 0 ? from : 1; i < to; ++i) s = fmax(s, fabs(out[2 * i] - out[2 * (i - 1)]));
+    return s;
+}
+
+#define B 1024
+static void check_ab_block(void) {
+    /* a 997 Hz sine at -12 dBFS, its period not a divisor of the loop: as A and B differ by a
+     * +12 dB peak at 1.5 kHz, B is the sine shifted in phase (and matched in level), which a hard
+     * cut would jump */
+    int frames = 3 * 48000;
+    short *lr = malloc(sizeof(short) * 2 * (size_t)frames);
+    for (int i = 0; i < frames; ++i)
+        lr[2 * i] = lr[2 * i + 1] = (short)lrint(0.25 * 32767 * sin(2 * PI * 997 * i / 48000));
+    preset_t p = { 1, { { F_PK, 1500, 12, 1.41 } } };
+    ab_match_t m;
+    ab_cfg_t cfg = ab_config(lr, frames, &p, 0, 0, &m), flat;
+    flat = ab_config(lr, frames, &(preset_t){ .n = 0 }, 0, 0, &m);
+    static float out[2 * 40 * B];
+    ab_t s;
+    ab_init(&s, lr, frames, &cfg);
+    /* blocks: 0 fade in; 1-9 A; 10 to B; 11-19 B; 20 back to A; 21-24 A */
+    for (int k = 0; k < 25; ++k) ab_block(&s, 0, k >= 10 && k < 20, 1, 0, out + 2 * k * B, B);
+    CHECK(fabs(out[0]) < 1e-3); /* the start fades in */
+    for (int i = B; i < 10 * B; ++i) CHECK_QUIET(out[2 * i] == cfg.ga * (float)(lr[2 * i] / 32768.0f));
+    double sine = 2 * PI * 997 / 48000 * 0.25; /* the sine's own largest step */
+    double ma = max_step(out, B, 10 * B), mb = max_step(out, 11 * B, 20 * B), mx = max_step(out, 10 * B - 1, 11 * B + 1),
+           mx2 = max_step(out, 20 * B - 1, 21 * B + 1);
+    printf("ab: largest step A %.4f, B %.4f, switching %.4f and %.4f (the sine's own %.4f)\n", ma, mb, mx, mx2, sine);
+    CHECK(mx <= 1.05 * fmax(ma, mb) && mx2 <= 1.05 * fmax(ma, mb));
+    CHECK(fmax(ma, mb) <= 1.01 * sine * fmax(cfg.ga, 1));
+
+    /* B = A (no change): the switch leaves the signal exactly as it was */
+    ab_init(&s, lr, frames, &flat);
+    for (int k = 0; k < 6; ++k) ab_block(&s, 0, k >= 3, 1, 0, out + 2 * k * B, B);
+    double worst = 0;
+    for (int i = B; i < 6 * B; ++i) worst = fmax(worst, fabs(out[2 * i] - lr[2 * i] / 32768.0f));
+    CHECK(worst < 1e-6);
+
+    /* pause: one block's fade to silence, the place held, then on from there */
+    ab_init(&s, lr, frames, &flat);
+    ab_block(&s, 0, 0, 1, 0, out, B), ab_block(&s, 0, 0, 1, 0, out, B);
+    int pos = s.pos;
+    ab_block(&s, 0, 0, 0, 0, out, B);
+    CHECK(fabs(out[2 * (B - 1)]) < 1e-6 && s.pos == pos + B);
+    ab_block(&s, 0, 0, 0, 0, out, B);
+    CHECK(s.pos == pos + B && max_step(out, 0, B) == 0 && fabs(out[0]) == 0);
+    ab_block(&s, 0, 0, 1, 0, out, B); /* faded in from where it stopped */
+    CHECK(NEAR(out[2 * (B - 1)], lr[2 * (pos + 2 * B - 1)] / 32768.0f, 1e-6));
+
+    /* restart: a block fades out, then the start fades in */
+    ab_block(&s, 0, 0, 1, 1, out, B);
+    CHECK(fabs(out[2 * (B - 1)]) < 1e-6 && s.pos == 0);
+    ab_block(&s, 0, 0, 1, 0, out, B);
+    CHECK(s.pos == B && NEAR(out[2 * (B - 1)], lr[2 * (B - 1)] / 32768.0f, 1e-6));
+    /* paused, a restart goes back at once and stays silent */
+    ab_block(&s, 0, 0, 0, 0, out, B), ab_block(&s, 0, 0, 0, 1, out, B);
+    CHECK(s.pos == 0 && out[0] == 0);
+
+    /* a new config on B fades from the old filter to the new: no step past the sine's own */
+    ab_init(&s, lr, frames, &cfg);
+    for (int k = 0; k < 8; ++k) ab_block(&s, k == 4 ? &flat : 0, 1, 1, 0, out + 2 * k * B, B);
+    CHECK(max_step(out, B, 8 * B) <= 1.05 * fmax(ma, mb));
+    free(lr);
+
+    /* the loop point: the last 50 ms mixed into the first, so the join is as smooth as the rest */
+    int n = 2 * 48000;
+    short *x = malloc(sizeof(short) * 2 * (size_t)n);
+    for (int i = 0; i < n; ++i) x[2 * i] = x[2 * i + 1] = (short)lrint(0.25 * 32767 * sin(2 * PI * 997 * i / 48000));
+    short last = x[2 * (n - AB_LOOP_FADE)];
+    int loop = ab_loop(x, n, AB_LOOP_FADE);
+    CHECK(loop == n - AB_LOOP_FADE);
+    CHECK(abs(x[0] - last) < 30); /* the first sample is now almost the one the loop's end leads to */
+    ab_init(&s, x, loop, &flat);
+    s.pos = loop - 2 * B; /* past the fade in, across the join */
+    s.level = 1;
+    for (int k = 0; k < 4; ++k) ab_block(&s, 0, 0, 1, 0, out + 2 * k * B, B);
+    /* equal power: a tone, unlike music, is the same signal either side, so it may swell by up to
+     * sqrt 2 through the fade; a click would be a jump far past that */
+    double join = max_step(out, 0, 4 * B);
+    printf("ab: loop join's largest step %.4f (the sine's own %.4f)\n", join, sine * flat.ga);
+    CHECK(join <= sqrt(2) * 1.01 * sine * flat.ga);
+    CHECK(ab_loop(x, 100, 60) == 100); /* too short to loop that way: left as it is */
+    free(x);
+}
+#undef B
+
+/* ---- Phase 2: the staircase, the bands, the history, the material, the modes ----------------- */
+
+/* A simulated listener: right with chance c + (1 - c) / (1 + e^-((g - t) / sp)) at gain g. */
+typedef struct {
+    double chance, t, spread;
+    unsigned seed;
+} listener_t;
+
+static int hears(listener_t *l, double g) {
+    double p = l->chance + (1 - l->chance) / (1 + exp(-(g - l->t) / l->spread));
+    return (double)rand_next(&l->seed) / 4294967296.0 < p;
+}
+
+/* where that listener is right 70.7% of the time */
+static double point70(const listener_t *l) {
+    double want = STAIR_TARGET / 100;
+    return l->t - l->spread * log((1 - l->chance) / (want - l->chance) - 1);
+}
+
+/* runs of the staircase on a listener: their mean threshold, its spread, and how often two runs in a
+ * row land within one small step of each other */
+static void stair_sim(const stair_rules_t *r, listener_t l, int runs, double *mean, double *sd, double *pairs, int *ends) {
+    double sum = 0, sum2 = 0, prev = -1;
+    int close = 0, n = 0;
+    memset(ends, 0, sizeof(int) * 5);
+    for (int i = 0; i < runs; ++i) {
+        stair_t st;
+        stair_init(&st, r);
+        while (!st.done) stair_answer(&st, hears(&l, st.level));
+        ++ends[st.done];
+        double t = stair_threshold(&st);
+        if (t < 0) continue;
+        sum += t, sum2 += t * t, ++n;
+        if (prev >= 0) close += fabs(t - prev) <= r->small;
+        prev = t;
+    }
+    *mean = sum / n, *sd = sqrt(sum2 / n - *mean * *mean), *pairs = (double)close / (n - 1);
+}
+
+static void check_stair(void) {
+    /* the steps by hand: two right make it harder by the big step, one wrong easier; reversals */
+    stair_rules_t r = { 12, 3, 12, 3, 1.5 };
+    stair_t st;
+    stair_init(&st, &r);
+    stair_answer(&st, 1);
+    CHECK(st.level == 12 && !st.reversals);
+    stair_answer(&st, 1);
+    CHECK(st.level == 9 && st.dir == -1);
+    stair_answer(&st, 0);
+    CHECK(st.level == 12 && st.reversals == 1 && st.rev[0] == 9);
+    stair_answer(&st, 1), stair_answer(&st, 1); /* the second reversal: its move is a small step */
+    CHECK(st.level == 10.5 && st.reversals == 2 && st.rev[1] == 12 && !st.trials_late);
+    stair_answer(&st, 1), stair_answer(&st, 1);
+    CHECK(st.level == 9 && st.trials_late == 2 && st.right_late == 2);
+    CHECK(NEAR(stair_threshold(&st), 10.5, 1e-9));
+
+    /* a listener who always hears it runs into the floor; one who never does, the cap */
+    stair_init(&st, &r);
+    while (!st.done) stair_answer(&st, 1);
+    CHECK(st.done == STAIR_FLOOR && st.level == 3);
+    stair_init(&st, &r);
+    while (!st.done) stair_answer(&st, 0);
+    CHECK(st.done == STAIR_CAP && st.level == 12 && stair_threshold(&st) < 0);
+
+    /* Levitt: 2-down/1-up converges on the 70.7% point. Simulated listeners whose point is known,
+     * at the modes' own rules: the mean threshold within half a small step of it */
+    const drill_t *pd = mode_find("peakdip"), *oct = mode_find("peakoct");
+    struct {
+        const stair_rules_t *r;
+        listener_t l;
+    } SIM[] = {
+        { &pd->rules, { 0.5, 4, 1.5, 11 } },  /* Peak or dip: chance a half */
+        { &pd->rules, { 0.5, 7, 1, 12 } },
+        { &oct->rules, { 0.1, 6, 1.5, 13 } }, /* ten bands: chance a tenth */
+        { &oct->rules, { 0.1, 9, 1, 14 } },
+    };
+    for (size_t i = 0; i < sizeof SIM / sizeof *SIM; ++i) {
+        double mean, sd, pairs, want = point70(&SIM[i].l);
+        int ends[5];
+        stair_sim(SIM[i].r, SIM[i].l, 400, &mean, &sd, &pairs, ends);
+        printf("stair: chance %.2f, 70.7%% point %.2f dB: mean threshold %.2f dB, sd %.2f, two runs within a step %.0f%%, "
+               "%d converged, %d at the floor, %d at the cap, %d long\n",
+               SIM[i].l.chance, want, mean, sd, 100 * pairs, ends[STAIR_CONVERGED], ends[STAIR_FLOOR], ends[STAIR_CAP],
+               ends[STAIR_LONG]);
+        CHECK_QUIET(NEAR(mean, want, SIM[i].r->small / 2));
+    }
+}
+
+static void check_bands(void) {
+    double db[THIRDS];
+    CHECK(NEAR(third_fc(0), 31.25, 1e-9) && NEAR(third_fc(15), 1000, 1e-9) && NEAR(third_fc(27), 16000, 1e-9));
+    /* pink noise has as much in every third octave: each within 1.5 dB of the average, and every
+     * band revealed */
+    int frames = 10 * 48000;
+    short *lr = malloc(sizeof(short) * 2 * (size_t)frames);
+    pink_noise(lr, frames, -16, 5);
+    bands_measure(lr, frames, 48000, db);
+    double worst = 0;
+    for (int k = 0; k < THIRDS; ++k) worst = fmax(worst, fabs(band_level(db, third_fc(k), third_fc(k))));
+    printf("bands: pink noise's third octaves within %.2f dB of their average\n", worst);
+    CHECK(worst < 1.5);
+    CHECK(band_revealed(db, 22, 44) && band_revealed(db, 11314, 22627));
+    /* tones at 125 Hz and 1 kHz: those octaves are there, 8 and 16 kHz aren't */
+    for (int i = 0; i < frames; ++i)
+        lr[2 * i] = lr[2 * i + 1] =
+            (short)lrint(8000 * (sin(2 * PI * 125 * i / 48000.0) + sin(2 * PI * 1000 * i / 48000.0)));
+    bands_measure(lr, frames, 48000, db);
+    double oct = sqrt(2);
+    CHECK(band_revealed(db, 125 / oct, 125 * oct) && band_revealed(db, 1000 / oct, 1000 * oct));
+    CHECK(!band_revealed(db, 8000 / oct, 8000 * oct) && !band_revealed(db, 16000 / oct, 16000 * oct));
+    CHECK(band_level(db, 125 / oct, 125 * oct) > band_level(db, 4000 / oct, 4000 * oct) + 30);
+    free(lr);
+}
+
+static void check_history(void) {
+    char path[PATH_N], row[1024], *s;
+    trial_rec_t t = { 1700000000, 1700000060, "band-peak", "octave", 1000, 9, 1.41, "2000", 0,
+                      "/mnt/mmc/Music/Simon, Garfunkel/\"Boxer\".flac" };
+    int n = history_row(&t, row, sizeof row);
+    CHECK(n > 0 && row[n - 1] == '\n');
+    CHECK(strstr(row, ",band-peak,octave,1000,9,1.41,2000,0,\"/mnt/mmc/Music/Simon, Garfunkel/\"\"Boxer\"\".flac\"\n"));
+    CHECK(!history_row(&t, row, 40)); /* too long for the room: nothing half written */
+    snprintf(path, sizeof path, "%s/" HISTORY_FILE, dir);
+    unlink(path);
+    trial_rec_t u = t;
+    u.material = "pink noise", u.correct = 1, u.gain = -4.5;
+    CHECK(history_add(&t) && history_add(&u));
+    CHECK((s = file_get(path, 0)) && !strncmp(s, HISTORY_HEAD, strlen(HISTORY_HEAD)));
+    CHECK(s && strstr(s, ",-4.5,1.41,2000,1,pink noise\n") && !strstr(s + 1, HISTORY_HEAD));
+    int lines = 0;
+    for (char *c = s; c && *c; ++c) lines += *c == '\n';
+    CHECK(lines == 3);
+    free(s);
+}
+
+static void check_material(void) {
+    material_t m;
+    char path[PATH_N], name[PATH_N + 16];
+    snprintf(path, sizeof path, "%s/material.txt", dir);
+    unlink(path);
+    material_get(&m);
+    CHECK(m.kind == MAT_CARD && !strcmp(material_name(&m, name, sizeof name), "Library: the whole card"));
+    for (int k = MAT_CARD; k <= MAT_NOISE; ++k) {
+        if (k == MAT_FOLDER) continue;
+        material_t w = { k, "" };
+        CHECK_QUIET(material_set(&w));
+        material_get(&m);
+        CHECK_QUIET(m.kind == k);
+    }
+    material_t f = { MAT_FOLDER, "" };
+    snprintf(f.dir, sizeof f.dir, "%s/card/Music", dir); /* the card's root is the app folder's parent */
+    CHECK(material_set(&f));
+    material_get(&m);
+    CHECK(m.kind == MAT_FOLDER && strstr(m.dir, "/card/Music"));
+    CHECK(strstr(material_name(&m, name, sizeof name), "Library: ") && strstr(name, "card/Music"));
+    put("material.txt", "folder /nowhere/at/all\n"); /* off the card, or gone: the whole card */
+    material_get(&m);
+    CHECK(m.kind == MAT_CARD);
+    put("material.txt", "nonsense\n");
+    material_get(&m);
+    CHECK(m.kind == MAT_CARD);
+    /* pink noise: its level, the same from the same seed, another from another */
+    short a[2 * 48000], b[2 * 48000];
+    pink_noise(a, 48000, -16, 9), pink_noise(b, 48000, -16, 9);
+    double e = 0;
+    for (int i = 0; i < 2 * 48000; ++i) e += (double)a[i] * a[i];
+    CHECK(NEAR(10 * log10(e / (2 * 48000)) - 20 * log10(32767), -16, 0.05) && !memcmp(a, b, sizeof a));
+    pink_noise(b, 48000, -16, 10);
+    CHECK(memcmp(a, b, sizeof a));
+}
+
+/* each label names its centre (to 2%), centres rise, and every gain a run can reach is on the
+ * small step's grid */
+static void check_modes(void) {
+    for (int i = 0; i < MODE_COUNT; ++i) {
+        const drill_t *m = &MODES[i];
+        const char *label[MODE_BANDS_MAX];
+        CHECK_QUIET(mode_find(m->key) == m && m->n <= MODE_BANDS_MAX && mode_choices(m, label) == (m->kind == MODE_BAND ? m->n : 2));
+        for (int k = 0; k < m->n; ++k) {
+            char *end;
+            double v = strtod(m->label[k], &end);
+            if (end != m->label[k]) CHECK_QUIET(NEAR(v * (*end == 'k' ? 1000 : 1), m->fc[k], 0.02 * m->fc[k]));
+            if (k) CHECK_QUIET(m->fc[k] > m->fc[k - 1]);
+            CHECK_QUIET(m->fc[k] * pow(2, m->octaves / 2) < 24000);
+        }
+        const stair_rules_t *r = &m->rules;
+        CHECK_QUIET(r->floor <= r->start && r->start <= r->cap && fmod(r->start - r->floor, r->small) == 0 &&
+                    fmod(r->big, r->small) == 0);
+    }
+    CHECK(!mode_find("nothing") && !mode_find(0));
+}
+
+static void check_page2(void) {
+    put("q2-addon.caps", "screen audio2 volume player pages");
+    ask("Q2SPOT/1\n20\tmenu\n");
+    CHECK(strstr(reply, "list\tmaterial\tMaterial\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
+          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tWhich band: peaks\t"));
+    ask("Q2SPOT/1\n21\tpeaks\n");
+    CHECK(strstr(reply, "screen\ttrain\t3 bands: low, mid, high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
+          strstr(reply, "\tpeak3lo\t") && strstr(reply, "\tpeak3mid\t") && strstr(reply, "\tpeak3hi\t") &&
+          !strstr(reply, "peakdip"));
+    ask("Q2SPOT/1\n22\tmaterial\n");
+    CHECK(strstr(reply, "action\tmat\tPink noise\t") && strstr(reply, "list\tfolders\tLibrary: a folder\t"));
+    ask("Q2SPOT/1\n23\tmat\tnoise\n");
+    CHECK(!strncmp(reply, "Q2SPOT/1\n23\tok\tPink noise\t", 26));
+    material_t m;
+    material_get(&m);
+    CHECK(m.kind == MAT_NOISE);
+    CHECK(!strncmp(ask("Q2SPOT/1\n24\tmat\tbogus\n"), "Q2SPOT/1\n24\tbad\t", 16));
+    /* the folders: under one, "Use this folder" first, then its own, hidden and system ones left out */
+    char req[PATH_N + 64];
+    snprintf(req, sizeof req, "Q2SPOT/1\n25\tfolders\t%s/card\n", dir);
+    ask(req);
+    CHECK(strstr(reply, "action\tmatdir\tUse this folder\tcard\t") && strstr(reply, "list\tfolders\tMusic\t") &&
+          !strstr(reply, "LOST.DIR") && !strstr(reply, ".eqtrainer") && !strstr(reply, "FOUND.000"));
+    snprintf(req, sizeof req, "Q2SPOT/1\n26\tmatdir\t%s/card/Music\n", dir);
+    ask(req);
+    material_get(&m);
+    CHECK(!strncmp(reply, "Q2SPOT/1\n26\tok\tLibrary: ", 24) && m.kind == MAT_FOLDER && strstr(m.dir, "card/Music"));
+    CHECK(!strncmp(ask("Q2SPOT/1\n27\tmatdir\t/etc\n"), "Q2SPOT/1\n27\terror\t", 18));
+    CHECK(!strncmp(ask("Q2SPOT/1\n28\tfolders\t/etc\n"), "Q2SPOT/1\n28\terror\t", 18));
+}
+
+/* ---- The theme ----------------------------------------------------------------------------------- */
+
+/* Each theme's pop-up colours as Q2 Pod hands them, in dark and in Light Mode, every pair EQ
+ * Trainer draws readable (Attune's check). */
+static unsigned lflip(unsigned c) { /* a neutral grey flipped onto the light paper; colours kept */
+    unsigned r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+    if (r != g || g != b) return c;
+    unsigned v = 0xf4 + (int)r * (0x17 - 0xf4) / 255;
+    return v * 0x010101u;
+}
+
+static void check_theme_case(const char *what, const char *env) {
+    theme_t was = theme;
+    setenv("Q2_POPUP", env, 1);
+    theme_init();
+    int ok = theme_contrast(TEXT, BG) >= 7 && theme_contrast(TEXT, SEL) >= 7 && theme_contrast(TEXT, BOX) >= 7 &&
+             theme_contrast(HINT, BG) >= 7 && theme_contrast(HINT, BOX) >= 7 && theme_contrast(HINT, SEL) >= 4.5 &&
+             theme_contrast(DIM, BG) >= 4.5 && theme_contrast(DIM, SEL) >= 4.5 && theme_contrast(ACCENT, BG) >= 3 &&
+             theme_contrast(ON_ACCENT, ACCENT) >= 4.5;
+    if (!ok) fprintf(stderr, "theme %s (%s) unreadable\n", what, env);
+    CHECK_QUIET(ok);
+    theme = was;
+}
+
+static void check_theme(void) {
+    char env[160];
+    static const unsigned ACC[] = { 0x2f80ed, 0xd7193f, 0x30d158, 0xff9f0a, 0xffd60a, 0xff8fb1, 0x8e8e93 };
+    for (int light = 0; light < 2; ++light) {
+        unsigned (*f)(unsigned) = light ? lflip : 0;
+#define D(c) (f ? f(c) : (c))
+        snprintf(env, sizeof env, "minimal %06x %06x %06x %06x %06x %06x", D(0), D(0x4a4a4a), D(0xffffff), D(0x8c8c8c),
+                 D(0xffffff), D(0xffffff));
+        check_theme_case("minimal", env);
+        for (size_t i = 0; i < sizeof ACC / sizeof *ACC; ++i)
+            for (int st = 0; st < 2; ++st) {
+                snprintf(env, sizeof env, "modern %06x %06x %06x %06x %06x %06x", D(0x1c1c1c), D(0x3a3a3a), D(0xffffff),
+                         D(0xaaaaaa), ACC[i], st ? 0x000000 : light ? 0xf4f4f4 : 0xffffff);
+                check_theme_case("modern", env);
+            }
+        snprintf(env, sizeof env, "classic %06x %06x %06x %06x %06x %06x 6d8db2 8bacd0", light ? 0xf4f4f4 : 0,
+                 light ? 0xb4b9c0 : 0x333333, light ? 0x171717 : 0xffffff, light ? 0x171717 : 0xffffff, 0x3a6fc4, 0xffffff);
+        check_theme_case("classic", env);
+#undef D
+    }
+    unsetenv("Q2_POPUP"), check_theme_case("none", "");
+    check_theme_case("faint", "modern 202020 303030 383838 343434 2670d2 ffffff");
+    check_theme_case("lost pick", "modern f4f4f4 dddddd 171717 555555 f0f0f0 171717");
+    unsetenv("Q2_POPUP");
+}
+
+int main(void) {
+    snprintf(dir, sizeof dir, "/tmp/eqtrainer-check.XXXXXX");
+    if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
+    setenv("EQT_TMP", dir, 1);
+    paths_init(dir);
+    check_caps();
+    check_requests();
+    check_menu();
+    check_log();
+    check_socket();
+    check_idle();
+    check_handover();
+    check_songs();
+    check_biquads();
+    check_kweight();
+    check_loudness();
+    check_match();
+    check_ab_block();
+    check_stair();
+    check_bands();
+    check_history();
+    check_material();
+    check_modes();
+    check_page2();
+    check_theme();
+    if (!fails) {
+        char cmd[PATH_N];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+        if (system(cmd)) fprintf(stderr, "couldn't remove %s\n", dir);
+    }
+    printf("%d checks, %d failed\n", checks, fails);
+    return !!fails;
+}

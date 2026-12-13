@@ -1,0 +1,97 @@
+# Adapted from q2-attune v1.2.0 (Makefile).
+# EQ Trainer for the Shanling Q2 (Q2 Pod card app). `make` builds dist/.eqtrainer/, the folder to
+# copy to the card's root, and dist/eqtrainer.zip; it needs the Q2 sysroot (tools/sysroot.sh) and
+# FFmpeg 4.2's headers (tools/ffmpeg.sh, run by make when they are missing). `make check` runs the
+# host checks under ASan and UBSan; `make check-q2` runs the Q2's build under qemu-mipsel.
+SYSROOT ?= $(HOME)/.cache/q2/sysroot
+VERSION := $(shell cat VERSION)
+CC_Q2 = clang -D_GNU_SOURCE --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008
+CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -fno-strict-aliasing -DVERSION='"$(VERSION)"'
+LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.1 --image-base=0x400000 -z noexecstack \
+             --hash-style=sysv --build-id=none -s
+# what the host checks build too; then what needs the Q2's screen, ALSA or FFmpeg
+SRC = src/common.c src/log.c src/store.c src/serve.c src/dsp.c src/loud.c src/ab.c src/handover.c src/theme.c \
+      src/stair.c src/bands.c src/modes.c src/material.c src/history.c
+Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/ui.c src/screen.c src/sound.c src/excerpt.c src/source.c
+FFMPEG ?= $(HOME)/.cache/q2/ffmpeg-4.2
+DIST = dist/.eqtrainer
+
+all: dist/eqtrainer.zip
+
+LIBS_Q2 = libc.so.6 libm.so.6 libpthread.so.0 libasound.so.2 libavformat.so.58 libavcodec.so.58 \
+          libavutil.so.56 libswresample.so.3 libgcc_s.so.1 ld-linux-mipsn8.so.1
+
+# 64-bit file offsets, so readdir and stat take any inode number and size; crt-q2.c, which
+# provides the stat wrappers in both forms, is built without them
+LFS = -D_FILE_OFFSET_BITS=64
+build/q2/%.o: src/%.c src/*.h VERSION $(FFMPEG)/include-q2/libavutil/avconfig.h
+	@mkdir -p build/q2
+	$(CC_Q2) $(LFS) $(CFLAGS) -I$(FFMPEG)/include-q2 -c $< -o $@
+build/q2/crt-q2.o: src/crt-q2.c
+	@mkdir -p build/q2
+	$(CC_Q2) $(CFLAGS) -c $< -o $@
+$(DIST)/q2-eqtrainer: $(Q2_SRC:src/%.c=build/q2/%.o) build/q2/crt-q2.o
+	@mkdir -p $(DIST)
+	ld.lld $(LDFLAGS_Q2) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+$(FFMPEG)/include-q2/libavutil/avconfig.h:
+	tools/ffmpeg.sh $(FFMPEG)
+$(DIST)/q2app: card/q2app
+	@mkdir -p $(DIST)
+	cp $< $@
+$(DIST)/run: card/run
+	@mkdir -p $(DIST)
+	cp $< $@ && chmod 755 $@
+dist/eqtrainer.zip: $(DIST)/q2-eqtrainer $(DIST)/q2app $(DIST)/run
+	cd dist && rm -f eqtrainer.zip && zip -qr eqtrainer.zip .eqtrainer
+	@ls -l $@
+
+check: build/host/check
+	./build/host/check
+build/host/check: tests/check.c $(SRC) src/*.h VERSION
+	@mkdir -p build/host
+	cc $(CFLAGS) -O1 -g -D_GNU_SOURCE -DHOST -fsanitize=address,undefined -Isrc -o $@ tests/check.c $(SRC) -lm
+
+# The Q2's build under qemu-mipsel, against Q2 Pod 2.0.0's own libraries (the sysroot's rootfs/):
+# the decoders on a file of each format, then the A/B output on a song ffmpeg makes here, played
+# into ALSA's file output (tests/q2_ab.c).
+ROOTFS = $(SYSROOT)/rootfs
+QEMU = QEMU_LD_PREFIX=$(ROOTFS) QEMU_CPU=P5600 ALSA_CONFIG_PATH=$(ROOTFS)/usr/share/alsa/alsa.conf qemu-mipsel
+SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.m4a build/songs/t-alac.m4a \
+        build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
+check-q2: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
+	$(QEMU) build/q2/q2_decoders $(SONGS)
+	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
+build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o
+	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
+	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+build/q2/q2_%.o: tests/q2_%.c src/*.h $(FFMPEG)/include-q2/libavutil/avconfig.h
+	@mkdir -p build/q2
+	$(CC_Q2) $(LFS) $(CFLAGS) -Isrc -I$(FFMPEG)/include-q2 -c $< -o $@
+# 2 s of a 1 kHz tone in each format; and 60 s of pink noise, for an excerpt from its middle
+TONE = -f lavfi -i sine=f=1000:d=2:r=44100 -ac 2
+build/songs/t.flac:
+	@mkdir -p build/songs
+	ffmpeg -v error -y $(TONE) $@
+build/songs/t96.flac:
+	@mkdir -p build/songs
+	ffmpeg -v error -y -f lavfi -i sine=f=1000:d=2:r=96000 -ac 2 -sample_fmt s32 $@
+build/songs/t.mp3: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a libmp3lame $@
+build/songs/t.m4a: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a aac $@
+build/songs/t-alac.m4a: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a alac $@
+build/songs/t.opus: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a libopus $@
+build/songs/t.ogg: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a libvorbis $@
+build/songs/t.wv: build/songs/t.flac
+	ffmpeg -v error -y -i $< -c:a wavpack $@
+build/songs/noise.flac:
+	@mkdir -p build/songs
+	ffmpeg -v error -y -f lavfi -i anoisesrc=c=pink:r=44100:a=0.2:d=60:s=7 -ac 2 $@
+
+clean:
+	rm -rf build dist
+.PHONY: all check check-q2 clean
