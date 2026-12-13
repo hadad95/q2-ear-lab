@@ -1,0 +1,109 @@
+# EQ Trainer
+
+Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music.
+
+It is built on published listener-training research, mainly Harman's (see [Research basis](#research-basis)). It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: a threshold in dB, at a stated frequency resolution, at 70.7% correct.
+
+## Requirements
+
+- A Shanling Q2 running Q2 Pod 2.0.0 or later. EQ Trainer uses Pod's `screen`, `audio2`, `volume` and `player` features.
+- A microSD card in the Q2, with music on it (or use the built-in pink noise).
+- Wired or Bluetooth IEMs or headphones.
+
+## Install
+
+1. Download `eqtrainer.zip` from the [releases](https://github.com/hadad95/q2-eqtrainer/releases), or build it (below).
+2. Copy the `.eqtrainer` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.eqtrainer/`.
+
+Then, on the Q2, open **Library → Apps → EQ Trainer**.
+
+To update, copy the new `.eqtrainer` folder over the old one, without deleting the old one first: your history is in it.
+
+## Using it
+
+The page lists:
+
+| Row | What it does |
+|---|---|
+| **Material** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
+| **Peak or dip?** | One octave is boosted or cut: which? |
+| **Which band: peaks** | Find the band that's boosted: 3 bands, the 10 octave bands, or the third-octave bands of the lows, mids or highs. |
+| **Which band: dips** | The same with cuts, which are much harder to hear. |
+| **Name the change** | Warmer, brighter, more air, boxy, sibilant…: which word? Four levels, from 4 words to 9 boosts or 8 cuts. |
+| **Fix it** | A hidden peak or dip is applied: undo it with your own filter. Scored on the error left. |
+| **Hear a graph** | Curve shapes to hear (V, U, bass shelf, a peak, a tilt) against flat. Practice, no score. |
+| **A/B check** | Flat against test EQs, matched in loudness. |
+| **Results** | Each level you've run: its last and best threshold, a progress chart, and your hardest bands or words. |
+| **About** | The version and the research basis. |
+
+### In a run
+
+| Key | Does |
+|---|---|
+| Wheel | Moves through the answers |
+| Centre | Answers |
+| Play/Pause | Switches between A (flat) and B (with the EQ), at the same place in the song |
+| `<` and `>` | Volume |
+| Return | Pause: resume, play from the start, or end |
+
+A run pauses your music and plays a 20 s excerpt from the middle of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
+
+Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
+
+Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals, and its threshold is the mean of the last 6. After 20 minutes of listening, EQ Trainer suggests a break: fatigue lowers scores.
+
+## Files on the card
+
+In `/mnt/mmc/.eqtrainer/`:
+
+| File | Holds |
+|---|---|
+| `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
+| `material.txt` | The material chosen on the Material row |
+| `eqtrainer.log` | A log of what EQ Trainer did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
+
+## Research basis
+
+1. Olive, "A Method for Training Listeners and Selecting Program Material for Listening Tests", AES Convention, 1994.
+2. Olive, "A New Listener Training Software Application", AES 110th Convention, 2001, paper 5384 (Harman's *How to Listen*).
+3. Olive, the Harman loudspeaker preference studies on trained and untrained listeners.
+4. Bücklein, "The Audibility of Frequency Response Irregularities", JAES 29(3), 1981. Peaks are far more audible than dips, so dips are their own, harder mode.
+5. Toole & Olive, "The Modification of Timbre by Resonances: Perception and Measurement", JAES, 1988.
+6. Levitt, "Transformed Up-Down Methods in Psychoacoustics", JASA 49, 1971. The staircase.
+7. ITU-R BS.1770, the loudness measurement standard. The A/B loudness match.
+8. Corey, *Audio Production and Critical Listening: Technical Ear Training*, Focal Press. The EQ identification drill format and band layouts.
+
+EQ Trainer is not affiliated with Harman. Its levels and scores are its own; Harman's *How to Listen* level scale is not reproduced or claimed.
+
+## Building
+
+EQ Trainer is C, cross-compiled for the Q2's MIPS CPU with clang and ld.lld, and linked against the Q2's own glibc, ALSA and FFmpeg 4.2 libraries.
+
+You need clang, lld, make, zip and a host C compiler, plus curl, tar, dpkg-deb and unsquashfs for the sysroot. On Debian or Ubuntu (including WSL):
+
+```sh
+sudo apt install clang lld make zip curl dpkg squashfs-tools
+tools/sysroot.sh    # once: the Q2's libraries from Q2 Pod 2.0.0, in ~/.cache/q2/sysroot
+make                # builds dist/.eqtrainer/ and dist/eqtrainer.zip
+```
+
+`make` fetches FFmpeg 4.2's headers the first time (`tools/ffmpeg.sh`).
+
+### Tests
+
+```sh
+make check      # host checks under ASan and UBSan
+make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
+```
+
+- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, Fix it's scoring, the history CSV and results read back from it, and the break reminder.
+- `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output into ALSA's file output.
+
+## Credits
+
+- Much of the audio, screen and hand-over code is adapted from [q2-attune](https://github.com/hadad95/q2-attune) v1.2.0; each file says where it came from.
+- Text is drawn with [stb_truetype](https://github.com/nothings/stb) (public domain) and the Q2's own font.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
