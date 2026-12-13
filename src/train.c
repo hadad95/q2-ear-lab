@@ -226,7 +226,7 @@ static void draw_result(void) {
                  (int)lround(100.0 * ts.st.right_late / ts.st.trials_late), STAIR_REV_BIG);
     else
         snprintf(line, sizeof line, "%d trials", ts.st.trials);
-    centred(166, line, 13, DIM, 330);
+    centred(166, line, 15, DIM, 330);
     const char *why = ts.st.done == STAIR_FLOOR   ? ts.m->kind == MODE_WORD ? "Right at the hardest gain: try more words"
                                                                             : "Right at the hardest gain: try a finer level"
                       : ts.st.done == STAIR_CAP   ? ts.m->kind == MODE_WORD ? "Not heard at the easiest gain: try fewer words"
@@ -234,9 +234,9 @@ static void draw_result(void) {
                       : ts.st.done == STAIR_LONG  ? "Stopped at the most trials a run takes"
                       : ts.st.done == STAIR_GOING ? "Ended early: the threshold is a rough one"
                                                   : "";
-    if (*why) centred(190, why, 13, DIM, 330);
+    if (*why) centred(190, why, 15, DIM, 330);
     snprintf(line, sizeof line, "Material: %s", ts.song_name);
-    centred(214, line, 13, DIM, 330);
+    centred(214, line, 15, DIM, 330);
     footer("Centre: run again \xc2\xb7 Return: leave");
 }
 
@@ -267,7 +267,7 @@ static void draw(void) {
         }
         snprintf(line, sizeof line, "Reversals %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
         if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
-        if (!ts.menu) centred(below + 28, line, 13, DIM, 330);
+        if (!ts.menu) centred(below + 28, line, 15, DIM, 330);
         if (ts.menu) {
             fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
             for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ts.msel, 0, MENU_ROW[i], 0, 0);

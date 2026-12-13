@@ -82,7 +82,7 @@ static void draw(void) {
         centred(208, line, 17, TEXT, 320);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
-        centred(236, line, 13, DIM, 320);
+        centred(236, line, 15, DIM, 320);
         if (ls.menu) {
             fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);
             for (int i = 0; i < MENU; ++i) list_row(ROW_Y + i * ROW_H, i == ls.sel, 0, MENU_ROW[i], 0, 0);

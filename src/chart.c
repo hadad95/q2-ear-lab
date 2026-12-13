@@ -51,9 +51,9 @@ static void draw(const level_sum_t *l) {
         fill(X0, y, X1 - X0, 1, g == lo ? AXIS : GRID);
         if (l->m) snprintf(v, sizeof v, "%.0f", g);
         else snprintf(v, sizeof v, "%.0f%%", 100 * g);
-        text_at(X0 - 6 - text_w(v, 12), y - 7, v, 12, DIM);
+        text_at(X0 - 6 - text_w(v, 14), y - 8, v, 14, DIM);
     }
-    text_at(X0, Y0 - 18, l->m ? "dB: lower is better" : "higher is better", 12, DIM);
+    text_at(X0, Y0 - 20, l->m ? "dB: lower is better" : "higher is better", 14, DIM);
     int n = l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS, from = n > RUNS_SHOWN ? n - RUNS_SHOWN : 0, shown = n - from;
     int px = -1, py = -1;
     for (int i = from; i < n; ++i) {
@@ -74,7 +74,7 @@ static void draw(const level_sum_t *l) {
     if (b) results_text(l, b, best, sizeof best);
     snprintf(t, sizeof t, "%d run%s \xc2\xb7 last %s%s%s", l->runs, l->runs == 1 ? "" : "s", now, b ? " \xc2\xb7 best " : "",
              b ? best : "");
-    centred(Y1 + 12, t, 13, HINT, 340);
+    centred(Y1 + 12, t, 15, HINT, 340);
     footer("Return: leave");
     screen_show();
 }

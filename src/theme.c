@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-theme_t theme = { 0x000000, 0xffffff, 0xb4b4b4, 0xd2d2d2, 0x262626, 0x4a4a4a, 0x2a2a2a, 0x161616,
+theme_t theme = { 0x000000, 0xffffff, 0xbdbdbd, 0xdcdcdc, 0x262626, 0x4a4a4a, 0x2a2a2a, 0x161616,
                   0x2670d2, 0xffffff };
 
 static pix mix(pix a, pix b, double t) { /* a toward b by t */
@@ -52,10 +52,11 @@ void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     /* the faint ones: lines and fills, no text on them but the selected row's */
     theme.grid = mix(bg, text, 0.15), theme.axis = mix(bg, text, 0.30);
     theme.sel = mix(bg, text, 0.16), theme.box = mix(bg, text, 0.09);
-    /* dim: values on rows, answers not open yet, the curve's labels; hint: subtitles, footers,
-     * notes, and an unlit light's label on a selected row's fill */
-    theme.dim = grey(bg, text, 0.6, 2, (pix[]){ bg, theme.sel }, (double[]){ 4.5, 4.5 });
-    theme.hint = grey(bg, text, 0.75, 3, (pix[]){ bg, theme.box, theme.sel }, (double[]){ 7, 7, 4.5 });
+    /* dim: status lines, the curve's and the chart's labels; hint: subtitles, footers, notes.
+     * WCAG's AAA (7:1) at least, and hint brighter still (10:1, as far as the text goes): the
+     * screen is small and held at arm's length, and AA's 4.5 read as barely there on the Q2 */
+    theme.dim = grey(bg, text, 0.7, 2, (pix[]){ bg, theme.sel }, (double[]){ 7, 7 });
+    theme.hint = grey(bg, text, 0.8, 3, (pix[]){ bg, theme.box, theme.sel }, (double[]){ 10, 10, 7 });
     /* the accent: the theme's pick, moved toward the text until it stands out from the
      * background (a pale accent on Light Mode's paper deepens, keeping its hue) */
     theme.accent = pick;

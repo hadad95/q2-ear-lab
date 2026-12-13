@@ -142,8 +142,8 @@ static void pill(int x, int y, int w, int on, const char *s) {
 static void field(int x, int w, int on, const char *name, const char *value) {
     int y = 160, h = 44;
     fill(x, y, w, h, on ? ACCENT : BOX);
-    text_at(x + (w - text_w(name, 12)) / 2, y + 4, name, 12, on ? ON_ACCENT : HINT);
-    text_at(x + (w - text_w(value, 17)) / 2, y + 20, value, 17, on ? ON_ACCENT : TEXT);
+    text_at(x + (w - text_w(name, 14)) / 2, y + 3, name, 14, on ? ON_ACCENT : HINT);
+    text_at(x + (w - text_w(value, 17)) / 2, y + 21, value, 17, on ? ON_ACCENT : TEXT);
 }
 
 static void draw_result(void) {
@@ -157,10 +157,10 @@ static void draw_result(void) {
         centred(136, "of the error removed, on average", 15, HINT, 330);
         snprintf(line, sizeof line, "%d attempt%s \xc2\xb7 %d fixed (three quarters or more removed)", fs.tries,
                  fs.tries == 1 ? "" : "s", fs.fixed);
-        centred(166, line, 13, DIM, 340);
+        centred(166, line, 15, DIM, 340);
     }
     snprintf(line, sizeof line, "Material: %s", fs.song_name);
-    centred(214, line, 13, DIM, 330);
+    centred(214, line, 15, DIM, 330);
     footer("Centre: run again \xc2\xb7 Return: leave");
 }
 
@@ -196,17 +196,17 @@ static void draw(void) {
         if (fs.state == F_SCORED) {
             double removed = 1 - fs.after / fs.before;
             snprintf(line, sizeof line, removed >= 0 ? "%.0f%%" : "Worse", 100 * removed);
-            text_at(x0 + 2 * (w + 4) + (w - text_w(line, 17)) / 2, 180, line, 17, TEXT);
+            text_at(x0 + 2 * (w + 4) + (w - text_w(line, 17)) / 2, 181, line, 17, TEXT);
             hz_text(fs.hidden.fc, f, sizeof f), db_text(fs.hidden.gain, g, sizeof g);
             snprintf(line, sizeof line, "It was a %s at %s, %s", fs.hidden.gain > 0 ? "peak" : "dip", f, g);
             centred(214, line, 15, TEXT, 340);
             snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before,
                      fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
             if (*fs.unsaved) snprintf(line, sizeof line, "%s", fs.unsaved);
-            if (!fs.menu) centred(238, line, 13, DIM, 330);
+            if (!fs.menu) centred(238, line, 15, DIM, 330);
         } else if (!fs.menu) {
             snprintf(line, sizeof line, "%s", fs.song_name);
-            centred(238, line, 13, DIM, 330);
+            centred(238, line, 15, DIM, 330);
         }
         if (fs.menu) {
             fill(0, ROW_Y - 4, VIEW_W, MENU * ROW_H + 8, BG);

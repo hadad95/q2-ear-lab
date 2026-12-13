@@ -83,7 +83,7 @@ void curve(const preset_t *p, int grey, const double *f, const double *db, int n
     for (int i = 0; i < 3; ++i) {
         int x = f_x(F[i]);
         fill(x, CURVE_Y, 1, CURVE_H, GRID);
-        text_at(x + 3, CURVE_Y + CURVE_H - 14, L[i], 12, DIM);
+        text_at(x + 3, CURVE_Y + CURVE_H - 16, L[i], 14, DIM);
     }
     curve_over(p, grey);
     for (int i = 0; i < n; ++i) fill(f_x(f[i]) - 2, db_y(db[i]) - 2, 5, 5, TEXT);
