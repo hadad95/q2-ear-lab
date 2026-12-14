@@ -21,15 +21,8 @@
 
 #define IDLE_MS (10 * 60000)
 #define EXCERPT_TRIES 6
-/* a fast turn: this many steps within FAST_MS, each step then FAST_FREQ (a half octave) or
- * FAST_GAIN (2 dB) of the fine ones */
-#define FAST_STEPS 4
-#define FAST_MS 250
-#define FAST_FREQ 3
-#define FAST_GAIN 4
 
 enum { F_NOTHING, F_ADJUST, F_SCORED, F_RESULT };
-enum { FOCUS_FREQ, FOCUS_GAIN, FOCUS_CHECK };
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
 static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
 static const double GAINS[] = { 6, 9, 12 }; /* the hidden change's size, either way */
@@ -37,13 +30,11 @@ static const double GAINS[] = { 6, 9, 12 }; /* the hidden change's size, either 
 static struct {
     source_t src;
     vol_t vol;
-    int state, playing, b, menu, msel, dirty, focus, editing; /* the box chosen; whether the wheel sets it */
-    long long steps[FAST_STEPS];                              /* when the last few steps came */
+    int state, playing, b, menu, msel, dirty;
+    fix_ctl_t ctl; /* the boxes, and the correction they set */
     int revealed[FIX_HIDE_MAX - FIX_HIDE_MIN + 1], nrev; /* the grid's steps the excerpt reveals */
     band_t hidden;
     int hk, last;           /* the hidden change's step; the one before */
-    int k;                  /* the correction: its step and gain */
-    double g;
     int stale;              /* the correction changed: B to configure again */
     double before, after;   /* the error, without and with the correction */
     preset_t both;
@@ -86,10 +77,10 @@ static int next_excerpt(void) {
 static void configure(void) {
     ab_match_t m;
     long long t0 = mono_ms();
-    fix_both(&fs.hidden, fs.k, fs.g, &fs.both);
+    fix_both(&fs.hidden, fs.ctl.k, fs.ctl.g, &fs.both);
     fs.cfg = ab_config(fs.src.ex.lr, fs.src.loop, &fs.both, &fs.src.flat, fs.head, &m);
     fs.head = m.head_db, fs.stale = 0;
-    LOG("fixit: correction %.0f Hz %+.1f dB; gains A %.2f dB, B %.2f dB (%lld ms)", fix_hz(fs.k), fs.g, m.a_db, m.b_db,
+    LOG("fixit: correction %.0f Hz %+.1f dB; gains A %.2f dB, B %.2f dB (%lld ms)", fix_hz(fs.ctl.k), fs.ctl.g, m.a_db, m.b_db,
         mono_ms() - t0);
     if (fs.playing) play_config(&fs.cfg);
 }
@@ -101,7 +92,7 @@ static void new_trial(void) {
     double g = GAINS[rand_next(&fs.src.seed) % 3] * (rand_next(&fs.src.seed) & 1 ? 1 : -1);
     fs.hk = fs.last = k;
     fs.hidden = (band_t){ F_PK, fix_hz(k), g, FIX_Q };
-    fs.k = 0, fs.g = 0, fs.focus = FOCUS_FREQ, fs.editing = 0, fs.b = 1; /* on B: the change is what's to hear */
+    fix_ctl_start(&fs.ctl), fs.b = 1; /* on B: the change is what's to hear */
     LOG("fixit: attempt %d: hidden %.0f Hz %+.1f dB", fs.tries + 1, fs.hidden.fc, g);
     configure();
     fs.state = F_ADJUST;
@@ -120,9 +111,9 @@ static void check(void) {
     int fixed = fs.after <= FIX_FIXED * fs.before;
     fs.tries++, fs.fixed += fixed, fs.removed += removed > 0 ? removed : 0;
     LOG("fixit: hidden %.0f Hz %+.1f dB, correction %.0f Hz %+.1f dB: %.2f dB RMS left of %.2f (%.0f%% removed)",
-        fs.hidden.fc, fs.hidden.gain, fix_hz(fs.k), fs.g, fs.after, fs.before, 100 * removed);
+        fs.hidden.fc, fs.hidden.gain, fix_hz(fs.ctl.k), fs.ctl.g, fs.after, fs.before, 100 * removed);
     snprintf(band, sizeof band, "%.6g", fs.hidden.fc);
-    snprintf(ans, sizeof ans, "%.6g Hz %+.1f dB, %.2f dB left", fix_hz(fs.k), fs.g, fs.after);
+    snprintf(ans, sizeof ans, "%.6g Hz %+.1f dB, %.2f dB left", fix_hz(fs.ctl.k), fs.ctl.g, fs.after);
     trial_rec_t t = { fs.run, time(0), "fixit", "octave", band, fs.hidden.gain, FIX_Q, ans, fixed, fs.src.ex.path };
     if (!history_add(&t)) snprintf(fs.unsaved, sizeof fs.unsaved, "Not saved in the history: %s", write_error());
     fs.state = F_SCORED, fs.dirty = 1;
@@ -189,7 +180,7 @@ static void draw(void) {
     } else {
         snprintf(line, sizeof line, "attempt %d \xc2\xb7 make B sound like A", fs.tries + (fs.state == F_ADJUST));
         header(FIXIT_TITLE, line, 0);
-        double cf = fix_hz(fs.k), cg = fs.g;
+        double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
         if (fs.state == F_SCORED) { /* the hidden change grey, what's left of it in the accent */
             preset_t hidden = { 1, { fs.hidden } };
             curve(&hidden, 1, 0, 0, 0);
@@ -202,9 +193,9 @@ static void draw(void) {
         pill(VIEW_W / 2 + 6, 126, 90, fs.b, "B  EQ");
         hz_text(cf, f, sizeof f), db_text(cg, g, sizeof g);
         int w = 104, x0 = (VIEW_W - 3 * w - 8) / 2, adj = fs.state == F_ADJUST && !fs.menu;
-        field(x0, w, adj && fs.focus == FOCUS_FREQ, adj && fs.editing && fs.focus == FOCUS_FREQ, "Frequency", f);
-        field(x0 + w + 4, w, adj && fs.focus == FOCUS_GAIN, adj && fs.editing && fs.focus == FOCUS_GAIN, "Gain", g);
-        field(x0 + 2 * (w + 4), w, adj && fs.focus == FOCUS_CHECK, 0, fs.state == F_SCORED ? "Score" : "When it's right",
+        field(x0, w, adj && fs.ctl.focus == FOCUS_FREQ, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_FREQ, "Frequency", f);
+        field(x0 + w + 4, w, adj && fs.ctl.focus == FOCUS_GAIN, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_GAIN, "Gain", g);
+        field(x0 + 2 * (w + 4), w, adj && fs.ctl.focus == FOCUS_CHECK, 0, fs.state == F_SCORED ? "Score" : "When it's right",
               fs.state == F_SCORED ? "" : "Check");
         if (fs.state == F_SCORED) {
             double removed = 1 - fs.after / fs.before;
@@ -224,9 +215,9 @@ static void draw(void) {
         if (fs.menu) menu_draw(MENU_ROW, MENU, fs.msel, &fs.vol);
         footer(fs.menu                     ? "Centre: choose \xc2\xb7 Return: resume"
                : fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
-               : fs.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: choose"
-               : !fs.editing               ? "Centre: change it \xc2\xb7 Wheel: choose"
-               : fs.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: done"
+               : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: choose"
+               : !fs.ctl.editing               ? "Centre: change it \xc2\xb7 Wheel: choose"
+               : fs.ctl.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: done"
                                            : "Wheel: gain \xc2\xb7 Centre: done");
     }
     if (fs.rest) break_draw();
@@ -264,8 +255,8 @@ static void menu_pick(void) {
 static void centre(void) {
     if (fs.menu) return menu_pick();
     if (fs.state == F_ADJUST) {
-        if (fs.focus == FOCUS_CHECK) check();
-        else fs.editing = !fs.editing, memset(fs.steps, 0, sizeof fs.steps), fs.dirty = 1;
+        if (fix_ctl_centre(&fs.ctl)) check();
+        fs.dirty = 1;
     } else if (fs.state == F_SCORED) {
         new_trial();
     } else if (fs.state == F_RESULT && fs.src.ex.lr) {
@@ -273,33 +264,12 @@ static void centre(void) {
     }
 }
 
-/* Whether the wheel is turning fast: FAST_STEPS steps, this one's n among them, within FAST_MS. */
-static int fast(int n, long long now) {
-    for (int i = 0; i < abs(n) && i < FAST_STEPS; ++i) {
-        memmove(fs.steps, fs.steps + 1, sizeof fs.steps - sizeof *fs.steps);
-        fs.steps[FAST_STEPS - 1] = now;
-    }
-    return fs.steps[0] && now - fs.steps[0] <= FAST_MS;
-}
-
 static void wheel(int n) {
     if (fs.menu) {
         int s = fs.msel + n;
         fs.msel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, fs.dirty = 1;
-    } else if (fs.state == F_ADJUST && !fs.editing) {
-        int f = fs.focus + n;
-        fs.focus = f < FOCUS_FREQ ? FOCUS_FREQ : f > FOCUS_CHECK ? FOCUS_CHECK : f, fs.dirty = 1;
     } else if (fs.state == F_ADJUST) {
-        int big = fast(n, mono_ms());
-        if (fs.focus == FOCUS_FREQ) {
-            int k = fs.k + n * (big ? FAST_FREQ : 1);
-            k = k < FIX_K_MIN ? FIX_K_MIN : k > FIX_K_MAX ? FIX_K_MAX : k;
-            if (k != fs.k) fs.k = k, fs.stale = 1;
-        } else {
-            double g = fs.g + n * (big ? FAST_GAIN : 1) * FIX_GAIN_STEP;
-            g = g < -FIX_GAIN_MAX ? -FIX_GAIN_MAX : g > FIX_GAIN_MAX ? FIX_GAIN_MAX : g;
-            if (g != fs.g) fs.g = g, fs.stale = 1;
-        }
+        if (fix_ctl_wheel(&fs.ctl, n, mono_ms())) fs.stale = 1;
         fs.dirty = 1;
     }
 }
@@ -321,7 +291,7 @@ static void input(const event_t *e) {
             break;
         case KEY_CENTRE: centre(); break;
         case KEY_RETURN:
-            if (fs.state == F_ADJUST && fs.editing && !fs.menu) fs.editing = 0, fs.dirty = 1; /* done editing */
+            if (fs.state == F_ADJUST && !fs.menu && fix_ctl_return(&fs.ctl)) fs.dirty = 1; /* done editing */
             else if (fs.state == F_ADJUST || fs.state == F_SCORED) menu_open(!fs.menu);
             else run_quit = 1;
             break;

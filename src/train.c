@@ -423,10 +423,7 @@ static void input(const event_t *e) {
             int s = ts.msel + n;
             ts.msel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, ts.dirty = 1;
         } else if (ts.state == T_QUESTION) {
-            int s = ts.sel + n, stops = ts.nchoice + 1; /* No change last */
-            if (ts.m->kind == MODE_BAND) ts.sel = (s % stops + stops) % stops; /* the dial wraps round */
-            else ts.sel = s < 0 ? 0 : s > ts.nchoice ? ts.nchoice : s;
-            ts.dirty = 1;
+            ts.sel = choice_step(ts.m, ts.sel, n, ts.nchoice), ts.dirty = 1;
         }
     } else if (ts.rest) { /* the break reminder: Centre goes on, Return leaves */
         if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ts.rest = 0, play_pause(0), ts.dirty = 1;

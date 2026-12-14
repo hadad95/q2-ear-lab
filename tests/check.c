@@ -851,6 +851,77 @@ static void check_pcm_write(void) {
     CHECK(write_run(stuck, PCM_IDLE_MAX, 0, &u) == -EIO && fw.at == PCM_IDLE_MAX);
 }
 
+/* The wheel's choice: Find the peak's and the dip's box wraps round through No change (the last
+ * stop); Peak or dip? and the words stop at the ends */
+static void check_choice_step(void) {
+    const drill_t *oct = mode_find("peakoct"), *dip = mode_find("dip3lo"), *pd = mode_find("peakdip"),
+                  *w8 = mode_find("words8");
+    const char *c[MODE_BANDS_MAX];
+    int n = mode_choices(oct, c); /* 10 bands, No change at 10 */
+    CHECK(n == 10 && choice_step(oct, 5, 1, n) == 6 && choice_step(oct, 9, 1, n) == 10);
+    CHECK(choice_step(oct, 10, 1, n) == 0 && choice_step(oct, 0, -1, n) == 10); /* round both ways */
+    CHECK(choice_step(oct, 9, 3, n) == 1 && choice_step(oct, 1, -3, n) == 9 && choice_step(oct, 4, 22, n) == 4);
+    int nd = mode_choices(dip, c);
+    CHECK(dip && choice_step(dip, nd, 1, nd) == 0 && choice_step(dip, 0, -1, nd) == nd);
+    int np = mode_choices(pd, c); /* Peak, Dip, No change: no wrapping */
+    CHECK(np == 2 && choice_step(pd, 2, 1, np) == 2 && choice_step(pd, 0, -1, np) == 0 && choice_step(pd, 0, 5, np) == 2);
+    int nw = mode_choices(w8, c);
+    CHECK(choice_step(w8, nw, 1, nw) == nw && choice_step(w8, 0, -3, nw) == 0 && choice_step(w8, 2, 1, nw) == 3);
+}
+
+/* Spot and fix's controls: choose a box with the wheel, edit it with Centre, fast turns */
+static void check_fix_ctl(void) {
+    fix_ctl_t c;
+    fix_ctl_start(&c);
+    CHECK(c.focus == FOCUS_FREQ && !c.editing && c.k == 0 && c.g == 0);
+    /* choosing: the wheel moves among the boxes and stops at the ends, changing nothing */
+    int changed = fix_ctl_wheel(&c, 1, 1000);
+    CHECK(!changed && c.focus == FOCUS_GAIN && c.k == 0 && c.g == 0);
+    fix_ctl_wheel(&c, 5, 1010);
+    CHECK(c.focus == FOCUS_CHECK);
+    fix_ctl_wheel(&c, -9, 1020);
+    CHECK(c.focus == FOCUS_FREQ);
+    CHECK(!fix_ctl_return(&c)); /* not editing: Return is the menu's */
+    /* editing Frequency: slow steps are a sixth of an octave each */
+    CHECK(!fix_ctl_centre(&c) && c.editing && c.focus == FOCUS_FREQ);
+    CHECK(fix_ctl_wheel(&c, 1, 2000) && c.k == 1);
+    CHECK(fix_ctl_wheel(&c, 1, 3000) && c.k == 2);
+    CHECK(fix_ctl_wheel(&c, -2, 4000) && c.k == 0 && c.focus == FOCUS_FREQ); /* the wheel edits, not chooses */
+    /* a fast turn: the fourth step within 250 ms, and those after it, are half an octave */
+    fix_ctl_wheel(&c, 1, 5000), fix_ctl_wheel(&c, 1, 5050), fix_ctl_wheel(&c, 1, 5100);
+    CHECK(c.k == 3);
+    fix_ctl_wheel(&c, 1, 5150);
+    CHECK(c.k == 3 + FIX_FAST_FREQ);
+    fix_ctl_wheel(&c, -1, 5200);
+    CHECK(c.k == 3);
+    fix_ctl_wheel(&c, 1, 6000); /* slow again */
+    CHECK(c.k == 4);
+    for (int i = 0; i < 40; ++i) fix_ctl_wheel(&c, 1, 7000 + 10 * i);
+    CHECK(c.k == FIX_K_MAX && !fix_ctl_wheel(&c, 1, 7500)); /* stops at 16 kHz, reporting no change */
+    for (int i = 0; i < 80; ++i) fix_ctl_wheel(&c, -1, 8000 + 10 * i);
+    CHECK(c.k == FIX_K_MIN);
+    /* Centre finishes editing; a quick edit straight after starts slow */
+    CHECK(!fix_ctl_centre(&c) && !c.editing && c.k == FIX_K_MIN);
+    fix_ctl_wheel(&c, 1, 9000);
+    CHECK(c.focus == FOCUS_GAIN);
+    fix_ctl_centre(&c);
+    fix_ctl_wheel(&c, -1, 9010);
+    CHECK(c.editing && c.g == -FIX_GAIN_STEP);
+    fix_ctl_wheel(&c, -1, 9020), fix_ctl_wheel(&c, -1, 9030), fix_ctl_wheel(&c, -1, 9040);
+    CHECK(c.g == -3 * FIX_GAIN_STEP - FIX_FAST_GAIN * FIX_GAIN_STEP); /* 0.5 x3, then 2 dB */
+    for (int i = 0; i < 40; ++i) fix_ctl_wheel(&c, -1, 9100 + 10 * i);
+    CHECK(c.g == -FIX_GAIN_MAX && c.k == FIX_K_MIN); /* gain alone changed */
+    /* Return finishes editing too, then is the menu's again */
+    CHECK(fix_ctl_return(&c) && !c.editing && !fix_ctl_return(&c));
+    /* Check: only by choosing it; Centre on it checks without editing */
+    fix_ctl_wheel(&c, 1, 10000);
+    CHECK(c.focus == FOCUS_CHECK && fix_ctl_centre(&c) && !c.editing);
+    CHECK(!fix_ctl_wheel(&c, 1, 10010) && c.focus == FOCUS_CHECK);
+    /* a new attempt starts over */
+    fix_ctl_start(&c);
+    CHECK(c.focus == FOCUS_FREQ && !c.editing && c.k == 0 && c.g == 0 && !c.steps[0]);
+}
+
 static void check_catch(void) {
     unsigned seed = 7;
     int last = 0, n = 0, twice = 0, first = 0;
@@ -1125,6 +1196,8 @@ int main(void) {
     check_help();
     check_catch();
     check_pcm_write();
+    check_choice_step();
+    check_fix_ctl();
     check_theme();
     if (!fails) {
         char cmd[PATH_N];

@@ -57,6 +57,12 @@ const drill_t MODES[] = {
 };
 const int MODE_COUNT = sizeof MODES / sizeof *MODES;
 
+int choice_step(const drill_t *m, int sel, int n, int nchoice) {
+    int s = sel + n, stops = nchoice + 1;
+    if (m->kind == MODE_BAND) return (s % stops + stops) % stops;
+    return s < 0 ? 0 : s > nchoice ? nchoice : s;
+}
+
 int catch_next(unsigned *seed, int done, int last) {
     return done > 0 && !last && rand_next(seed) % CATCH_EVERY == 0;
 }

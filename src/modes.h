@@ -40,5 +40,8 @@ int mode_choices(const drill_t *m, const char **label);
 /* 1 when the next trial is a no-change one: never the first (done: trials so far), never two in
  * a row (last: the last one was). */
 int catch_next(unsigned *seed, int done, int last);
+/* The wheel's choice after n steps from sel, among nchoice answers and No change (the last stop):
+ * Find the peak's and the dip's box wraps round, the others' buttons stop at the ends. */
+int choice_step(const drill_t *m, int sel, int n, int nchoice);
 
 #endif
