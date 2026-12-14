@@ -80,6 +80,8 @@ void header(const char *title, const char *sub, int bright);
 void footer(const char *hint);
 /* msg's words wrapped to lines w px wide at px (a \n breaks a line too), max at most; how many. */
 int wrap(const char *msg, int px, int w, char (*lines)[160], int max);
+/* A scroll box's up and down arrows, w wide, one over the other, centred on (cx, cy). */
+void spin_arrows(int cx, int cy, int w, pix c);
 /* A run's note (why nothing plays), wrapped to three lines from y. */
 void note_draw(int y, const char *msg);
 /* A message in a box over the middle, framed in the accent, wrapped to three lines (\n breaks one). */

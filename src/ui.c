@@ -45,6 +45,13 @@ int wrap(const char *msg, int px, int w, char (*lines)[160], int max) {
     return n;
 }
 
+void spin_arrows(int cx, int cy, int w, pix c) {
+    for (int r = 0; r < w / 2; ++r) {
+        fill(cx - r, cy - 4 - w / 2 + r, 2 * r + 1, 1, c);    /* up, its point at the top */
+        fill(cx - (w / 2 - 1 - r), cy + 4 + r, 2 * (w / 2 - 1 - r) + 1, 1, c); /* down */
+    }
+}
+
 void note_draw(int y, const char *msg) {
     char lines[3][160];
     int n = wrap(msg, 15, 320, lines, 3);

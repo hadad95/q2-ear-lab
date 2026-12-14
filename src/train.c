@@ -242,13 +242,6 @@ static int chips(int y) {
 static void freq_text(int i, char *out, size_t n);
 
 /* a triangle w wide, pointing up (or down), its top at y */
-static void arrow(int cx, int y, int w, int up, pix c) {
-    for (int r = 0; r < w / 2; ++r) {
-        int half = up ? r : w / 2 - 1 - r;
-        fill(cx - half, y + r, 2 * half + 1, 1, c);
-    }
-}
-
 /* The bands as a scroll box from y, for Find the peak and the dip: the wheel's stop in a box with
  * up and down arrows, wrapping round from the last stop (No change) to the first band. On the
  * feedback the box stays on the answer given, lit if right, outlined if not; the line under it
@@ -265,10 +258,7 @@ static int dial(int y) {
     int tw = ts.state == T_QUESTION ? bw - 36 : bw; /* the text's room, left of the arrows while they show */
     text_fit(name, 22, tw - 8, fit, sizeof fit);
     text_at(bx + (tw - text_w(fit, 22)) / 2, y + (bh - 22) / 2 - 1, fit, 22, ink);
-    if (ts.state == T_QUESTION) {
-        arrow(ax, y + bh / 2 - 4 - aw / 2, aw, 1, ink);
-        arrow(ax, y + bh / 2 + 4, aw, 0, ink);
-    }
+    if (ts.state == T_QUESTION) spin_arrows(ax, y + bh / 2, aw, ink);
     return y + bh + 8;
 }
 

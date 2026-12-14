@@ -37,8 +37,9 @@ const help_t HELP[] = {
         "that fits best." } } },
     { "fixit", FIXIT_TITLE, "Finding and undoing a hidden change", 1, {
       { FIXIT_TITLE,
-        "B has a hidden peak or dip. Use your own EQ to undo it, until B sounds like A. Centre moves "
-        "between frequency, gain and Check." } } },
+        "B has a hidden peak or dip. Use your own EQ to undo it, until B sounds like A. Turn the wheel "
+        "to choose Frequency or Gain, press Centre to change it, and Centre again when done. Then "
+        "choose Check." } } },
     { "graph", "Hear a graph", "What EQ curves sound like", 1, {
       { "Hear a graph",
         "Turn the wheel to pick an EQ curve, then switch A and B to hear what that shape sounds like. "

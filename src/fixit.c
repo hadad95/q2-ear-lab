@@ -1,6 +1,7 @@
 /* Spot and fix ($Q2_URI "fixit", PLAN.md mode 5). B holds a hidden peak or dip, an octave wide, plus the
- * listener's own filter. Centre steps through Frequency, Gain and Check; the wheel sets the one
- * chosen; Play/Pause switches A and B, so the listener makes B sound like A. Check scores what's
+ * listener's own filter. The wheel moves between Frequency, Gain and Check; Centre on Frequency or
+ * Gain edits it, the wheel then setting it (faster turns in bigger steps) until Centre or Return;
+ * Play/Pause switches A and B, so the listener makes B sound like A. Check scores what's
  * left (fix.h) and shows the hidden change; Centre gives the next. Every attempt goes in the
  * history. Nothing is exported: the correction undoes a change the app made up. */
 #include "bands.h"
@@ -20,6 +21,12 @@
 
 #define IDLE_MS (10 * 60000)
 #define EXCERPT_TRIES 6
+/* a fast turn: this many steps within FAST_MS, each step then FAST_FREQ (a half octave) or
+ * FAST_GAIN (2 dB) of the fine ones */
+#define FAST_STEPS 4
+#define FAST_MS 250
+#define FAST_FREQ 3
+#define FAST_GAIN 4
 
 enum { F_NOTHING, F_ADJUST, F_SCORED, F_RESULT };
 enum { FOCUS_FREQ, FOCUS_GAIN, FOCUS_CHECK };
@@ -30,7 +37,8 @@ static const double GAINS[] = { 6, 9, 12 }; /* the hidden change's size, either 
 static struct {
     source_t src;
     vol_t vol;
-    int state, playing, b, menu, msel, dirty, focus;
+    int state, playing, b, menu, msel, dirty, focus, editing; /* the box chosen; whether the wheel sets it */
+    long long steps[FAST_STEPS];                              /* when the last few steps came */
     int revealed[FIX_HIDE_MAX - FIX_HIDE_MIN + 1], nrev; /* the grid's steps the excerpt reveals */
     band_t hidden;
     int hk, last;           /* the hidden change's step; the one before */
@@ -93,7 +101,7 @@ static void new_trial(void) {
     double g = GAINS[rand_next(&fs.src.seed) % 3] * (rand_next(&fs.src.seed) & 1 ? 1 : -1);
     fs.hk = fs.last = k;
     fs.hidden = (band_t){ F_PK, fix_hz(k), g, FIX_Q };
-    fs.k = 0, fs.g = 0, fs.focus = FOCUS_FREQ, fs.b = 1; /* on B: the change is what's to hear */
+    fs.k = 0, fs.g = 0, fs.focus = FOCUS_FREQ, fs.editing = 1, fs.b = 1; /* on B: the change is what's to hear */
     LOG("fixit: attempt %d: hidden %.0f Hz %+.1f dB", fs.tries + 1, fs.hidden.fc, g);
     configure();
     fs.state = F_ADJUST;
@@ -139,12 +147,16 @@ static void pill(int x, int y, int w, int on, const char *s) {
     text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
 }
 
-/* a field: its name small over its value, the focused one in the accent */
-static void field(int x, int w, int on, const char *name, const char *value) {
-    int y = 160, h = 44;
-    fill(x, y, w, h, on ? ACCENT : BOX);
-    text_at(x + (w - text_w(name, 14)) / 2, y + 3, name, 14, on ? ON_ACCENT : HINT);
-    text_at(x + (w - text_w(value, 17)) / 2, y + 21, value, 17, on ? ON_ACCENT : TEXT);
+/* a field: its name small over its value. The chosen one outlined in the accent; the one being
+ * edited filled with it, with the scroll box's arrows at its right. Check, chosen, is filled: Centre
+ * does it at once. */
+static void field(int x, int w, int on, int editing, const char *name, const char *value) {
+    int y = 160, h = 44, room = editing ? w - 18 : w, solid = editing || (on && !strcmp(value, "Check"));
+    fill(x, y, w, h, solid || on ? ACCENT : BOX);
+    if (on && !solid) fill(x + 2, y + 2, w - 4, h - 4, BOX);
+    text_at(x + (room - text_w(name, 14)) / 2, y + 3, name, 14, solid ? ON_ACCENT : HINT);
+    text_at(x + (room - text_w(value, 17)) / 2, y + 21, value, 17, solid ? ON_ACCENT : TEXT);
+    if (editing) spin_arrows(x + w - 13, y + h / 2, 10, ON_ACCENT);
 }
 
 static void draw_result(void) {
@@ -190,9 +202,9 @@ static void draw(void) {
         pill(VIEW_W / 2 + 6, 126, 90, fs.b, "B  EQ");
         hz_text(cf, f, sizeof f), db_text(cg, g, sizeof g);
         int w = 104, x0 = (VIEW_W - 3 * w - 8) / 2, adj = fs.state == F_ADJUST && !fs.menu;
-        field(x0, w, adj && fs.focus == FOCUS_FREQ, "Frequency", f);
-        field(x0 + w + 4, w, adj && fs.focus == FOCUS_GAIN, "Gain", g);
-        field(x0 + 2 * (w + 4), w, adj && fs.focus == FOCUS_CHECK, fs.state == F_SCORED ? "Score" : "When it's right",
+        field(x0, w, adj && fs.focus == FOCUS_FREQ, adj && fs.editing && fs.focus == FOCUS_FREQ, "Frequency", f);
+        field(x0 + w + 4, w, adj && fs.focus == FOCUS_GAIN, adj && fs.editing && fs.focus == FOCUS_GAIN, "Gain", g);
+        field(x0 + 2 * (w + 4), w, adj && fs.focus == FOCUS_CHECK, 0, fs.state == F_SCORED ? "Score" : "When it's right",
               fs.state == F_SCORED ? "" : "Check");
         if (fs.state == F_SCORED) {
             double removed = 1 - fs.after / fs.before;
@@ -212,9 +224,10 @@ static void draw(void) {
         if (fs.menu) menu_draw(MENU_ROW, MENU, fs.msel, &fs.vol);
         footer(fs.menu                     ? "Centre: choose \xc2\xb7 Return: resume"
                : fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
-               : fs.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: back to frequency"
-               : fs.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: on to gain"
-                                           : "Wheel: gain \xc2\xb7 Centre: on to check");
+               : fs.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: choose"
+               : !fs.editing               ? "Centre: change it \xc2\xb7 Wheel: choose"
+               : fs.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: done"
+                                           : "Wheel: gain \xc2\xb7 Centre: done");
     }
     if (fs.rest) break_draw();
     vol_draw(&fs.vol);
@@ -252,7 +265,7 @@ static void centre(void) {
     if (fs.menu) return menu_pick();
     if (fs.state == F_ADJUST) {
         if (fs.focus == FOCUS_CHECK) check();
-        else fs.focus++, fs.dirty = 1;
+        else fs.editing = !fs.editing, memset(fs.steps, 0, sizeof fs.steps), fs.dirty = 1;
     } else if (fs.state == F_SCORED) {
         new_trial();
     } else if (fs.state == F_RESULT && fs.src.ex.lr) {
@@ -260,21 +273,32 @@ static void centre(void) {
     }
 }
 
+/* Whether the wheel is turning fast: FAST_STEPS steps, this one's n among them, within FAST_MS. */
+static int fast(int n, long long now) {
+    for (int i = 0; i < abs(n) && i < FAST_STEPS; ++i) {
+        memmove(fs.steps, fs.steps + 1, sizeof fs.steps - sizeof *fs.steps);
+        fs.steps[FAST_STEPS - 1] = now;
+    }
+    return fs.steps[0] && now - fs.steps[0] <= FAST_MS;
+}
+
 static void wheel(int n) {
     if (fs.menu) {
         int s = fs.msel + n;
         fs.msel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, fs.dirty = 1;
+    } else if (fs.state == F_ADJUST && !fs.editing) {
+        int f = fs.focus + n;
+        fs.focus = f < FOCUS_FREQ ? FOCUS_FREQ : f > FOCUS_CHECK ? FOCUS_CHECK : f, fs.dirty = 1;
     } else if (fs.state == F_ADJUST) {
+        int big = fast(n, mono_ms());
         if (fs.focus == FOCUS_FREQ) {
-            int k = fs.k + n;
+            int k = fs.k + n * (big ? FAST_FREQ : 1);
             k = k < FIX_K_MIN ? FIX_K_MIN : k > FIX_K_MAX ? FIX_K_MAX : k;
             if (k != fs.k) fs.k = k, fs.stale = 1;
-        } else if (fs.focus == FOCUS_GAIN) {
-            double g = fs.g + n * FIX_GAIN_STEP;
+        } else {
+            double g = fs.g + n * (big ? FAST_GAIN : 1) * FIX_GAIN_STEP;
             g = g < -FIX_GAIN_MAX ? -FIX_GAIN_MAX : g > FIX_GAIN_MAX ? FIX_GAIN_MAX : g;
             if (g != fs.g) fs.g = g, fs.stale = 1;
-        } else {
-            fs.focus = FOCUS_FREQ;
         }
         fs.dirty = 1;
     }
@@ -297,7 +321,8 @@ static void input(const event_t *e) {
             break;
         case KEY_CENTRE: centre(); break;
         case KEY_RETURN:
-            if (fs.state == F_ADJUST || fs.state == F_SCORED) menu_open(!fs.menu);
+            if (fs.state == F_ADJUST && fs.editing && !fs.menu) fs.editing = 0, fs.dirty = 1; /* done editing */
+            else if (fs.state == F_ADJUST || fs.state == F_SCORED) menu_open(!fs.menu);
             else run_quit = 1;
             break;
         case KEY_PREV: vol_step(&fs.vol, -1), fs.dirty = 1; break;
