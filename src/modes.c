@@ -45,9 +45,9 @@ const drill_t MODES[] = {
     /* each level's words mix both ends, so an answer can't lean on boost or cut alone, except the
      * boosts' and the cuts' levels, which ask where */
     { "words4", "Name the change", "4 basic words", "name", "4", MODE_WORD, 0, 4, { 0 }, { 0 }, 0, 0, WORDS_RULES,
-      { W_BRIGHTER, W_DARKER, W_FULLER, W_THINNER } },
+      { W_FULLER, W_THINNER, W_BRIGHTER, W_DARKER } },
     { "words8", "Name the change", "8 words in opposite pairs", "name", "opposites", MODE_WORD, 0, 8, { 0 }, { 0 }, 0, 0,
-      WORDS_RULES, { W_BRIGHTER, W_DARKER, W_FULLER, W_THINNER, W_WARMER, W_CLEARER, W_MORE_AIR, W_LESS_AIR } },
+      WORDS_RULES, { W_FULLER, W_THINNER, W_WARMER, W_CLEARER, W_BRIGHTER, W_DARKER, W_MORE_AIR, W_LESS_AIR } },
     { "wordsup", "Name the change", "9 words for boosts", "name", "boosts", MODE_WORD, 0, 9, { 0 }, { 0 }, 0, 0,
       WORDS_RULES,
       { W_MORE_RUMBLE, W_FULLER, W_WARMER, W_BOXY, W_NASAL, W_MORE_PRESENCE, W_EDGIER, W_SIBILANT, W_MORE_AIR } },

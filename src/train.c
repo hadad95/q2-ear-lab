@@ -205,13 +205,71 @@ static void chip(int i, int x, int y, int w, int h, int px) {
 
 /* The choices from y, in one row of chips; the words in rows of three (or two, for four); No
  * change under them, on its own. The y under them. */
+static int paired(void) { /* the words come in opposite pairs, one after the other */
+    if (ts.m->kind != MODE_WORD || ts.nchoice % 2) return 0;
+    for (int i = 0; i < ts.nchoice; i += 2) {
+        const word_t *a = &WORD[ts.m->word[i]], *b = &WORD[ts.m->word[i + 1]];
+        if (a->type != b->type || a->fc != b->fc || a->sign != -b->sign) return 0;
+    }
+    return 1;
+}
+
+static int pairs(int y) { /* two pairs a row, each the boost, an arrow, the cut, apart from the other pair */
+    int n = ts.nchoice, x0 = 22, x1 = VIEW_W - 22, between = 14, arrow_w = 16, h = 30, gap = 6;
+    int group = (x1 - x0 - between) / 2, w = (group - arrow_w) / 2;
+    const char *ar = "\xe2\x86\x94";
+    for (int i = 0; i < n; i += 2) {
+        int g = i / 2 % 2, gx = x0 + g * (group + between), row = y + i / 4 * (h + gap);
+        chip(i, gx, row, w, h, 15);
+        chip(i + 1, gx + group - w, row, w, h, 15);
+        text_at(gx + group / 2 - text_w(ar, 15) / 2, row + (h - 15) / 2 - 1, ar, 15, DIM);
+    }
+    y += (n + 3) / 4 * (h + gap);
+    chip(n, (VIEW_W - 150) / 2, y, 150, 24, 15);
+    return y + 24 + 4;
+}
+
 static int chips(int y) {
+    if (paired()) return pairs(y);
     int n = ts.nchoice, cols = ts.m->kind != MODE_WORD ? n : n == 4 ? 2 : 3;
     int x0 = 22, x1 = VIEW_W - 22, gap = 4, w = (x1 - x0 - gap * (cols - 1)) / cols, h = cols < n ? 24 : 30;
     for (int i = 0; i < n; ++i) chip(i, x0 + i % cols * (w + gap), y + i / cols * (h + gap), w, h, cols > 7 ? 13 : 15);
     y += (n + cols - 1) / cols * (h + gap);
     chip(n, (VIEW_W - 150) / 2, y, 150, 24, 15);
     return y + 24 + gap;
+}
+
+static void freq_text(int i, char *out, size_t n);
+
+/* a triangle w wide, pointing up (or down), its top at y */
+static void arrow(int cx, int y, int w, int up, pix c) {
+    for (int r = 0; r < w / 2; ++r) {
+        int half = up ? r : w / 2 - 1 - r;
+        fill(cx - half, y + r, 2 * half + 1, 1, c);
+    }
+}
+
+/* The bands as a scroll box from y, for Find the peak and the dip: the wheel's stop in a box with
+ * up and down arrows, wrapping round from the last stop (No change) to the first band. On the
+ * feedback the box stays on the answer given, lit if right, outlined if not; the line under it
+ * names the true one. The y under it. */
+static int dial(int y) {
+    int at = ts.state == T_QUESTION ? ts.sel : ts.chosen, cx = VIEW_W / 2;
+    int bw = 180, bh = 44, bx = cx - bw / 2, aw = 14, ax = bx + bw - 18; /* the arrows' centre */
+    char name[40], fit[40];
+    if (at == ts.nchoice) snprintf(name, sizeof name, "%s", CATCH_LABEL);
+    else freq_text(at, name, sizeof name);
+    pix bg = ACCENT, ink = ON_ACCENT;
+    if (ts.state == T_FEEDBACK && !ts.right) fill(bx - 2, y - 2, bw + 4, bh + 4, TEXT), bg = BOX, ink = TEXT;
+    fill(bx, y, bw, bh, bg);
+    int tw = ts.state == T_QUESTION ? bw - 36 : bw; /* the text's room, left of the arrows while they show */
+    text_fit(name, 22, tw - 8, fit, sizeof fit);
+    text_at(bx + (tw - text_w(fit, 22)) / 2, y + (bh - 22) / 2 - 1, fit, 22, ink);
+    if (ts.state == T_QUESTION) {
+        arrow(ax, y + bh / 2 - 4 - aw / 2, aw, 1, ink);
+        arrow(ax, y + bh / 2 + 4, aw, 0, ink);
+    }
+    return y + bh + 8;
 }
 
 /* band i as words: "2 kHz", "125 Hz", "Mid (1000 Hz)" */
@@ -304,7 +362,7 @@ static void draw(void) {
         else curve(&(preset_t){ .n = 0 }, 1, 0, 0, 0); /* the change hidden till the answer */
         pill(VIEW_W / 2 - 96, !ts.b, "A  Flat");
         pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
-        int below = chips(ts.m->kind == MODE_WORD ? 160 : 164);
+        int below = ts.m->kind == MODE_BAND ? dial(168) : chips(ts.m->kind == MODE_WORD ? 160 : 164);
         int status = below + 4; /* under the feedback, when there's room above the footer */
         if (ts.state == T_FEEDBACK && !ts.menu) {
             char what[96];
@@ -375,8 +433,10 @@ static void input(const event_t *e) {
             int s = ts.msel + n;
             ts.msel = s < 0 ? 0 : s >= MENU ? MENU - 1 : s, ts.dirty = 1;
         } else if (ts.state == T_QUESTION) {
-            int s = ts.sel + n;
-            ts.sel = s < 0 ? 0 : s > ts.nchoice ? ts.nchoice : s, ts.dirty = 1; /* No change last */
+            int s = ts.sel + n, stops = ts.nchoice + 1; /* No change last */
+            if (ts.m->kind == MODE_BAND) ts.sel = (s % stops + stops) % stops; /* the dial wraps round */
+            else ts.sel = s < 0 ? 0 : s > ts.nchoice ? ts.nchoice : s;
+            ts.dirty = 1;
         }
     } else if (ts.rest) { /* the break reminder: Centre goes on, Return leaves */
         if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ts.rest = 0, play_pause(0), ts.dirty = 1;

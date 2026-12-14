@@ -8,8 +8,8 @@ It is built on published listener-training research, mainly Harman's (see [Resea
 
 <table>
   <tr>
-    <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: the 10 octave bands as buttons, 2 kHz chosen, No change under them, A and B above"></td>
-    <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: warmer was right, a peak at 300 Hz, its curve shown"></td>
+    <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: a scroll box at 2 kHz with up and down arrows, A and B above"></td>
+    <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: the words in opposite pairs, warmer was right, a peak at 300 Hz, its curve shown"></td>
     <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: your own filter at 1.26 kHz, -7.5 dB, its curve, Frequency, Gain and Check"></td>
     <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, Curve 1 of 5, the wheel changes it"></td>
   </tr>

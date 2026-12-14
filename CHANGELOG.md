@@ -2,6 +2,8 @@
 
 - **Unreleased**:
   - The sound no longer skips up to 21 ms when the output takes only part of a block, or after it recovers from an underrun: the rest of the block is written, and after a recovery the same block again. Thanks to DiamondBond for finding it.
+  - Find the peak and Find the dip: the bands are a scroll box. Turn the wheel to go through them; it loops round from No change back to the lowest band.
+  - Name the change: in the 4-word and 8-word levels, each word sits next to its opposite (fuller ↔ thinner), from bass to treble. One turn of the wheel moves between them.
   - Log: a band Peak or dip? skips is named by its frequency.
 - **1.0.0**: The first release, for Q2 Pod 2.0.0 or later.
   - Peak or dip?: part of the sound in B is turned up or down; say which.
