@@ -1,12 +1,12 @@
 # Changelog
 
-- **Unreleased**:
-  - The sound no longer skips up to 21 ms when the output takes only part of a block, or after it recovers from an underrun: the rest of the block is written, and after a recovery the same block again. Thanks to DiamondBond for finding it.
+- **1.1.0**:
   - Find the peak and Find the dip: the bands are a scroll box. Turn the wheel to go through them; it loops round from No change back to the lowest band.
+  - Hear a graph and the A/B check: the curve is a scroll box too, and A and B are the small indicators used in training.
   - Name the change: in the 4-word and 8-word levels, each word sits next to its opposite (fuller ↔ thinner), from bass to treble. One turn of the wheel moves between them.
   - Spot and fix the EQ change: turn the wheel to choose Frequency, Gain or Check, and press Centre to change the one chosen. You can go back to either in any order, and an extra press of Centre no longer checks before you're done. A fast turn of the wheel moves in bigger steps.
-  - Spot and fix the EQ change: a second help page on finding the change by sweeping.
-  - Hear a graph and the A/B check: the curve is a scroll box, as in Find the peak, and A and B are the small indicators used in training.
+  - Spot and fix the EQ change: a second help page on finding the change by sweeping. If you've already seen this mode's help, open it from **How it works**.
+  - The sound no longer skips up to 21 ms when the output takes only part of a block, or after it recovers from an underrun. Thanks to DiamondBond for finding it.
   - Log: a band Peak or dip? skips is named by its frequency.
 - **1.0.0**: The first release, for Q2 Pod 2.0.0 or later.
   - Peak or dip?: part of the sound in B is turned up or down; say which.
