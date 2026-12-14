@@ -35,11 +35,15 @@ const help_t HELP[] = {
       { "Name the change",
         "B sounds different in a way one word describes: warmer, brighter, boxy\xe2\x80\xa6 Pick the word "
         "that fits best." } } },
-    { "fixit", FIXIT_TITLE, "Finding and undoing a hidden change", 1, {
+    { "fixit", FIXIT_TITLE, "Finding and undoing a hidden change", 2, {
       { FIXIT_TITLE,
         "B has a hidden peak or dip. Use your own EQ to undo it, until B sounds like A. Turn the wheel "
         "to choose Frequency or Gain, press Centre to change it, and Centre again when done. Then "
-        "choose Check." } } },
+        "choose Check." },
+      { "Finding it: sweep",
+        "B has too much of something? Set a 9 dB cut. Too little? A 9 dB boost. Then turn the "
+        "frequency slowly until B sounds most like A, and fine-tune the gain. Turn fast to jump, "
+        "slowly for small steps." } } },
     { "graph", "Hear a graph", "What EQ curves sound like", 1, {
       { "Hear a graph",
         "Turn the wheel to pick an EQ curve, then switch A and B to hear what that shape sounds like. "
