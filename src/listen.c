@@ -43,8 +43,8 @@ static const shape_t SHAPES[] = {
 static const shape_t *TEST = CHECKS;
 static int TESTS = CHECKS_N;
 static const char *title = "A/B check", *who = "listen";
-/* what the wheel picks, by name: on the screen and in its footer */
-static const char *what = "Test EQ", *wheel = "Wheel: EQ \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
+/* the footer: what the wheel picks, by name */
+static const char *wheel = "Wheel: EQ \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
 
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
 static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
@@ -62,11 +62,30 @@ static struct {
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-static void side_box(int x, int on, const char *key, const char *what) {
-    int w = 140, h = 64, y = 132;
+/* the side playing, as training shows it */
+static void pill(int x, int on, const char *s) {
+    int w = 90, h = 24, y = 126;
     fill(x, y, w, h, on ? ACCENT : SEL);
-    text_at(x + (w - text_w(key, 28)) / 2, y + 6, key, 28, on ? ON_ACCENT : TEXT);
-    text_at(x + (w - text_w(what, 15)) / 2, y + 40, what, 15, on ? ON_ACCENT : HINT);
+    text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
+}
+
+/* The curve as a scroll box from y, as Find the peak's band: the wheel's, so always chosen, with the
+ * up and down arrows; the wheel wraps round from the last curve to the first. As wide as the
+ * longest name needs, so it keeps its width as the wheel turns, and no narrower than Find the
+ * peak's. The y under it. */
+static int curve_box(int y) {
+    int px = 20, widest = 0;
+    for (int i = 0; i < TESTS; ++i)
+        if (text_w(TEST[i].name, px) > widest) widest = text_w(TEST[i].name, px);
+    int bw = widest + 36 + 32, bh = 44;
+    bw = bw < 180 ? 180 : bw > VIEW_W - 40 ? VIEW_W - 40 : bw;
+    int bx = (VIEW_W - bw) / 2, room = bw - 36;
+    char fit[96];
+    fill(bx, y, bw, bh, ACCENT);
+    text_fit(TEST[ls.test].name, px, room - 8, fit, sizeof fit);
+    text_at(bx + (room - text_w(fit, px)) / 2, y + (bh - px) / 2 - 1, fit, px, ON_ACCENT);
+    spin_arrows(bx + bw - 18, y + bh / 2, 14, ON_ACCENT);
+    return y + bh;
 }
 
 static void draw(void) {
@@ -78,15 +97,12 @@ static void draw(void) {
         footer("Return: leave");
     } else {
         curve(&TEST[ls.test].p, !ls.b, 0, 0, 0);
-        side_box(40, !ls.b, "A", "Flat");
-        side_box(VIEW_W - 40 - 140, ls.b, "B", "EQ");
-        snprintf(line, sizeof line, "\xe2\x80\xb9 %s \xe2\x80\xba", TEST[ls.test].name);
-        centred(208, line, 17, TEXT, 320);
-        snprintf(line, sizeof line, "%s %d of %d \xc2\xb7 the wheel changes it", what, ls.test + 1, TESTS);
-        centred(232, line, 15, HINT, 330);
+        pill(VIEW_W / 2 - 96, !ls.b, "A  Flat");
+        pill(VIEW_W / 2 + 6, ls.b, "B  EQ");
+        int below = curve_box(168);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
-        centred(256, line, 15, DIM, 320);
+        centred(below + 12, line, 15, DIM, 320);
         if (ls.menu) menu_draw(MENU_ROW, MENU, ls.sel, &ls.vol);
         footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : wheel);
     }
@@ -188,7 +204,7 @@ int listen_main(int argc, char **argv) {
     memset(&ls, 0, sizeof ls);
     ls.vol.level = -1;
     const char *ctx = getenv("Q2_CONTEXT");
-    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph", what = "Curve",
+    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph",
         wheel = "Wheel: curve \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
     source_init(&ls.src); /* before the sound is taken */
     if (!run_begin(who, argc, argv, &sound)) return 1;

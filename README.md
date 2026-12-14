@@ -11,10 +11,10 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: a scroll box at 2 kHz with up and down arrows, A and B above"></td>
     <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: the words in opposite pairs, warmer was right, a peak at 300 Hz, its curve shown"></td>
     <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: Gain being edited at -7.5 dB, your own filter at 1.26 kHz and its curve, Frequency, Gain and Check"></td>
-    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, Curve 1 of 5, the wheel changes it"></td>
+    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, the curve's name in a scroll box with up and down arrows"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, Test EQ 2 of 7, matched in loudness"></td>
+    <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
   </tr>
@@ -59,7 +59,7 @@ The page lists:
 
 | Key | Does |
 |---|---|
-| Wheel | Picks an answer (in Find the peak and the dip, it loops round from No change to the lowest band); in Hear a graph and the A/B check, the curve or EQ; in Spot and fix the EQ change, chooses Frequency, Gain or Check, or sets the one being edited (a fast turn takes bigger steps) |
+| Wheel | Picks an answer (in Find the peak and the dip, it loops round from No change to the lowest band); in Hear a graph and the A/B check, the curve or EQ, looping round too; in Spot and fix the EQ change, chooses Frequency, Gain or Check, or sets the one being edited (a fast turn takes bigger steps) |
 | Centre | Answers, or goes on; in Spot and fix the EQ change, edits the chosen box and finishes editing it, or checks |
 | Play/Pause | Switches between A (flat) and B (with the EQ), at the same place in the song |
 | `<` and `>` | Volume |
