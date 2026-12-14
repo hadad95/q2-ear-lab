@@ -10,7 +10,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
   <tr>
     <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: a scroll box at 2 kHz with up and down arrows, A and B above"></td>
     <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: the words in opposite pairs, warmer was right, a peak at 300 Hz, its curve shown"></td>
-    <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: your own filter at 1.26 kHz, -7.5 dB, its curve, Frequency, Gain and Check"></td>
+    <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: Gain being edited at -7.5 dB, your own filter at 1.26 kHz and its curve, Frequency, Gain and Check"></td>
     <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, Curve 1 of 5, the wheel changes it"></td>
   </tr>
   <tr>
@@ -59,13 +59,13 @@ The page lists:
 
 | Key | Does |
 |---|---|
-| Wheel | Picks an answer; in Hear a graph and the A/B check, the curve or EQ; in Spot and fix the EQ change, the frequency or gain |
-| Centre | Answers, or goes on |
+| Wheel | Picks an answer (in Find the peak and the dip, it loops round from No change to the lowest band); in Hear a graph and the A/B check, the curve or EQ; in Spot and fix the EQ change, chooses Frequency, Gain or Check, or sets the one being edited (a fast turn takes bigger steps) |
+| Centre | Answers, or goes on; in Spot and fix the EQ change, edits the chosen box and finishes editing it, or checks |
 | Play/Pause | Switches between A (flat) and B (with the EQ), at the same place in the song |
 | `<` and `>` | Volume |
-| Return | The menu: Resume, Play from the start, Another clip, or End |
+| Return | The menu: Resume, Play from the start, Another clip, or End. In Spot and fix the EQ change, while editing, it finishes editing first |
 
-A run pauses your music and plays a 20 s excerpt from the middle of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. Now and then (about one trial in 8) B is the same as A: answer **No change**, which is on every trial. These trials catch guessing, don't move your score, and the result shows how many you spotted. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
+A run pauses your music and plays a 20 s excerpt from the middle half of a song, looping. A and B are matched in loudness (ITU-R BS.1770), so the answer is never "the louder one", and boosts are capped at +12 dB with headroom so nothing clips. Now and then (about one trial in 8) B is the same as A: answer **No change**, which is on every trial. These trials catch guessing, don't move your score, and the result shows how many you spotted. After each answer you see whether it was right, the true answer and the curve. When the run ends, your music is back, paused where it was.
 
 Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
 
@@ -116,7 +116,7 @@ make check      # host checks under ASan and UBSan
 make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
 ```
 
-- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the history CSV and results read back from it, and the break reminder.
+- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the output writing every frame through short writes and underruns, the history CSV and results read back from it, and the break reminder.
 - `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output into ALSA's file output.
 
 ## Credits
