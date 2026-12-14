@@ -10,9 +10,11 @@
 #include "results.h"
 #include "run.h"
 #include "modes.h"
+#include "pcmwrite.h"
 #include "words.h"
 #include "screen.h"
 #include "sound.h"
+#include <errno.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -795,6 +797,60 @@ static void sim_run(char *csv, size_t room, const char *key, time_t start, liste
 }
 
 /* No-change trials: never the first, never two in a row, about one in CATCH_EVERY */
+/* A fake ALSA for pcm_write_all: each write takes what the script says (a frame count, a negative
+ * error, or everything once the script ends), and the frames taken are kept to check. */
+static struct {
+    const long *script;
+    int n, at, recovers, recover_fails;
+    short out[2 * 4096];
+    unsigned taken;
+} fw;
+
+static long fake_writei(void *p, const short *lr, unsigned long frames) {
+    (void)p;
+    long k = fw.at < fw.n ? fw.script[fw.at++] : (long)frames;
+    if (k > (long)frames) k = (long)frames;
+    if (k > 0) memcpy(fw.out + 2 * fw.taken, lr, 4 * (size_t)k), fw.taken += (unsigned)k;
+    return k;
+}
+
+static int fake_recover(void *p, int err) { return (void)p, ++fw.recovers, fw.recover_fails ? err : 0; }
+
+static int write_run(const long *script, int n, int recover_fails, unsigned *underruns) {
+    static short in[2 * 1024];
+    for (int i = 0; i < 2 * 1024; ++i) in[i] = (short)(i / 2 * (i % 2 ? -1 : 1)); /* frame i: i, -i */
+    memset(&fw, 0, sizeof fw);
+    fw.script = script, fw.n = n, fw.recover_fails = recover_fails;
+    *underruns = 0;
+    return pcm_write_all(0, in, 1024, fake_writei, fake_recover, underruns);
+}
+
+static int write_whole(void) { /* every frame once, in order */
+    if (fw.taken != 1024) return 0;
+    for (unsigned i = 0; i < 1024; ++i)
+        if (fw.out[2 * i] != (short)i || fw.out[2 * i + 1] != (short)-(int)i) return 0;
+    return 1;
+}
+
+static void check_pcm_write(void) {
+    unsigned u;
+    CHECK(write_run(0, 0, 0, &u) == 0 && write_whole() && fw.at == 0 && !fw.recovers);
+    const long short_write[] = { 384 }; /* the rest goes on from frame 384 */
+    CHECK(write_run(short_write, 1, 0, &u) == 0 && write_whole() && !u);
+    const long pieces[] = { 1, 500, 2, 0, 300 };
+    CHECK(write_run(pieces, 5, 0, &u) == 0 && write_whole());
+    const long underrun[] = { -EPIPE }; /* recovered, then the same frames again */
+    CHECK(write_run(underrun, 1, 0, &u) == 0 && write_whole() && u == 1 && fw.recovers == 1);
+    const long late[] = { 600, -EPIPE, 100, -EPIPE };
+    CHECK(write_run(late, 4, 0, &u) == 0 && write_whole() && u == 2 && fw.recovers == 2);
+    const long gone[] = { 10, -ENODEV, -ENODEV, -ENODEV, -ENODEV }; /* never writes again */
+    CHECK(write_run(gone, 5, 0, &u) == -ENODEV && fw.recovers == PCM_RECOVER_MAX && fw.taken == 10);
+    const long lost[] = { -EIO };
+    CHECK(write_run(lost, 1, 1, &u) == -EIO && fw.recovers == 1);
+    static long stuck[PCM_IDLE_MAX]; /* zeros: no progress at all */
+    CHECK(write_run(stuck, PCM_IDLE_MAX, 0, &u) == -EIO && fw.at == PCM_IDLE_MAX);
+}
+
 static void check_catch(void) {
     unsigned seed = 7;
     int last = 0, n = 0, twice = 0, first = 0;
@@ -1068,6 +1124,7 @@ int main(void) {
     check_rest();
     check_help();
     check_catch();
+    check_pcm_write();
     check_theme();
     if (!fails) {
         char cmd[PATH_N];

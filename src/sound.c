@@ -8,6 +8,7 @@
  * LIBASOUND_THREAD_SAFE=0, and the MIPS FPU traps on denormals, so the thread flushes them. */
 #include "sound.h"
 #include "earlab.h"
+#include "pcmwrite.h"
 #include <alsa/asoundlib.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -78,6 +79,9 @@ static volatile int *flag_map(const char *name) {
     return p == MAP_FAILED ? 0 : p;
 }
 
+static long alsa_writei(void *p, const short *lr, unsigned long frames) { return snd_pcm_writei(p, lr, frames); }
+static int alsa_recover(void *p, int err) { return snd_pcm_recover(p, err, 1); }
+
 static void *out_thread(void *arg) {
     (void)arg;
     static float lr[2 * PERIOD];
@@ -115,11 +119,12 @@ static void *out_thread(void *arg) {
             s16[2 * i + 1] = (short)(rr > 32767 ? 32767 : rr < -32768 ? -32768 : lrintf(rr));
         }
         clips += clipped;
-        snd_pcm_sframes_t k = snd_pcm_writei(pcm, s16, PERIOD);
-        if (k == -EPIPE) ++underruns;
-        if (k < 0 && snd_pcm_recover(pcm, (int)k, 1) < 0) {
+        unsigned u = 0;
+        int err = pcm_write_all(pcm, s16, PERIOD, alsa_writei, alsa_recover, &u);
+        underruns += u;
+        if (err) {
             snprintf(error, sizeof error, "The output stopped");
-            LOG("output: ALSA: %s", snd_strerror((int)k));
+            LOG("output: ALSA: %s", snd_strerror(err));
             break;
         }
     }

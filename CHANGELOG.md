@@ -1,5 +1,8 @@
 # Changelog
 
+- **Unreleased**:
+  - The sound no longer skips up to 21 ms when the output takes only part of a block, or after it recovers from an underrun: the rest of the block is written, and after a recovery the same block again. Thanks to DiamondBond for finding it.
+  - Log: a band Peak or dip? skips is named by its frequency.
 - **1.0.0**: The first release, for Q2 Pod 2.0.0 or later.
   - Peak or dip?: part of the sound in B is turned up or down; say which.
   - Find the peak and Find the dip: find the range that's turned up or down, from low, mid or high to third octaves. Dips are a mode of their own, as they're much harder to hear.
