@@ -62,6 +62,8 @@ static void band_span(int i, double *lo, double *hi) {
     *lo = ts.m->fc[i] / half, *hi = ts.m->fc[i] * half;
 }
 
+static void freq_text(int i, char *out, size_t n);
+
 /* An excerpt that reveals enough of the mode's bands, playing; 0 when there's none. */
 static int next_excerpt(void) {
     char why[200];
@@ -76,9 +78,12 @@ static int next_excerpt(void) {
             band_span(i, &lo, &hi);
             if (band_revealed(ts.src.thirds, lo, hi)) {
                 ts.revealed[ts.nrev++] = i;
-            } else {
+            } else { /* by its band: Peak or dip?'s choices are Peak and Dip, not its bands */
+                char name[32];
                 size_t k = strlen(skipped);
-                snprintf(skipped + k, sizeof skipped - k, "%s%s (%.0f dB)", k ? ", " : "", ts.choice[i],
+                if (ts.m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", ts.choice[i]);
+                else freq_text(i, name, sizeof name);
+                snprintf(skipped + k, sizeof skipped - k, "%s%s (%.0f dB)", k ? ", " : "", name,
                          band_level(ts.src.thirds, lo, hi));
             }
         }
