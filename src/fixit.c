@@ -101,7 +101,7 @@ static void new_trial(void) {
     double g = GAINS[rand_next(&fs.src.seed) % 3] * (rand_next(&fs.src.seed) & 1 ? 1 : -1);
     fs.hk = fs.last = k;
     fs.hidden = (band_t){ F_PK, fix_hz(k), g, FIX_Q };
-    fs.k = 0, fs.g = 0, fs.focus = FOCUS_FREQ, fs.editing = 1, fs.b = 1; /* on B: the change is what's to hear */
+    fs.k = 0, fs.g = 0, fs.focus = FOCUS_FREQ, fs.editing = 0, fs.b = 1; /* on B: the change is what's to hear */
     LOG("fixit: attempt %d: hidden %.0f Hz %+.1f dB", fs.tries + 1, fs.hidden.fc, g);
     configure();
     fs.state = F_ADJUST;
