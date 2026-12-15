@@ -112,9 +112,12 @@ static void draw(void) {
     ls.dirty = 0;
 }
 
+/* s shown now, while loading; and again once the run's state changes, so a note given just
+ * before the state moves to nothing isn't drawn over by the screen it replaces */
 static void note(const char *s) {
     snprintf(ls.note, sizeof ls.note, "%s", s);
     draw();
+    ls.dirty = 1;
 }
 
 /* ---- Playing ------------------------------------------------------------------------------------ */
@@ -160,7 +163,7 @@ static void menu_pick(void) {
     switch (ls.sel) {
     case M_RESUME: menu_open(0); break;
     case M_RESTART: play_restart(), menu_open(0); break;
-    case M_NEXT: menu_open(0), start_excerpt(); break;
+    case M_NEXT: menu_open(0), start_excerpt(), ls.dirty = 1; break;
     case M_END: run_quit = 1; break;
     }
 }

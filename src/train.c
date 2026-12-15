@@ -50,9 +50,12 @@ static struct {
 /* ---- The material ------------------------------------------------------------------------------- */
 
 static void draw(void);
+/* s shown now, while loading; and again once the run's state changes, so a note given just
+ * before the state moves to nothing isn't drawn over by the screen it replaces */
 static void note(const char *s) {
     snprintf(ts.note, sizeof ts.note, "%s", s);
     draw();
+    ts.dirty = 1;
 }
 
 /* the band [lo, hi] of band (or word) i */
@@ -397,6 +400,7 @@ static void menu_pick(void) {
         menu_open(0);
         if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
         else ts.state = T_NOTHING;
+        ts.dirty = 1;
         break;
     case M_END: menu_open(0), end_run("ended early"); break;
     }

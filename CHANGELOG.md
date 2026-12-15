@@ -1,5 +1,7 @@
 # Changelog
 
+- **Unreleased**:
+  - Spot and fix the EQ change: Another clip shows the new song's name straight away.
 - **1.1.0**:
   - Find the peak and Find the dip: the bands are a scroll box. Turn the wheel to go through them; it loops round from No change back to the lowest band.
   - Hear a graph and the A/B check: the curve is a scroll box too, and A and B are the small indicators used in training.

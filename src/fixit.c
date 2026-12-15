@@ -48,9 +48,12 @@ static struct {
 } fs;
 
 static void draw(void);
+/* s shown now, while loading; and again once the run's state changes, so a note given just
+ * before the state moves to nothing isn't drawn over by the screen it replaces */
 static void note(const char *s) {
     snprintf(fs.note, sizeof fs.note, "%s", s);
     draw();
+    fs.dirty = 1;
 }
 
 /* ---- The excerpt and the trials ---------------------------------------------------------------- */
@@ -98,7 +101,7 @@ static void new_trial(void) {
     fs.state = F_ADJUST;
     if (fs.playing) play_side(fs.b);
     else if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
-    else note(*play_error() ? play_error() : "The output didn't open"), fs.state = F_NOTHING;
+    else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open");
     if (fs.playing && break_due()) fs.rest = 1, play_pause(1);
     fs.dirty = 1;
 }
@@ -243,10 +246,12 @@ static void menu_pick(void) {
             if (fs.state == F_ADJUST) { /* the same hidden change, on the new excerpt */
                 configure();
                 if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
+                else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open");
             } else
                 new_trial();
         } else
             fs.state = F_NOTHING;
+        fs.dirty = 1; /* the new song's name, or why there's none */
         break;
     case M_END: menu_open(0), end_run("ended"); break;
     }
