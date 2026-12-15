@@ -347,8 +347,7 @@ static void draw(void) {
         note_draw(150, ts.note);
         footer("Return: leave");
     } else {
-        snprintf(line, sizeof line, "%s \xc2\xb7 trial %d", ts.m->level, ts.st.trials + ts.catches + (ts.state == T_QUESTION));
-        header(ts.m->title, line, 0);
+        header(ts.m->title, ts.song_name, 0); /* the song where every run shows it */
         double f = ts.fc, db = ts.gain;
         if (ts.state == T_FEEDBACK) /* a shelf's has no peak to mark, nor has no change */
             curve(&ts.change, 0, &f, &db, ts.m->kind != MODE_WORD && !ts.nochange);
@@ -365,7 +364,8 @@ static void draw(void) {
             centred(below + 4, line, 15, TEXT, 340);
             status = below + 28 + 15 < HINT_Y - 2 ? below + 28 : -1;
         }
-        snprintf(line, sizeof line, "Progress %d of %d \xc2\xb7 %s", ts.st.reversals, STAIR_REV_END, ts.song_name);
+        snprintf(line, sizeof line, "Trial %d \xc2\xb7 Progress %d of %d", ts.st.trials + ts.catches + (ts.state == T_QUESTION),
+                 ts.st.reversals, STAIR_REV_END);
         if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
         if (!ts.menu && status >= 0) centred(status, line, 15, DIM, 330);
         if (ts.menu) menu_draw(MENU_ROW, MENU, ts.msel, &ts.vol);

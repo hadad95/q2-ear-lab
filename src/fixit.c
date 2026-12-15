@@ -181,8 +181,7 @@ static void draw(void) {
         note_draw(150, fs.note);
         footer("Return: leave");
     } else {
-        snprintf(line, sizeof line, "attempt %d \xc2\xb7 make B sound like A", fs.tries + (fs.state == F_ADJUST));
-        header(FIXIT_TITLE, line, 0);
+        header(FIXIT_TITLE, fs.song_name, 0); /* the song where every run shows it */
         double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
         if (fs.state == F_SCORED) { /* the hidden change grey, what's left of it in the accent */
             preset_t hidden = { 1, { fs.hidden } };
@@ -212,7 +211,7 @@ static void draw(void) {
             if (*fs.unsaved) snprintf(line, sizeof line, "%s", fs.unsaved);
             if (!fs.menu) centred(238, line, 15, DIM, 330);
         } else if (!fs.menu) {
-            snprintf(line, sizeof line, "%s", fs.song_name);
+            snprintf(line, sizeof line, "Attempt %d \xc2\xb7 make B sound like A", fs.tries + 1);
             centred(238, line, 15, DIM, 330);
         }
         if (fs.menu) menu_draw(MENU_ROW, MENU, fs.msel, &fs.vol);
