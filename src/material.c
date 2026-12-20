@@ -39,12 +39,11 @@ int material_set(const material_t *m) {
 }
 
 const char *material_name(const material_t *m, char *out, size_t n) {
-    char root[PATH_N];
+    size_t root = strlen(card_dir);
     switch (m->kind) {
     case MAT_FOLDER:
-        card_root(root, sizeof root);
-        if (!strncmp(m->dir, root, strlen(root)) && m->dir[strlen(root)] == '/')
-            snprintf(out, n, "Folder: %s", m->dir + strlen(root) + 1);
+        if (!strncmp(m->dir, card_dir, root) && m->dir[root] == '/')
+            snprintf(out, n, "Folder: %s", m->dir + root + 1);
         else
             snprintf(out, n, "Folder: %s", m->dir);
         break;

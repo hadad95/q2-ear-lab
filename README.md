@@ -31,11 +31,11 @@ Drawn by Ear Lab's own code in the Q2's font, at the screen's 375 × 320, with e
 ## Install
 
 1. Download `ear-lab.zip` from the [releases](https://github.com/hadad95/q2-ear-lab/releases), or build it (below).
-2. Copy the `.ear-lab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.ear-lab/`.
+2. Copy the `.ear-lab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.ear-lab/`. Q2 Pod 2.0.6 and later then moves it, with everything in it, to `/mnt/mmc/.q2/apps/ear-lab/`.
 
 Then, on the Q2, open **Library → Apps → Ear Lab**.
 
-To update, copy the new `.ear-lab` folder over the old one, without deleting the old one first: your history is in it.
+To update by hand, copy what's in the new `.ear-lab` folder over what's in the old one, without deleting the old one first: your history is in it. If the card has `.q2/apps/ear-lab/`, that's the old one: Q2 Pod ignores a new `.ear-lab` folder beside it.
 
 ## Using it
 
@@ -73,7 +73,7 @@ Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with small
 
 ## Files on the card
 
-In `/mnt/mmc/.ear-lab/`:
+In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 
 | File | Holds |
 |---|---|

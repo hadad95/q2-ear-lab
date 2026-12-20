@@ -211,10 +211,6 @@ static void check_songs(void) {
           !song_file(".hidden.flac") && !song_file("flac"));
     song_name("/mnt/mmc/Music/Some Song.flac", root, sizeof root);
     CHECK(!strcmp(root, "Some Song"));
-    snprintf(app_dir, sizeof app_dir, "/mnt/mmc/.ear-lab");
-    card_root(root, sizeof root);
-    CHECK(!strcmp(root, "/mnt/mmc"));
-    snprintf(app_dir, sizeof app_dir, "%s", dir);
 
     /* a card: songs at three depths, and what must be left out */
     static const char *const DIRS[] = { "", "Music", "Music/A", "Music/A/Deep", ".ear-lab", "LOST.DIR", "FOUND.000",
@@ -659,11 +655,11 @@ static void check_material(void) {
         CHECK_QUIET(m.kind == k);
     }
     material_t f = { MAT_FOLDER, "" };
-    snprintf(f.dir, sizeof f.dir, "%s/card/Music", dir); /* the card's root is the app folder's parent */
+    snprintf(f.dir, sizeof f.dir, "%s/Music", card_dir);
     CHECK(material_set(&f));
     material_get(&m);
     CHECK(m.kind == MAT_FOLDER && strstr(m.dir, "/card/Music"));
-    CHECK(strstr(material_name(&m, name, sizeof name), "Folder: ") && strstr(name, "card/Music"));
+    CHECK(!strcmp(material_name(&m, name, sizeof name), "Folder: Music"));
     put("material.txt", "folder /nowhere/at/all\n"); /* off the card, or gone: the whole card */
     material_get(&m);
     CHECK(m.kind == MAT_CARD);
@@ -1068,18 +1064,43 @@ static void check_page2(void) {
     material_get(&m);
     CHECK(m.kind == MAT_NOISE);
     CHECK(!strncmp(ask("Q2SPOT/1\n24\tmat\tbogus\n"), "Q2SPOT/1\n24\tbad\t", 16));
-    /* the folders: under one, "Use this folder" first, then its own, hidden and system ones left out */
+    /* the folders: the card's, hidden and system ones left out; under one, "Use this folder" first */
     char req[PATH_N + 64];
-    snprintf(req, sizeof req, "Q2SPOT/1\n25\tfolders\t%s/card\n", dir);
+    ask("Q2SPOT/1\n25\tfolders\n");
+    CHECK(strstr(reply, "list\tfolders\tMusic\t") && !strstr(reply, "Use this folder") && !strstr(reply, "LOST.DIR") &&
+          !strstr(reply, ".ear-lab") && !strstr(reply, ".q2") && !strstr(reply, "FOUND.000"));
+    snprintf(req, sizeof req, "Q2SPOT/1\n25\tfolders\t%s/card/Music\n", dir);
     ask(req);
-    CHECK(strstr(reply, "action\tmatdir\tUse this folder\tcard\t") && strstr(reply, "list\tfolders\tMusic\t") &&
-          !strstr(reply, "LOST.DIR") && !strstr(reply, ".ear-lab") && !strstr(reply, "FOUND.000"));
+    CHECK(strstr(reply, "action\tmatdir\tUse this folder\tMusic\t") && strstr(reply, "list\tfolders\tA\t"));
     snprintf(req, sizeof req, "Q2SPOT/1\n26\tmatdir\t%s/card/Music\n", dir);
     ask(req);
     material_get(&m);
     CHECK(!strncmp(reply, "Q2SPOT/1\n26\tok\tFolder: ", 23) && m.kind == MAT_FOLDER && strstr(m.dir, "card/Music"));
     CHECK(!strncmp(ask("Q2SPOT/1\n27\tmatdir\t/etc\n"), "Q2SPOT/1\n27\terror\t", 18));
     CHECK(!strncmp(ask("Q2SPOT/1\n28\tfolders\t/etc\n"), "Q2SPOT/1\n28\terror\t", 18));
+}
+
+/* The sound sources with the app in folder on the card: before Q2 Pod 2.0.6, and where that moves it */
+static void check_app_folder(const char *folder) {
+    char cmd[2 * PATH_N], app[PATH_N], req[2 * PATH_N], path[PATH_N], title[256];
+    material_t m;
+    snprintf(app, sizeof app, "%s/%s", card_dir, folder);
+    snprintf(cmd, sizeof cmd, "mkdir -p '%s'", app);
+    CHECK(!system(cmd));
+    paths_init(app);
+    ask("Q2SPOT/1\n60\tfolders\n");
+    CHECK(strstr(reply, "list\tfolders\tMusic\t"));
+    snprintf(req, sizeof req, "Q2SPOT/1\n61\tmatdir\t%s/Music\n", card_dir);
+    CHECK(strstr(ask(req), "\n61\tok\tFolder: Music\t"));
+    material_get(&m);
+    CHECK(m.kind == MAT_FOLDER);
+    snprintf(req, sizeof req, "status=paused\npath=%s/top.flac\ntitle=Top\n", card_dir);
+    put("q2-player", req);
+    CHECK(playing_song(path, sizeof path, title, sizeof title) && !strcmp(title, "Top"));
+    put("q2-player", "status=paused\npath=/etc/top.flac\ntitle=Top\n"); /* not the card's */
+    CHECK(!playing_song(path, sizeof path, title, sizeof title));
+    snprintf(path, sizeof path, "%s/q2-player", dir), unlink(path);
+    paths_init(dir);
 }
 
 /* ---- The theme ----------------------------------------------------------------------------------- */
@@ -1169,6 +1190,7 @@ int main(void) {
     snprintf(dir, sizeof dir, "/tmp/ear-lab-check.XXXXXX");
     if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
     setenv("EARLAB_TMP", dir, 1);
+    strcat(strcpy(card_dir, dir), "/card");
     paths_init(dir);
     check_caps();
     check_requests();
@@ -1191,6 +1213,8 @@ int main(void) {
     check_words();
     check_fix();
     check_page2();
+    check_app_folder(".ear-lab");
+    check_app_folder(".q2/apps/ear-lab");
     check_results();
     check_rest();
     check_help();

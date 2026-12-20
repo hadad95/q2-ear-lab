@@ -39,13 +39,6 @@ int song_file(const char *name) {
     return 0;
 }
 
-void card_root(char *out, size_t n) {
-    /* the card's root is the app folder's parent: /mnt/mmc/.ear-lab -> /mnt/mmc */
-    snprintf(out, n, "%s", app_dir);
-    char *slash = strrchr(out, '/');
-    if (slash && slash != out) *slash = 0;
-}
-
 /* ---- Songs at random, for the Library source -------------------------------------------------- */
 
 #define WALK_DEPTH 8
@@ -110,9 +103,8 @@ int songs_pick(const char *root, char (*out)[PATH_N], int k, unsigned *seed) {
 /* ---- The card's songs and the player (Attune's serve.c) ------------------------------------- */
 
 int on_card(const char *path, char *out) {
-    char root[PATH_N], rr[PATH_MAX];
-    card_root(root, sizeof root);
-    if (!realpath(root, rr) || !realpath(path, out)) return 0;
+    char rr[PATH_MAX];
+    if (!realpath(card_dir, rr) || !realpath(path, out)) return 0;
     size_t n = strlen(rr);
     return !strncmp(out, rr, n) && (out[n] == 0 || out[n] == '/');
 }

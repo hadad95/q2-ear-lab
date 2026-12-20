@@ -23,16 +23,13 @@ void source_free(source_t *s) { excerpt_free(&s->ex); }
 
 /* the next song to try, 0 when there's none */
 static const char *next_song(source_t *s, void (*note)(const char *), char *why, size_t n) {
-    char root[PATH_N];
     if (s->mat.kind == MAT_LAST) {
         if (!*s->last) snprintf(why, n, "No song on the card was playing or paused");
         return *s->last ? s->last : 0;
     }
     if (s->next >= s->npaths) {
         note("Finding music on the card\xe2\x80\xa6");
-        if (s->mat.kind == MAT_FOLDER) snprintf(root, sizeof root, "%s", s->mat.dir);
-        else card_root(root, sizeof root);
-        s->npaths = songs_pick(root, s->paths, SOURCE_SONGS, &s->seed), s->next = 0;
+        s->npaths = songs_pick(s->mat.kind == MAT_FOLDER ? s->mat.dir : card_dir, s->paths, SOURCE_SONGS, &s->seed), s->next = 0;
         if (!s->npaths) {
             snprintf(why, n, s->mat.kind == MAT_FOLDER ? "No songs in that folder" : "No songs on the card");
             return 0;

@@ -11,9 +11,10 @@
 
 /* ---- common.c ------------------------------------------------------------------------------ */
 
-/* Where things are. app_dir is the app's card folder (/mnt/mmc/.ear-lab), from run; tmp_dir
- * holds Q2 Pod's files (/tmp). On the host, $EARLAB_TMP moves tmp_dir, for the checks. */
-extern char app_dir[256], tmp_dir[256];
+/* Where things are. app_dir is the app's card folder (/mnt/mmc/.q2/apps/ear-lab, or
+ * /mnt/mmc/.ear-lab before Q2 Pod 2.0.6), from run; tmp_dir holds Q2 Pod's files (/tmp); card_dir
+ * is the card (/mnt/mmc). On the host, $EARLAB_TMP moves tmp_dir and the checks set card_dir. */
+extern char app_dir[256], tmp_dir[256], card_dir[256];
 void paths_init(const char *dir);
 
 /* path's bytes, malloc'd and NUL-terminated, *n their count when n is given; 0 when it can't be
@@ -46,7 +47,6 @@ void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 void song_name(const char *path, char *out, size_t n); /* its file name less the extension */
 int song_file(const char *name);                       /* 1 for an audio file's name */
-void card_root(char *out, size_t n);                   /* app_dir's parent: /mnt/mmc */
 int card_full(void);          /* 1 when the card has less than 256 KB free */
 const char *write_error(void); /* why a write failed, for a toast: the card full, or not */
 /* Up to k songs at random from under root (its folders WALK_DEPTH deep, hidden and system ones

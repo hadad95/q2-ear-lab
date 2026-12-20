@@ -305,12 +305,11 @@ static int entry_cmp(const void *a, const void *b) { return strcasecmp(((const e
 
 /* "folders [DIR] [CURSOR]": "Use this folder" for DIR (not the card's root), then its folders */
 static void folders(rep_t *r, int args, char **a) {
-    char root[PATH_N], real[PATH_MAX], path[PATH_MAX + 260];
+    char real[PATH_MAX], path[PATH_MAX + 260];
     const char *dir = args && a[0][0] == '/' ? a[0] : 0;
     const char *cur = args && a[args - 1][0] != '/' ? a[args - 1] : 0;
     int from = cur ? atoi(cur) : 0;
-    card_root(root, sizeof root);
-    if (!on_card(dir ? dir : root, real)) return fail(r, "error", "That folder isn't on the card");
+    if (!on_card(dir ? dir : card_dir, real)) return fail(r, "error", "That folder isn't on the card");
     DIR *d = opendir(real);
     if (!d) return fail(r, "error", "Couldn't read that folder");
     entry_t *e = 0;
@@ -329,7 +328,7 @@ static void folders(rep_t *r, int args, char **a) {
     }
     closedir(d);
     if (n) qsort(e, (size_t)n, sizeof *e, entry_cmp);
-    if (!from && dir && strcmp(real, root)) {
+    if (!from && dir && strcmp(real, card_dir)) {
         const char *b = strrchr(real, '/');
         row(r, "action", "matdir", "Use this folder", b ? b + 1 : real, real);
     }

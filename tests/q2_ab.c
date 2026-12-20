@@ -88,22 +88,29 @@ int main(int argc, char **argv) {
            m.a_db, m.b_db, la, lb);
     excerpt_free(&e);
 
-    /* the source, from the folder SONG is in */
+    /* the source, from the folder SONG is in, as a folder and as the whole card */
     char real[PATH_MAX];
     material_t mat = { MAT_FOLDER, "" };
     if (!realpath(argv[2], real)) return printf("FAIL no %s\n", argv[2]), 1;
     *strrchr(real, '/') = 0;
     snprintf(mat.dir, sizeof mat.dir, "%s", real);
-    snprintf(app_dir, sizeof app_dir, "%s/.app", real); /* hidden, as .ear-lab: its parent is the card */
-    mkdir(app_dir, 0755);
-    material_set(&mat);
+    snprintf(card_dir, sizeof card_dir, "%s", real);
+    static const char *const APP[] = { "/.q2", "/.q2/apps", "/.q2/apps/ear-lab" }; /* where Q2 Pod 2.0.6 moves it */
+    for (int i = 0; i < 3; ++i) snprintf(app_dir, sizeof app_dir, "%s%s", real, APP[i]), mkdir(app_dir, 0755);
     static source_t s;
-    source_init(&s);
-    long long t0 = mono_ms();
-    int got = source_next(&s, &stop, note_none, why, sizeof why);
-    int good = got && strstr(s.ex.path, argv[2] + (strrchr(argv[2], '/') ? strrchr(argv[2], '/') - argv[2] + 1 : 0));
-    printf("%s source, a folder: %s (%lld ms under qemu)\n", good ? "ok  " : "FAIL", got ? s.ex.path : why, mono_ms() - t0);
-    ok &= good;
+    int got;
+    for (int whole = 0; whole < 2; ++whole) {
+        mat.kind = whole ? MAT_CARD : MAT_FOLDER;
+        material_set(&mat);
+        source_free(&s), source_init(&s);
+        long long t0 = mono_ms();
+        got = source_next(&s, &stop, note_none, why, sizeof why);
+        int good = got && s.mat.kind == mat.kind &&
+                   strstr(s.ex.path, argv[2] + (strrchr(argv[2], '/') ? strrchr(argv[2], '/') - argv[2] + 1 : 0));
+        printf("%s source, %s: %s (%lld ms under qemu)\n", good ? "ok  " : "FAIL", whole ? "the whole card" : "a folder",
+               got ? s.ex.path : why, mono_ms() - t0);
+        ok &= good;
+    }
     mat.kind = MAT_NOISE;
     material_set(&mat);
     source_free(&s), source_init(&s);
