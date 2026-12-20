@@ -1,6 +1,7 @@
 # Changelog
 
-- **Unreleased**:
+- **1.2.0**:
+  - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
   - Every run shows the song in the same place, under the title. The trial number moves to the progress line, and Spot and fix's attempt number under its boxes.
   - Spot and fix the EQ change: Another clip shows the new song's name straight away.
 - **1.1.0**:
