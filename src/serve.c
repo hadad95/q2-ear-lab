@@ -48,13 +48,23 @@ typedef struct {
     char msg[64], cursor[12]; /* msg is escaped as it goes out; no tab, line end or % in cursor */
 } rep_t;
 
+#define CTX_MAX 398 /* a row's context as Q2 Pod keeps it, escaped (its args[400], after a tab) */
+
+/* s's length, at most max: cut before a character's first byte, never inside one */
+static size_t cut(const char *s, size_t max) {
+    size_t len = strlen(s);
+    if (len > max)
+        for (len = max; len && ((unsigned char)s[len] & 0xc0) == 0x80;) --len;
+    return len;
+}
+
+static int escaped(char c) { return c == '%' || c == '\t' || c == '\n' || c == '\r'; } /* as three bytes */
+
 static int q2_escape(const char *s, char *out, size_t room, size_t max) {
-    size_t n = strlen(s), k = 0;
-    if (n > max) /* cut before a character's first byte, never inside one */
-        for (n = max; n && ((unsigned char)s[n] & 0xc0) == 0x80;) --n;
+    size_t n = cut(s, max), k = 0;
     for (size_t i = 0; i < n; ++i) {
         unsigned char c = (unsigned char)s[i];
-        int esc = c == '%' || c == '\t' || c == '\n' || c == '\r';
+        int esc = escaped(s[i]);
         if (k + (esc ? 3 : 1) > room) return -1;
         if (esc)
             out[k++] = '%', out[k++] = "0123456789ABCDEF"[c >> 4],
@@ -113,6 +123,11 @@ static int row(rep_t *r, const char *kind, const char *uri, const char *title, c
 static void fail(rep_t *r, const char *status, const char *msg) {
     r->status = status;
     snprintf(r->msg, sizeof r->msg, "%s", msg);
+}
+
+/* The message naming something of the user's */
+static void say(rep_t *r, const char *what, const char *name, size_t max) {
+    snprintf(r->msg, sizeof r->msg, "%s%.*s", what, (int)cut(name, max), name);
 }
 
 /* ---- Levels -------------------------------------------------------------------------------- */
@@ -307,7 +322,7 @@ static void mat(rep_t *r, const char *what) {
     else if (!strcmp(what, "noise")) m.kind = MAT_NOISE;
     else return fail(r, "bad", "Bad request");
     if (!material_set(&m)) return fail(r, "error", write_error());
-    snprintf(r->msg, sizeof r->msg, "%.60s", material_name(&m, name, sizeof name));
+    say(r, "", material_name(&m, name, sizeof name), 60);
 }
 
 typedef struct {
@@ -387,8 +402,7 @@ static void matdir(rep_t *r, const char *dir) {
         return fail(r, "error", "That folder isn't on the card");
     memcpy(m.dir, real, strlen(real) + 1); /* its length checked above */
     if (!material_set(&m)) return fail(r, "error", write_error());
-    material_name(&m, name, sizeof name);
-    snprintf(r->msg, sizeof r->msg, "%.60s", name);
+    say(r, "", material_name(&m, name, sizeof name), 60);
 }
 
 /* ---- Tuning (Attune's page) ------------------------------------------------------------------ */
@@ -614,7 +628,13 @@ static void song_level(rep_t *r, int args, char **args_in) {
         song_name(path, name, sizeof name);
         /* a CUE track: its place and title go with it, as pick takes them */
         int cue = at.start_s > 0 || at.end_s > 0;
-        snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n%s" : "%s", path, at.start_s, at.end_s, title);
+        snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n" : "%s", path, at.start_s, at.end_s);
+        if (cue) { /* as much of the title as Q2 Pod sends back: a context too long isn't sent at all */
+            size_t len = strlen(ctx), sent = len, more = 0;
+            for (const char *c = ctx; *c; ++c) sent += 2 * (size_t)escaped(*c);
+            while (title[more] && sent + (escaped(title[more]) ? 3 : 1) <= CTX_MAX) sent += escaped(title[more++]) ? 3 : 1;
+            snprintf(ctx + len, sizeof ctx - len, "%.*s", (int)cut(title, more), title);
+        }
         row(r, "action", "pick", "Use the song playing now", *title ? title : name, ctx);
     }
     songs(r, dir ? dir : card_dir, from < 0 ? 0 : from);
@@ -633,11 +653,7 @@ static void pick(rep_t *r, char *path) {
     if (!preview_song_set(real, title ? title : "", &at)) return fail(r, "error", write_error());
     if (title && *title) snprintf(name, sizeof name, "%s", title);
     else song_name(real, name, sizeof name);
-    size_t len = strlen(name);
-    if (len > 40) /* the toast's room, cut before a character's first byte */
-        for (len = 40; len && ((unsigned char)name[len] & 0xc0) == 0x80;) --len;
-    name[len] = 0;
-    snprintf(r->msg, sizeof r->msg, "Preview song: %.40s", name); /* already cut: the bound is gcc's */
+    say(r, "Preview song: ", name, 40);
 }
 
 /* The research the app is built on (PLAN.md, Research basis), as the About page lists it. */

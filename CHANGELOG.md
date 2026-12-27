@@ -63,6 +63,8 @@
   - Fixed from Attune: when part of a FLAC, WAV or M4A file can't be read, Sliders' preview goes on after it instead of starting the song again.
   - A clip can be taken from a CUE track whose file gives no length, or a wrong one.
   - Fixed from Attune: very rarely, Calibrate didn't play a comparison.
+  - **Use the song playing now** works for a CUE track with a very long title.
+  - The first Apply no longer saves a copy of Pod's EQ when nothing was ever set in it.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

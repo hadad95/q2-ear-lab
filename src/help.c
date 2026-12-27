@@ -58,7 +58,7 @@ const help_t HELP[] = {
         "second was louder, quieter or the same. It takes about 5 minutes." },
       { "What it changes",
         "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
-        "much of it is used. Nothing plays through it until you choose Apply." } }, 1 },
+        "much of it is used. Your music doesn't change until you choose Apply." } }, 1 },
     { "tuning", "Sliders", "Shaping the sound with sliders", 1, {
       { "Sliders",
         "Each slider changes one quality, such as Vocals or Air, while your preview song plays. EQ "

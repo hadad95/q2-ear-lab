@@ -74,7 +74,7 @@ int source_next(source_t *s, volatile sig_atomic_t *stop, void (*note)(const cha
         s->flat = loudness(s->ex.lr, s->loop, AB_RATE, 0);
         long long t2 = mono_ms();
         bands_measure(s->ex.lr, s->loop, AB_RATE, s->thirds);
-        LOG("source: %s from %.1f s of %.0f s: made in %lld ms, %.1f LUFS, peak %.1f dBFS (%lld ms), "
+        LOG("source: %s from %.1f s of the file, a song of %.0f s: made in %lld ms, %.1f LUFS, peak %.1f dBFS (%lld ms), "
             "third octaves measured in %lld ms",
             s->ex.path, s->ex.start_s, s->ex.song_s, t1 - t0, s->flat.lufs, 20 * log10(s->flat.peak + 1e-12), t2 - t1,
             mono_ms() - t2);

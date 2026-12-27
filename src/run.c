@@ -1,6 +1,7 @@
 /* What every full-screen run does alike (run.h). */
 #include "run.h"
 #include "earlab.h"
+#include "fpu.h"
 #include "output.h"
 #include "sound.h"
 #include <stdio.h>
@@ -19,6 +20,7 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
     struct sigaction sa = { .sa_handler = on_term }; /* no SA_RESTART: a TERM ends the wait */
     sigaction(SIGTERM, &sa, 0), sigaction(SIGINT, &sa, 0);
     signal(SIGPIPE, SIG_IGN);
+    flush_denormals(); /* clips are measured on this thread */
     LOG("%s: start, %d argument%s%s%s", name, argc - 1, argc == 2 ? "" : "s", argc > 1 ? ": " : "", argc > 1 ? argv[1] : "");
     run_hold(); /* the server keeps going while the page is silent */
     if (sound) *sound = 0;

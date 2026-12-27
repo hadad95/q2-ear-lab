@@ -1631,6 +1631,16 @@ static void check_app_folder(const char *folder) {
     CHECK(strstr(reply, "list\tfolders\tMusic\t"));
     snprintf(req, sizeof req, "Q2SPOT/1\n61\tmatdir\t%s/Music\n", card_dir);
     CHECK(strstr(ask(req), "\n61\tok\tFolder: Music\t"));
+    /* a long name in the message: cut between characters */
+    snprintf(req, sizeof req, "%s/%s", card_dir, "A\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9");
+    CHECK(!mkdir(req, 0755));
+    char longer[2 * PATH_N];
+    snprintf(longer, sizeof longer, "Q2SPOT/1\n62\tmatdir\t%.500s\n", req);
+    const char *cutoff = strstr(ask(longer), "\n62\tok\tFolder: A");
+    CHECK(cutoff && strcspn(cutoff + 7, "\t") == 59 && !strncmp(cutoff + 7 + 57, "\xc3\xa9\t", 3));
+    CHECK(!rmdir(req));
+    snprintf(req, sizeof req, "Q2SPOT/1\n61\tmatdir\t%s/Music\n", card_dir);
+    CHECK(strstr(ask(req), "\n61\tok\tFolder: Music\t"));
     material_get(&m);
     CHECK(m.kind == MAT_FOLDER);
     snprintf(req, sizeof req, "status=paused\npath=%s/top.flac\ntitle=Top\n", card_dir);
@@ -2171,6 +2181,24 @@ static void check_preview_song(const char *folder) {
         CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tPreview song\t50%25 Seven\t"));
         CHECK(strstr(ask("Q2SPOT/1\n23\tsong\n"), "action\tpick\tz\t\t"));
     }
+    /* a title too long for what Q2 Pod sends back with the row (398 bytes, escaped): as much of it as fits,
+     * its last character whole, and the track itself is still the one picked */
+    {
+        char longest[256] = "";
+        for (int i = 0; i < 80; ++i) strcat(longest, "%\xc3\xa9");
+        snprintf(want, sizeof want, "status=playing\npath=%.200s/z.flac\ntitle=%s\ncuestart=60500\ncueend=240000\nsec=30\n", card, longest);
+        put("q2-player", want);
+        ask("Q2SPOT/1\n25\tsong\n");
+        char *ctx = strstr(reply, "action\tpick\tUse the song playing now\t");
+        CHECK(ctx != 0);
+        for (int i = 0; ctx && i < 4; ++i) ctx = strchr(ctx, '\t') + 1;
+        int len = ctx ? (int)strcspn(ctx, "\t") : 0;
+        CHECK(len > 390 && len <= 398);
+        snprintf(want, sizeof want, "Q2SPOT/1\n26\tpick\t%.*s\n", len, ctx ? ctx : "");
+        CHECK(strstr(ask(want), "\n26\tok\t"));
+        size_t kept = preview_song(song, sizeof song, title, sizeof title, &at) ? strlen(title) : 0;
+        CHECK(kept > 60 && !strncmp(title, longest, kept) && ((unsigned char)longest[kept] & 0xc0) != 0x80 && at.start_s == 60.5 && at.end_s == 240);
+    }
     /* what isn't a place: the song from its start, or no song */
     snprintf(want, sizeof want, "Q2SPOT/1\n24\tpick\t%s/z.flac%%0Anan -5%%0AT\n", card);
     CHECK(strstr(ask(want), "\n24\tok\t") && preview_song(song, sizeof song, title, sizeof title, &at) && !at.start_s && !at.end_s);
@@ -2594,6 +2622,15 @@ static void check_eq_keep(void) {
     CHECK(!strcmp(q.backed_up, "before_ear_lab 2.txt"));
     CHECK((b = file_get(bak2, 0)) && !strcmp(b, FOREIGN)); free(b);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b); /* not over the jack's */
+    /* one nobody has set isn't kept; the same with anything of the user's in it is */
+    static const char UNSET[] = "Filter 1: OFF PK Fc 100 Hz Gain 0 dB Q 1\nFilter 2: OFF HSC Fc 8000 Hz Gain 0 dB Q 0.7\n";
+    CHECK(peq_backup(UNSET, saved, sizeof saved) && !*saved);
+    static const char *const SET[] = { "Filter 1: ON PK Fc 100 Hz Gain 0 dB Q 1\n", "Filter 1: OFF PK Fc 100 Hz Gain -4 dB Q 1\n",
+                                       "Preamp: -3 dB\nFilter 1: OFF PK Fc 100 Hz Gain 0 dB Q 1\n" };
+    for (int i = 0; i < 3; ++i) {
+        CHECK(peq_backup(SET[i], saved, sizeof saved) && *saved);
+        snprintf(text, sizeof text, "%s/EQ/%s", card, saved), unlink(text);
+    }
     /* one kept already isn't kept twice; past 99 the last is written over, the first ones never */
     CHECK(peq_backup(FOREIGN, saved, sizeof saved) && !strcmp(saved, "before_ear_lab 2.txt"));
     for (int i = 0; i < 120; ++i) {

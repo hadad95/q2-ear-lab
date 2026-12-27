@@ -430,10 +430,20 @@ static int same_eq(const char *entry, size_t len, const char *peq) {
     return len == pl && !memcmp(entry, peq, len);
 }
 
+/* 1 for an EQ nobody has set: every band off and at 0 dB, no preamp and no balance, as Q2 Pod starts out */
+static int unset_eq(const char *peq) {
+    for (const char *line = peq, *end; *line; line = *end ? end + 1 : end) {
+        end = line + strcspn(line, "\n");
+        const char *off = strstr(line, ": OFF "), *gain = strstr(line, " Gain 0 dB ");
+        if (strncmp(line, "Filter ", 7) || !off || off > end || !gain || gain > end) return 0;
+    }
+    return 1;
+}
+
 int peq_backup(const char *peq, char *saved, size_t room) {
     char path[PATH_N + 40], dir[PATH_N + 4], name[32];
     *saved = 0;
-    if (!*peq) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
+    if (unset_eq(peq)) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
     snprintf(path, sizeof path, "%s/" APPLIED_FILE, app_dir);
     char *applied = file_get(path, 0);
     const char *pos = applied, *entry;
