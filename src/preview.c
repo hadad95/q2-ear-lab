@@ -89,17 +89,21 @@ static int given_up(void *arg) {
     return !streaming;
 }
 
-/* On from byte at: past a place the card can't read, when a time can't be sought there. MP3 and WavPack find one by
- * reading up to it. MP3's next frame is found by itself, WavPack's block is looked for. */
-static void seek_byte(AVFormatContext *ic, int64_t at, int wavpack) {
-    if (av_seek_frame(ic, -1, at, AVSEEK_FLAG_BYTE) < 0 || !wavpack) return;
+/* the formats that find a time by reading up to it, and their next frame from any byte */
+static int resyncs(const char *format) { return !strcmp(format, "mp3") || !strcmp(format, "wv") || !strcmp(format, "aac"); }
+
+/* On from byte at: past a place the card can't read, in those formats. MP3's next frame is found by itself,
+ * WavPack's block is looked for. 0 when there is nothing to read there. */
+static int seek_byte(AVFormatContext *ic, int64_t at, int wavpack) {
+    if (av_seek_frame(ic, -1, at, AVSEEK_FLAG_BYTE) < 0) return 0;
+    if (!wavpack) return 1;
     unsigned last = 0;
     for (int i = 0; i < 1 << 20 && !avio_feof(ic->pb) && streaming; ++i) {
         last = last << 8 | (unsigned)avio_r8(ic->pb);
         if (last != MKBETAG('w', 'v', 'p', 'k')) continue;
-        avio_seek(ic->pb, -4, SEEK_CUR);
-        return;
+        return avio_seek(ic->pb, -4, SEEK_CUR) >= 0;
     }
+    return 0; /* none, or that can't be read either: the demuxer would take it for the file's end */
 }
 
 static void *decode_thread(void *arg) {
@@ -159,15 +163,16 @@ again:
                 goto again;
             }
         }
+        int there = 1;
         if (seek) {
-            if (!jumped) jumped = unread > 1;
-            if (!jumped) jumped = av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD) < 0 && unread;
-            if (jumped)
-                seek_byte(ic, bad + unread * second, codec->id == AV_CODEC_ID_WAVPACK);
+            jumped = jumped || (unread && resyncs(ic->iformat->name));
+            if (!jumped) av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+            else
+                there = seek_byte(ic, bad + unread * second, codec->id == AV_CODEC_ID_WAVPACK);
             avcodec_flush_buffers(dc);
             seek = 0, next = from;
         }
-        int got = av_read_frame(ic, pkt);
+        int got = there ? av_read_frame(ic, pkt) : AVERROR(EIO);
         if (got < 0) { /* the end; or a place the card can't read, passed over a second further each time */
             if (!unread) bad = avio_tell(ic->pb);
             if (got == AVERROR_EOF || ++unread > UNREAD_MAX) ended = 1, unread = 0;

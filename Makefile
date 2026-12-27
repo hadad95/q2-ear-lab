@@ -68,7 +68,7 @@ QEMU = QEMU_LD_PREFIX=$(ROOTFS) QEMU_CPU=P5600 ALSA_CONFIG_PATH=$(ROOTFS)/usr/sh
 SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.m4a build/songs/t-alac.m4a \
         build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
 PREVIEWS = tone.flac tone.mp3 tone.wv tone96.flac tomo.mp3 most.mp3 rate.mp3
-DAMAGED = tone.mp3 tone.wv
+DAMAGED = tone.mp3 tone.wv tone.wav tone.m4a
 check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
 check-q2-ab: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_decoders $(SONGS)
@@ -87,6 +87,7 @@ check-q2-loop: build/q2/q2_preview build/previews/tone.flac
 # read up to about 5 s of the song's 9, then again from about 6.5
 check-q2-damaged-tone.mp3: BAD = 0.55 0.72 2.5
 check-q2-damaged-tone.wv: BAD = 0.35 0.55 2.5
+check-q2-damaged-tone.wav check-q2-damaged-tone.m4a: BAD = 0.5503 0.72 2.5
 check-q2-damaged-clip: build/q2/q2_preview build/songs/noise.flac
 	$(QEMU) build/q2/q2_preview - build/songs/noise.flac clip
 $(DAMAGED:%=check-q2-damaged-%): check-q2-damaged-%: build/q2/q2_preview build/previews/%
@@ -139,6 +140,10 @@ build/previews/tone96.flac: build/previews/tone.flac
 	ffmpeg -v error -y -i $< -ar 96000 -sample_fmt s32 $@
 build/previews/tone.wv: build/previews/tone.flac
 	ffmpeg -v error -y -i $< -c:a wavpack -sample_fmt s16p -frame_size 50000 $@
+build/previews/tone.wav: build/previews/tone.flac
+	ffmpeg -v error -y -i $< $@
+build/previews/tone.m4a: build/previews/tone.flac
+	ffmpeg -v error -y -i $< -c:a alac $@
 # The parts of the songs that change: 4 s of the tone, without the encoder's silent start, so that
 # it sounds across the join.
 PART = @mkdir -p build/previews; ffmpeg -v error -f lavfi -i "aevalsrc=$(1)*sin(2*PI*1000*t):s=$(2):d=4.1:c=$(3)" \

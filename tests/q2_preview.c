@@ -326,12 +326,14 @@ static int damaged(const char *out, const char *song, double from, double to, do
     size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, at = OUT_LEAD * OUT_PERIOD;
     if (file) fclose(file);
     double tone = 0, quiet = 0;
+    int peak = 0; /* the tone's is 8230: read from the middle of a sample it would be noise, up to full scale */
+    for (size_t i = 0; i < frames; ++i) peak = abs(pcm[2 * i]) > peak ? abs(pcm[2 * i]) : peak;
     while (quiet < 1 && at + 480 <= frames) {
         double some = stretch(pcm, frames, &at, 1);
         tone += some, quiet = stretch(pcm, frames, &at, 0);
     }
-    int ok = quiet >= 1 && tone > want && tone < 5;
-    printf("%s damaged %s: %.2f s of tone before it starts again (want over %.1f)%s\n", ok ? "ok  " : "FAIL", song, tone, want, preview_error());
+    int ok = quiet >= 1 && tone > want && tone < 5 && peak < 12000;
+    printf("%s damaged %s: %.2f s of tone before it starts again (want over %.1f), peak %d%s\n", ok ? "ok  " : "FAIL", song, tone, want, peak, preview_error());
     return !ok;
 }
 
