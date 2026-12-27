@@ -86,12 +86,11 @@ static void apply_next(eq_t *q) {
         return;
     }
     if (q->state == EQ_OK && preset) {
-        int saved = 0;
-        if (!peq_backup(q->text, &saved)) {
+        if (!peq_backup(q->text, q->backed_up, sizeof q->backed_up)) {
             q->state = EQ_ERROR, q->apply = 0;
-            snprintf(q->why, sizeof q->why, "unchanged, as before_ear_lab.txt couldn't be saved");
+            snprintf(q->why, sizeof q->why, "unchanged, as a copy of it couldn't be saved");
         } else {
-            q->backed_up = saved, q->state = EQ_IDLE;
+            q->state = EQ_IDLE;
             /* recorded before it goes: a run that leaves before Pod answers would otherwise find it at
              * the next Apply as the user's, and save it over the user's own */
             peq_applied(preset);
@@ -106,7 +105,7 @@ static void apply_next(eq_t *q) {
 int eq_apply(eq_t *q, const char *preset) {
     char *p = strdup(preset);
     if (!p || !eq_send(q, "get")) return free(p), 0;
-    free(q->pending), q->pending = p, q->apply = 1, q->backed_up = 0;
+    free(q->pending), q->pending = p, q->apply = 1, q->backed_up[0] = 0;
     return 1;
 }
 

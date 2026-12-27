@@ -264,8 +264,8 @@ static void applied(void) {
     case EQ_OK:
         vs.applied = 1;
         profile_active(&prof);
-        snprintf(t, sizeof t, "Applied %s%s", prof.name,
-                 vs.apply.backed_up ? "\nOld EQ saved: EQ/before_ear_lab.txt" : " to Pod's EQ");
+        if (*vs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, vs.apply.backed_up);
+        else snprintf(t, sizeof t, "Applied %s to Pod's EQ", prof.name);
         toast(t);
         break;
     case EQ_ERROR: snprintf(t, sizeof t, "Pod's EQ: %s", vs.apply.why), toast(t); break;

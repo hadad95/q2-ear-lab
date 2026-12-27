@@ -1870,22 +1870,28 @@ static void check_page_tuning(void) {
     CHECK(strstr(reply, "Q2SPOT/1\n6\tok\tApplied Default to Pod's EQ\t\n") == reply);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ) && strstr(serve_eq.text, "Gain 0.75 dB"));
     free(b);
-    /* a PEQ changed since on Pod's EQ page: kept in its place */
+    /* a PEQ changed since on Pod's EQ page: kept too, beside the first, never over it */
+    char bak2[PATH_N + 32], eq_dir[PATH_N + 32], away[PATH_N + 32];
+    snprintf(bak2, sizeof bak2, "%s/tcard/EQ/before_ear_lab 2.txt", dir), unlink(bak2);
+    snprintf(eq_dir, sizeof eq_dir, "%s/tcard/EQ", dir), snprintf(away, sizeof away, "%s/tcard/EQ away", dir);
     CHECK(file_put(want_applied, "Filter 1: ON PK Fc 9 Hz Gain 1 dB Q 1\n", 38, 0));
     ask("Q2SPOT/1\n7\tapply\n");
-    CHECK(strstr(reply, "EQ/before_ear_lab.txt") && (b = file_get(bak, 0)) && strstr(b, "Gain 0.75 dB"));
+    CHECK(strstr(reply, "Q2SPOT/1\n7\tok\tApplied. The EQ before is in EQ/before_ear_lab 2.txt\t\n") == reply);
+    CHECK((b = file_get(bak2, 0)) && strstr(b, "Gain 0.75 dB"));
+    free(b);
+    CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ));
     free(b);
     /* one that can't be kept: Pod's EQ left alone */
     CHECK(file_put(want_applied, "x", 1, 0));
-    unlink(bak), mkdir(bak, 0755); /* a folder in its place: unwritable */
+    CHECK(!rename(eq_dir, away) && file_put(eq_dir, "", 0, 0)); /* a file where the EQ folder goes */
     v[1] = 4, tuning_save(v);
     ask("Q2SPOT/1\n8\tapply\n");
-    CHECK(strstr(reply, "\tok\tPod's EQ: unchanged, as before_ear_lab.txt couldn't be saved\t"));
+    CHECK(strstr(reply, "\tok\tPod's EQ: unchanged, as a copy of it couldn't be saved\t"));
     CHECK(serve_eq.state == EQ_ERROR);
     CHECK(eq_send(&serve_eq, "get"));
     for (int i = 0; i < 100 && eq_poll(&serve_eq) == EQ_WAITING; ++i) usleep(50000);
     CHECK(serve_eq.state == EQ_OK && strstr(serve_eq.text, "Gain 0.75 dB")); /* still the one before */
-    rmdir(bak);
+    CHECK(!unlink(eq_dir) && !rename(away, eq_dir));
     kill(pid, SIGTERM), waitpid(pid, 0, 0);
 
     ask("Q2SPOT/1\n4\tsave\n");
@@ -2474,6 +2480,7 @@ static void check_eq_keep(void) {
     static const char OLD[] = "Filter 1: ON PK Fc 800 Hz Gain 3 dB Q 1\n";
     static const char PAIR[] =
         "Filter 1: ON PK Fc 2000 Hz Gain 5 dB Q 1\nFilter 2: ON PK Fc 700 Hz Gain 2 dB Q 1\n";
+    char saved[32], bak2[PATH_N + 40];
     snprintf(card, sizeof card, "%s/keep", dir);
     use_app(app, sizeof app, card, ".ear-lab");
     snprintf(bak, sizeof bak, "%s/EQ/before_ear_lab.txt", card), unlink(bak);
@@ -2487,13 +2494,25 @@ static void check_eq_keep(void) {
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
     apply_on(&q, BLUETOOTH, P2);
     apply_on(&q, JACK, P3);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
     /* a real foreign EQ on Bluetooth is still saved */
     snprintf(pod_eq[BLUETOOTH], sizeof pod_eq[0], "%s", FOREIGN);
     apply_on(&q, BLUETOOTH, P1);
-    CHECK(q.backed_up == 1);
-    CHECK((b = file_get(bak, 0)) && !strcmp(b, FOREIGN)); free(b);
+    snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab 2.txt", card);
+    CHECK(!strcmp(q.backed_up, "before_ear_lab 2.txt"));
+    CHECK((b = file_get(bak2, 0)) && !strcmp(b, FOREIGN)); free(b);
+    CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b); /* not over the jack's */
+    /* one kept already isn't kept twice; past 99 the last is written over, the first ones never */
+    CHECK(peq_backup(FOREIGN, saved, sizeof saved) && !strcmp(saved, "before_ear_lab 2.txt"));
+    for (int i = 0; i < 120; ++i) {
+        snprintf(text, sizeof text, "Preamp: -%d dB\n", i + 1);
+        CHECK_QUIET(peq_backup(text, saved, sizeof saved));
+    }
+    CHECK(!strcmp(saved, "before_ear_lab 99.txt"));
+    CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
+    CHECK((b = file_get(bak2, 0)) && !strcmp(b, FOREIGN)); free(b);
+    for (int i = 2; i <= 99; ++i) snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab %d.txt", card, i), unlink(bak2);
 
     /* (b) twenty Applies on Bluetooth between two on the jack */
     unlink(bak), unlink(applied);
@@ -2505,7 +2524,7 @@ static void check_eq_keep(void) {
         apply_on(&q, BLUETOOTH, text);
     }
     apply_on(&q, JACK, P2);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
 
     /* (c) an old applied.txt, one EQ and no empty line, is recognised */
@@ -2513,7 +2532,7 @@ static void check_eq_keep(void) {
     file_put(applied, OLD, strlen(OLD), 0);
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", OLD);
     apply_on(&q, JACK, P1);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     CHECK(!(b = file_get(bak, 0))); free(b);
     snprintf(text, sizeof text, "%s\n%s", P1, OLD);
     CHECK((b = file_get(applied, 0)) && !strcmp(b, text)); free(b);
@@ -2522,17 +2541,17 @@ static void check_eq_keep(void) {
     file_put(applied, PAIR, strlen(PAIR), 0);
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", PAIR);
     apply_on(&q, JACK, P2);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     file_put(applied, PAIR, strlen(PAIR), 0);
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "Filter 1: ON PK Fc 2000 Hz Gain 5 dB Q 1\n");
     apply_on(&q, JACK, P2);
-    CHECK(q.backed_up == 1);
+    CHECK(!strcmp(q.backed_up, "before_ear_lab.txt"));
     CHECK((b = file_get(bak, 0)) && !strcmp(b, "Filter 1: ON PK Fc 2000 Hz Gain 5 dB Q 1\n")); free(b);
     unlink(bak);
     file_put(applied, PAIR, strlen(PAIR), 0);
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "Filter 2: ON PK Fc 700 Hz Gain 2 dB Q 1\n");
     apply_on(&q, JACK, P2);
-    CHECK(q.backed_up == 1);
+    CHECK(!strcmp(q.backed_up, "before_ear_lab.txt"));
     CHECK((b = file_get(bak, 0)) && !strcmp(b, "Filter 2: ON PK Fc 700 Hz Gain 2 dB Q 1\n")); free(b);
 
     /* (e) the same EQ twice is one entry; an EQ without its last '\n' matches its entry too */
@@ -2540,12 +2559,11 @@ static void check_eq_keep(void) {
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", USER_PEQ);
     apply_on(&q, JACK, P1);
     apply_on(&q, JACK, P1);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     CHECK((b = file_get(applied, 0)) && !strcmp(b, P1)); free(b);
     peq_applied("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1");
-    int saved = -1;
-    CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1", &saved) && saved == 0);
-    CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1\n", &saved) && saved == 0);
+    CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1", saved, sizeof saved) && !*saved);
+    CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1\n", saved, sizeof saved) && !*saved);
 
     /* (f) a PEQ of only a balance or a preamp, as an imported file can be, is the user's too; an empty one
      * has nothing to keep */
@@ -2555,13 +2573,13 @@ static void check_eq_keep(void) {
         unlink(bak), unlink(applied);
         snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", NO_BANDS[i]);
         apply_on(&q, JACK, P1);
-        CHECK(q.state == EQ_OK && q.backed_up == 1);
+        CHECK(q.state == EQ_OK && !strcmp(q.backed_up, "before_ear_lab.txt"));
         CHECK((b = file_get(bak, 0)) && !strcmp(b, NO_BANDS[i])); free(b);
     }
     unlink(bak), unlink(applied);
     *pod_eq[JACK] = 0;
     apply_on(&q, JACK, P1);
-    CHECK(q.state == EQ_OK && q.backed_up == 0 && access(bak, F_OK));
+    CHECK(q.state == EQ_OK && !*q.backed_up && access(bak, F_OK));
 
     /* (g) the run left before Pod took the preset, its answer never read: the next Apply knows that EQ
      * as its own all the same, and the user's stays kept */
@@ -2571,12 +2589,12 @@ static void check_eq_keep(void) {
     pod_out = JACK;
     CHECK(eq_apply(&left, P1));
     pod_answer();
-    CHECK(eq_poll(&left) == EQ_WAITING && left.backed_up == 1); /* the get answered, the preset out */
+    CHECK(eq_poll(&left) == EQ_WAITING && !strcmp(left.backed_up, "before_ear_lab.txt")); /* the get answered, the preset out */
     free(left.text), free(left.pending);
     pod_answer(); /* late: nobody waits for it now */
     CHECK(!strcmp(pod_eq[JACK], P1));
     apply_on(&q, JACK, P2);
-    CHECK(q.backed_up == 0);
+    CHECK(!*q.backed_up);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
 
     /* very many Applies on Bluetooth: applied.txt stays within 64 KB, holds only whole entries, the
@@ -2603,10 +2621,9 @@ static void check_eq_keep(void) {
     CHECK(ok && kept > 1 && kept < MANY);
     free(b);
     preset_n(MANY - 1, text, sizeof text);
-    saved = -1;
-    CHECK(peq_backup(text, &saved) && saved == 0);
+    CHECK(peq_backup(text, saved, sizeof saved) && !*saved);
     preset_n(0, text, sizeof text);
-    CHECK(peq_backup(text, &saved) && saved == 1);
+    CHECK(peq_backup(text, saved, sizeof saved) && *saved);
 
     free(q.text), free(q.pending);
     unlink(bak);

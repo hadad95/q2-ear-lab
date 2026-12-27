@@ -108,7 +108,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
 | **Preview song** | The song the sliders play on: browse the card, or use the song playing now. |
 | **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
-| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. |
+| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 
@@ -172,7 +172,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
 | `profile.txt` | Which profile is in use |
 | `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
-| `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't overwrite `before_ear_lab.txt` with one of its own |
+| `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't save one of its own as if it were yours |
 | `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis

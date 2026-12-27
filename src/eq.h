@@ -3,6 +3,7 @@
  * apps, EQ). */
 #ifndef EQ_H
 #define EQ_H
+#include <stddef.h>
 
 /* One request at a time: tmp_dir/q2-ear-lab.eq, a new seq on line 1 then the body; the answer in
  * q2-ear-lab.eq.done, "<seq> ok" then the mode and the PEQ, or "<seq> error <why>". */
@@ -22,7 +23,7 @@ typedef struct {
     int get;            /* the request out is "get": its answer logged in one line, no PEQ */
     int apply;          /* an eq_apply under way: its get, then its preset */
     char *pending;      /* eq_apply's preset, sent once its get is answered */
-    int backed_up;      /* eq_apply saved Pod's PEQ before it to EQ/before_ear_lab.txt */
+    char backed_up[32]; /* the file in the card's EQ folder with Pod's PEQ before eq_apply's; "" none */
 } eq_t;
 
 /* Sends body ("get", "on", "off" or a preset). 0 when one is still waiting or the file can't be
@@ -31,17 +32,18 @@ int eq_send(eq_t *q, const char *body);
 /* Looks for the answer; returns q->state. A wait past EQ_WAIT_MS becomes EQ_TIMEOUT. */
 int eq_poll(eq_t *q);
 /* Apply: preset to Pod's EQ, keeping the PEQ it replaces. A "get" first; when the PEQ it answers
- * isn't one Ear Lab applied (applied.txt), it is saved to the card's EQ/before_ear_lab.txt
+ * isn't one Ear Lab applied (applied.txt), it is saved in the card's EQ folder
  * (q->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
  * can't be saved leaves Pod's EQ as it was: EQ_ERROR. 0 when it can't be asked. */
 int eq_apply(eq_t *q, const char *preset);
 /* Before a run exits: polls until the answer (an Apply's preset too) is in, or EQ_FINISH_MS has
  * passed, so the preset isn't left unsent. */
 void eq_finish(eq_t *q);
-/* The keeping, in profile.c: peq_backup saves peq to EQ/before_ear_lab.txt unless it is one of the
- * EQs peq_applied recorded or is empty (1, *saved when it wrote); peq_applied records a PEQ an
- * Apply sends, or Pod's answer to it, ahead of the earlier ones. */
-int peq_backup(const char *peq, int *saved);
+/* The keeping, in profile.c: peq_backup saves peq as EQ/before_ear_lab.txt, or "before_ear_lab 2.txt" and
+ * so on when that holds another EQ, unless it is one of the EQs peq_applied recorded or is empty: 1, the
+ * file's name in saved ("" none); peq_applied records a PEQ an Apply sends, or Pod's answer to it, ahead
+ * of the earlier ones. */
+int peq_backup(const char *peq, char *saved, size_t room);
 void peq_applied(const char *peq);
 /* Parses an answer's text into q (the part of eq_poll a check can drive). 1 when it answers
  * q->seq. */

@@ -353,7 +353,10 @@ int preview_song_set(const char *song, const char *title, const place_t *at) {
 /* ---- Pod's PEQ before Ear Lab's ------------------------------------------------------------- */
 
 #define APPLIED_MAX (64 * 1024)      /* applied.txt's size: older entries are dropped past it */
-#define BACKUP_FILE "before_ear_lab.txt" /* in the card's EQ folder, for Pod's EQ page to import */
+/* in the card's EQ folder, for Pod's EQ page to import: before_ear_lab.txt, "before_ear_lab 2.txt"...; the
+ * last is written over when there are that many */
+#define BACKUP_FILE "before_ear_lab"
+#define BACKUPS_MAX 99
 
 /* applied.txt's entries, each an EQ with its lines and the '\n' of its last, an empty line between
  * two. Gives the next entry from *p (moving *p past it) and its length in *n; 0 at the end. */
@@ -378,8 +381,8 @@ static int same_eq(const char *e, size_t n, const char *peq) {
     return n == pl && !memcmp(e, peq, n);
 }
 
-int peq_backup(const char *peq, int *saved) {
-    char path[PATH_N + 32], dir[PATH_N + 4];
+int peq_backup(const char *peq, char *saved, size_t room) {
+    char path[PATH_N + 40], dir[PATH_N + 4], name[32];
     *saved = 0;
     if (!*peq) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
     snprintf(path, sizeof path, "%s/" APPLIED_FILE, app_dir);
@@ -392,10 +395,22 @@ int peq_backup(const char *peq, int *saved) {
     if (ours) return 1;
     snprintf(dir, sizeof dir, "%s/EQ", card_dir);
     mkdir(dir, 0755);
-    snprintf(path, sizeof path, "%s/" BACKUP_FILE, dir);
-    int ok = file_put(path, peq, strlen(peq), 1);
-    LOG("profile: Pod's PEQ before Ear Lab's %s %s", ok ? "saved to" : "couldn't be saved to", path);
-    return *saved = ok;
+    /* a name of its own, so that no copy is written over: each output can have its own EQ, and Ear Lab's
+     * changed on Pod's page is the user's as well. The one that holds this EQ already will do. */
+    int have = 0;
+    for (int number = 1; number <= BACKUPS_MAX && !have; ++number) {
+        if (number == 1) snprintf(name, sizeof name, BACKUP_FILE ".txt");
+        else snprintf(name, sizeof name, BACKUP_FILE " %d.txt", number);
+        snprintf(path, sizeof path, "%s/%s", dir, name);
+        if (access(path, F_OK)) break;
+        char *text = file_get(path, 0);
+        have = text && !strcmp(text, peq);
+        free(text);
+    }
+    int ok = have || file_put(path, peq, strlen(peq), 1);
+    LOG("profile: Pod's PEQ before Ear Lab's %s %s", have ? "is in" : ok ? "saved to" : "couldn't be saved to", path);
+    if (ok) snprintf(saved, room, "%s", name);
+    return ok;
 }
 
 /* Records peq first in applied.txt, then the earlier entries (not peq's own) while they fit in

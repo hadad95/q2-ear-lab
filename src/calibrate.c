@@ -425,8 +425,8 @@ static void applied(void) {
     int st = eq_poll(&cs.apply);
     if (st == EQ_OK) {
         profile_active(&prof);
-        snprintf(t, sizeof t, "Applied %s%s", prof.name,
-                 cs.apply.backed_up ? "\nOld EQ saved: EQ/before_ear_lab.txt" : " to Pod's EQ");
+        if (*cs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
+        else snprintf(t, sizeof t, "Applied %s to Pod's EQ", prof.name);
         cs.applied = 1, toast(t);
     } else if (st == EQ_ERROR) {
         snprintf(t, sizeof t, "Pod's EQ: %s", cs.apply.why);

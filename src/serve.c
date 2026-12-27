@@ -547,7 +547,7 @@ static void apply(rep_t *r) {
     if (q->state == EQ_OK) {
         prof_t p;
         profile_active(&p);
-        if (q->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/before_ear_lab.txt");
+        if (*q->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/%.24s", q->backed_up);
         else snprintf(r->msg, sizeof r->msg, "Applied %.40s to Pod's EQ", p.name);
     }
     else if (q->state == EQ_ERROR)

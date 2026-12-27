@@ -105,7 +105,7 @@ The first row of the main page, moved in from q2-attune v1.2.1. It changes Pod's
 - **Training's words keep their own filters**, those of the eight sliders Attune had, so scores stay comparable.
 - **Attune's eight sliders aren't converted.** `old_sliders.c` saves each profile's old sound, calibration included, to `EQ/Ear Lab old - <name>.txt`, and starts the new sliders at 0. The list says so until Sliders is opened. `tuning.txt` stays in the profile's folder.
 - **Profiles** are folders in `profiles/`, one per IEM. Opening the list makes a Default when there is none; the main page alone doesn't.
-- **Apply** saves the EQ it replaces to `EQ/before_ear_lab.txt`, unless it is one Ear Lab applied: `applied.txt` records each before it is sent, so an answer that comes after the run has left can't cost the user's copy.
+- **Apply** saves the EQ it replaces to `EQ/before_ear_lab.txt`, or `before_ear_lab 2.txt` and so on when that holds another EQ, unless it is one Ear Lab applied: `applied.txt` records each before it is sent, so an answer that comes after the run has left can't cost the user's copy.
 - **Import from Attune** (`import.c`): at the server's start and before the list is shown, as long as there is no `profiles/`. It copies and never moves, and gathers the profiles in a folder it renames last, so a power cut leaves none or all. If the card can't take them, the list says so and makes no Default, which would keep them out for good.
 
 ## Results
