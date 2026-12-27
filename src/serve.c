@@ -27,7 +27,7 @@
 
 #define IDLE_MS 600000 /* no request this long, and no full-screen run up: the server ends itself */
 #define REQ_MS 2000    /* a request is read, and its reply taken, within this */
-#define HEAD_MAX 128   /* a reply's first two lines at most */
+#define HEAD_MAX 256   /* a reply's first two lines at most */
 #define EQ_FRESH_MS 5000 /* Pod's EQ shown from an answer this old at most; else asked again */
 
 static volatile sig_atomic_t quit;
@@ -45,7 +45,7 @@ typedef struct {
     size_t len;
     int count;
     const char *status;
-    char msg[64], cursor[12]; /* as they go out: no tab, line end or % in them */
+    char msg[64], cursor[12]; /* msg is escaped as it goes out; no tab, line end or % in cursor */
 } rep_t;
 
 static int q2_escape(const char *s, char *out, size_t room, size_t max) {
@@ -388,8 +388,6 @@ static void matdir(rep_t *r, const char *dir) {
     memcpy(m.dir, real, strlen(real) + 1); /* its length checked above */
     if (!material_set(&m)) return fail(r, "error", write_error());
     material_name(&m, name, sizeof name);
-    for (char *c = name; *c; ++c) /* the message goes out as it is: none of these in it */
-        if (*c == '%' || *c == '\t' || *c == '\n' || *c == '\r') *c = ' ';
     snprintf(r->msg, sizeof r->msg, "%.60s", name);
 }
 
@@ -626,8 +624,6 @@ static void pick(rep_t *r, char *path) {
     if (n > 40) /* the toast's room, cut before a character's first byte */
         for (n = 40; n && ((unsigned char)name[n] & 0xc0) == 0x80;) --n;
     name[n] = 0;
-    for (char *c = name; *c; ++c) /* the message goes out as it is: none of these in it */
-        if (*c == '%' || *c == '\t' || *c == '\n' || *c == '\r') *c = ' ';
     snprintf(r->msg, sizeof r->msg, "Preview song: %.40s", name); /* already cut: the bound is gcc's */
 }
 
@@ -739,8 +735,9 @@ size_t serve_reply(const char *req, size_t n, char *out) {
         fail(&r, "bad", "Bad request");
     else
         id = f[0], handle(&r, f[1], k - 2, f + 2);
-    size_t head = (size_t)snprintf(out, HEAD_MAX, "Q2SPOT/1\n%s\t%s\t%s\t%s\n", id, r.status, r.msg,
-                                   r.cursor);
+    char msg[3 * sizeof r.msg];
+    msg[q2_escape(r.msg, msg, sizeof msg - 1, sizeof r.msg)] = 0; /* always fits */
+    size_t head = (size_t)snprintf(out, HEAD_MAX, "Q2SPOT/1\n%s\t%s\t%s\t%s\n", id, r.status, msg, r.cursor);
     memcpy(out + head, r.rows, r.len);
     return head + r.len;
 }

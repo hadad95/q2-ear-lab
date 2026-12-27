@@ -119,8 +119,8 @@ int profile_clean_name(const char *in, char *out, size_t n) {
         for (size_t i = 1; i < len; ++i)
             if ((c[i] & 0xc0) != 0x80) len = 1;
         unsigned char ch = len > 1 ? 0 : *c < 32 || *c == 127 ? ' ' : strchr("/\\:*?\"<>|%", *c) ? '-' : *c;
-        /* none leading or doubled; no leading dot, which would hide the folder (% goes too: the page's
-         * toasts carry a name unescaped) */
+        /* none leading or doubled; no leading dot, which would hide the folder (% goes too, the
+         * page's escape character) */
         if ((ch == ' ' && (!k || out[k - 1] == ' ')) || (ch == '.' && !k)) { c += len; continue; }
         if (k + len > max) break;
         if (len > 1) memcpy(out + k, c, len);

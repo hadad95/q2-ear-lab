@@ -2117,7 +2117,7 @@ static void check_preview_song(const char *folder) {
         snprintf(want, sizeof want, "Q2SPOT/1\n21\tpick\t%.*s\n", (int)strcspn(ctx, "\t"), ctx);
         snprintf(p, sizeof p, "status=playing\npath=%s/z.flac\ntitle=Eight\ncuestart=240000\nsec=1\n", card);
         put("q2-player", p);
-        CHECK(strstr(ask(want), "\n21\tok\tPreview song: 50  Seven\t"));
+        CHECK(strstr(ask(want), "\n21\tok\tPreview song: 50%25 Seven\t"));
         snprintf(want, sizeof want, "%s/z.flac", card);
         CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(song, want) && !strcmp(title, "50% Seven"));
         CHECK(at.start_s == 60.5 && at.end_s == (last ? 0 : 240) && at.at_s == 60.5);
@@ -2328,6 +2328,12 @@ static void check_profiles(void) {
         CHECK(!access(kept, 0));
     }
     unlink(path);
+    /* a folder named on a computer, with a % in it: every toast that names it is one Q2 Pod can read */
+    snprintf(path, sizeof path, "%s/profiles/100%% Bass", app);
+    CHECK(!mkdir(path, 0755) && profile_use("100% Bass"));
+    CHECK(!strncmp(ask("Q2SPOT/1\n12\tsave\n"), "Q2SPOT/1\n12\tok\tSaved Ear Lab - 100%25 Bass.txt\t\n", 49));
+    CHECK(!strncmp(ask("Q2SPOT/1\n12\tpdel\t100%25 Bass\n"), "Q2SPOT/1\n12\tok\tPress again to delete 100%25 Bass\t\n", 52));
+    CHECK(!strncmp(ask("Q2SPOT/1\n12\tpdel\t100%25 Bass\n"), "Q2SPOT/1\n12\tok\tDeleted 100%25 Bass\t\n", 38) && access(path, 0));
     /* down to one: no Delete row, and the last one stays */
     CHECK(profile_delete("Default 2") && profile_delete("blessing 3 2") && profile_delete("Blessing 3") && !profile_delete("Default"));
     ask("Q2SPOT/1\n13\tprofiles\n");
