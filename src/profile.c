@@ -576,6 +576,48 @@ static int calib_keep_old(void) {
 int calib_load(calib_t *cal) { return calib_read(cal, CALIB_FILE); }
 int calib_load_prev(calib_t *cal) { return calib_read(cal, CALIB_FILE ".1"); }
 
+typedef struct { char version[16]; prof_t profile; session_t session; } kept_t;
+
+static void kept_path(char *path, size_t room) { snprintf(path, room, "%s/q2-ear-lab.calibrate", tmp_dir); }
+
+/* what a session kept now says of itself */
+static kept_t kept_now(void) {
+    kept_t kept;
+    memset(&kept, 0, sizeof kept); /* the padding too: it is written and compared whole */
+    snprintf(kept.version, sizeof kept.version, "%s", VERSION);
+    profile_active(&kept.profile);
+    return kept;
+}
+
+int session_keep(const session_t *session) {
+    char path[PATH_N];
+    kept_t kept = kept_now();
+    kept.session = *session;
+    kept_path(path, sizeof path);
+    return file_put(path, (const char *)&kept, sizeof kept, 0);
+}
+
+int session_kept(session_t *session) {
+    char path[PATH_N];
+    size_t len = 0;
+    kept_t kept, now = kept_now();
+    kept_path(path, sizeof path);
+    char *data = file_get(path, &len);
+    int ok = data && len == sizeof kept;
+    if (ok) memcpy(&kept, data, sizeof kept);
+    free(data);
+    ok = ok && !memcmp(kept.version, now.version, sizeof now.version) && !strcmp(kept.profile.name, now.profile.name) &&
+         kept.session.answers > 0 && kept.session.cur >= 0 && kept.session.cur < CAL_CMPS;
+    if (ok) *session = kept.session;
+    return ok;
+}
+
+void session_forget(void) {
+    char path[PATH_N];
+    kept_path(path, sizeof path);
+    unlink(path);
+}
+
 int calib_writable(void) {
     char path[PATH_N];
     file_path(CALIB_FILE ".next.new", path, sizeof path); /* as a save cut short leaves it, should this be */

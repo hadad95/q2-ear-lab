@@ -73,6 +73,11 @@ int calib_load_of(const char *name, calib_t *cal);
  * on the card yet (cal->saved 0), which keeps the one in use as calib.txt.1. cal->saved is 1 once written. */
 int calib_save(calib_t *cal, int fresh);
 int calib_writable(void); /* 1 when the card takes a file where the calibration goes: tried */
+/* A test left halfway, in tmp_dir until the Q2 restarts: to go on with later, by the same profile and the same
+ * version of Ear Lab. 0 when it couldn't be kept, or there is none. */
+int session_keep(const session_t *session);
+int session_kept(session_t *session);
+void session_forget(void);
 /* calib.txt.1 back as calib.txt, or none. One never saved (cal->saved 0) leaves calib.txt as it is. 0 when
  * the card refuses, the files as they were. */
 int calib_discard(const calib_t *cal);

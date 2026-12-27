@@ -125,7 +125,9 @@ About 5 minutes. Sit somewhere quiet, with your IEMs seated as usual. It's a lou
    | Centre | Same |
    | `>` | Louder |
    | Play/Pause | Play the pair again |
-   | Return | Menu: resume, start over, or leave without saving |
+   | Return | Menu: resume, start over, or leave. `<` and `>` set the volume there |
+
+   A test left halfway can go on the next time you open Calibrate, until the Q2 restarts.
 
    Judge only loudness, not pitch or sharpness. Each comparison starts with a clear difference, then closes in from both sides, so *Same* is a useful answer: it shows where you stop hearing one.
 3. **Result:** the correction's curve and its **Strength** (0–100%: 50% the first time, then as you last set it). A band you couldn't hear or judge is left as it is, and named at the top (more than three are only counted). The calibration is saved, but isn't on Pod's EQ until you apply it. *Discard this calibration* brings back the one before.

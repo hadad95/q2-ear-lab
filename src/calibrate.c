@@ -7,7 +7,7 @@
  * same. Each comparison starts clearly louder or quieter and closes in from both sides, its match
  * the middle of where "louder" and "quieter" stop (calib.c), the comparisons interleaved: each
  * band against its neighbour, and a few against 1 kHz. Return opens a menu to resume, start over
- * or leave. At the end the bands' matches are solved from every comparison, fitted and saved, and the
+ * or leave; a test left halfway, also by an output that is lost, can go on until the Q2 restarts. At the end the bands' matches are solved from every comparison, fitted and saved, and the
  * result shows with its Strength, compared with the calibration before, and can be applied to Pod's EQ
  * from there. The sound goes back as it closes, the music paused where it was. */
 #include "calib.h"
@@ -29,7 +29,7 @@
 #define AUTO_MS 500    /* after an answer, the next comparison plays by itself this much later */
 
 enum { ST_INTRO, ST_TEST, ST_MENU, ST_RESULT, ST_FAIL };
-enum { I_REF, I_START, INTRO };
+enum { I_REF, I_START, I_GO_ON, INTRO }; /* I_GO_ON: only with a test left halfway, and then chosen first */
 enum { M_RESUME, M_RESTART, M_LEAVE, MENU };
 enum { R_STRENGTH, R_APPLY, R_DONE, R_DISCARD, RESULT };
 
@@ -41,6 +41,7 @@ static struct {
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
     session_t session;
+    int left_off;          /* session is one left halfway, to go on with */
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
     long long asked;
@@ -73,10 +74,9 @@ static void input(const event_t *event);
 /* No more tones. Pod gets the sound back as the run ends (run_end), not before: from then on < and > are its
  * player's, and one more press of the last answer would skip a track. */
 static void sound_end(void) {
-    if (!cs.sounding) return;
-    preview_stop(); /* first: a tone still playing would jump to the music's volume */
-    vol_back(&cs.vol, "calibrate"); /* so the music doesn't come back at the level set for the tones */
+    if (cs.sounding) preview_stop(); /* first: a tone still playing would jump to the music's volume */
     cs.sounding = 0;
+    vol_back(&cs.vol, "calibrate"); /* so the music doesn't come back at the level set for the tones */
 }
 
 /* the tones on the sound run_begin took */
@@ -89,6 +89,26 @@ static int tones_begin(int sound) {
     cs.sounding = 1;
     vol_init(&cs.vol);
     return 1;
+}
+
+/* The output failed, and again when it was asked for anew. The test waits in its menu, its answers kept; its
+ * volume too, for the tones to come back at. */
+static void sound_lost(void) {
+    snprintf(cs.note, sizeof cs.note, "%s", preview_error());
+    LOG("calibrate: %s", cs.note);
+    preview_stop(), cs.sounding = 0, cs.dirty = 1;
+    if (cs.st == ST_TEST || cs.st == ST_MENU) cs.st = ST_MENU, cs.sel = M_RESUME, cs.auto_at = 0, cs.kind = 0, cs.heard = 0;
+    else cs.st = ST_FAIL;
+}
+
+/* Resume: 1 when there is sound, tried again when it was lost */
+static int sound_again(void) {
+    if (cs.sounding) return 1;
+    fill(0, 0, VIEW_W, VIEW_H, BG), header("Calibrate", "Starting\xe2\x80\xa6", 0), screen_show();
+    cs.sounding = tones_start(&tones);
+    run_drain(&cs.vol);
+    if (!cs.sounding) toast(*preview_error() ? preview_error() : "The sound couldn't start");
+    return cs.sounding;
 }
 
 /* the test bands' bursts, made once */
@@ -116,12 +136,13 @@ static int playing(void) { return !in_phase(P_OVER); }
 
 /* ---- The session --------------------------------------------------------------------------- */
 
-static void session_begin(void) {
-    session_init(&cs.session, (unsigned)time(0) ^ (unsigned)getpid() << 16);
+static void session_begin(int go_on) {
+    if (!go_on) session_init(&cs.session, (unsigned)time(0) ^ (unsigned)getpid() << 16);
+    session_forget(), cs.left_off = 0;
     cs.heard = 0, cs.kind = 0, tones.quiet = 0;
     cs.st = ST_TEST, cs.dirty = 1;
     cs.auto_at = mono_ms() + AUTO_MS; /* the first one too */
-    LOG("calibrate: session started");
+    LOG("calibrate: session %s after %d answers", go_on ? "goes on" : "started", cs.session.answers);
 }
 
 static void finish(void) {
@@ -195,6 +216,11 @@ static void draw_intro(void) {
         int on = in_phase(P_REF);
         list_row(196, cs.sel == I_REF, on, "Play the reference", on ? "Playing" : "", 0);
         list_row(196 + ROW_H, cs.sel == I_START, 0, "Start the test", "", 0);
+        if (cs.left_off) {
+            char done[24];
+            snprintf(done, sizeof done, "%d%% done", (int)(session_progress(&cs.session) * 100));
+            list_row(196 + 2 * ROW_H, cs.sel == I_GO_ON, 0, "Go on with the last test", done, 0);
+        }
     }
     footer(cs.sounding ? "Play: reference \xc2\xb7 < >: volume \xc2\xb7 Return: leave" : "Return: leave");
 }
@@ -226,9 +252,10 @@ static void draw_test(void) {
 }
 
 static void draw_menu(void) {
-    static const char *const NAME[] = { "Resume", "Start over", "Leave without saving" };
-    header("Calibrate", "Paused", 0);
+    static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
+    header("Calibrate", cs.sounding ? "Paused" : cs.note, !cs.sounding);
     for (int i = 0; i < MENU; ++i) list_row(ROW_Y - 40 + i * ROW_H, i == cs.sel, 0, NAME[i], 0, 0);
+    if (cs.sounding && cs.vol.level >= 0) centred(ROW_Y - 40 + MENU * ROW_H + 12, "< and >: volume", 15, HINT, 290);
     footer("Centre: choose \xc2\xb7 Return: resume");
 }
 
@@ -352,6 +379,8 @@ static void answer(int ans) {
     cs.dirty = 1;
 }
 
+static void back(void);
+
 static void centre(void) {
     switch (cs.st) {
     case ST_INTRO:
@@ -371,14 +400,16 @@ static void centre(void) {
             break;
         }
         run_drain(&cs.vol); /* pressed while it was preparing */
-        session_begin();
+        session_begin(cs.sel == I_GO_ON);
         break;
     case ST_TEST:
         answer(ANS_SAME);
         break;
     case ST_MENU:
-        if (cs.sel == M_RESUME) cs.st = ST_TEST;
-        else if (cs.sel == M_RESTART) LOG("calibrate: started over"), session_begin();
+        if (cs.sel == M_RESUME) back();
+        else if (cs.sel == M_RESTART) {
+            if (sound_again()) LOG("calibrate: started over"), session_begin(0);
+        }
         else LOG("calibrate: left after %d answers", cs.session.answers), run_quit = 1;
         break;
     case ST_RESULT:
@@ -399,7 +430,9 @@ static void centre(void) {
 static void back(void) {
     switch (cs.st) {
     case ST_TEST: cs.st = ST_MENU, cs.sel = M_RESUME, tones.quiet = 1, cs.kind = 0, cs.heard = 0, cs.auto_at = 0; break;
-    case ST_MENU: cs.st = ST_TEST; break;
+    case ST_MENU:
+        if (sound_again()) cs.st = ST_TEST;
+        break;
     case ST_RESULT:
         if (cs.taken) cs.taken = 0, strength_save();
         else leave_result();
@@ -410,7 +443,7 @@ static void back(void) {
 }
 
 static void wheel(int steps) {
-    int rows = cs.st == ST_INTRO ? INTRO : cs.st == ST_MENU ? MENU : cs.st == ST_RESULT ? RESULT : 0;
+    int rows = cs.st == ST_INTRO ? INTRO - !cs.left_off : cs.st == ST_MENU ? MENU : cs.st == ST_RESULT ? RESULT : 0;
     if (cs.st == ST_RESULT && cs.taken) {
         int strength = cs.res.strength + steps * STRENGTH_STEP;
         strength = strength < 0 ? 0 : strength > 100 ? 100 : strength;
@@ -442,7 +475,7 @@ static void input(const event_t *event) {
             break;
         case KEY_PREV:
         case KEY_NEXT:
-            if (cs.st == ST_INTRO && cs.sounding) vol_step(&cs.vol, event->a == KEY_NEXT ? 1 : -1), cs.dirty = 1;
+            if ((cs.st == ST_INTRO || cs.st == ST_MENU) && cs.sounding) vol_step(&cs.vol, event->a == KEY_NEXT ? 1 : -1), cs.dirty = 1;
             else if (cs.st == ST_TEST) answer(event->a == KEY_NEXT ? ANS_LOUDER : ANS_QUIETER);
             break;
         }
@@ -471,6 +504,7 @@ int calibrate_main(int argc, char **argv) {
     profile_active(&cs.profile);
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);
+    if ((cs.left_off = session_kept(&cs.session))) cs.sel = I_GO_ON;
     run_drain(&cs.vol);
     cs.dirty = 1;
     long long last = mono_ms();
@@ -498,13 +532,11 @@ int calibrate_main(int argc, char **argv) {
         }
         if (cs.sounding && playing()) break_tick();
         if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = 0, cs.dirty = 1, run_quit |= cs.discarded;
-        if (cs.sounding && *preview_error()) {
-            snprintf(cs.note, sizeof cs.note, "%s", preview_error());
-            sound_end(), cs.st = ST_FAIL, cs.dirty = 1;
-        }
+        if (cs.sounding && *preview_error()) sound_lost();
         if (mono_ms() - last > IDLE_MS) LOG("calibrate: idle, leaving"), run_quit = 1;
     }
     if (cs.st == ST_RESULT) strength_save();
+    if ((cs.st == ST_TEST || cs.st == ST_MENU) && cs.session.answers) session_keep(&cs.session);
     sound_end();
     eq_finish(&cs.apply);
     free(cs.apply.text), free(cs.apply.pending);

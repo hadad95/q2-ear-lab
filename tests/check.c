@@ -1980,6 +1980,17 @@ static void check_calib_store(void) {
     CHECK(!memcmp(o.match, M, sizeof M) && !memcmp(o.corr, d.corr, sizeof d.corr) && o.nf == d.nf);
     CHECK(file_put(default_calib(app), kept, strlen(kept), 0));
     free(kept);
+    /* a test left halfway goes on where it was, for this profile alone */
+    session_t half, on;
+    session_init(&half, 7), session_forget();
+    CHECK(!session_kept(&on));
+    session_answer(&half, ANS_LOUDER), session_answer(&half, ANS_QUIETER);
+    CHECK(session_keep(&half) && session_kept(&on) && !memcmp(&on, &half, sizeof on));
+    char made[PROFILE_NAME + 1];
+    CHECK(profile_new("Other", made, sizeof made) == 1 && profile_use("Other") && !session_kept(&on) && profile_use("Default") && session_kept(&on));
+    CHECK(profile_delete("Other") == 1);
+    session_forget();
+    CHECK(!session_kept(&on));
     /* a second session: the first moves to .1; a strength change keeps it there */
     c.match[2] = -4;
     CHECK(calib_save(&c, 1) && calib_load_prev(&e) && e.match[2] == -6);
