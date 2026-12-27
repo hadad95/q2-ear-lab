@@ -1,113 +1,17 @@
 # Changelog
 
 - **2.0.0**:
-  - Ear Lab opens on three rows: **Tuning**, **Training** and **About**. Everything it had before is under Training.
-  - The lists are shorter. In Training, Peak or dip?, Find the peak and Find the dip are under **Find the range**, and Hear a graph and the A/B check under **Just listen**. In Tuning, Pod's EQ is shown under **Apply**, and **Reset calibration** is in **Profile**, where it asks for a second press.
-  - **Discard**, after Calibrate, asks for a second press too.
-  - **Reset all sliders** is now also in the list, after Apply, and asks for a second press.
-  - Attune's Sliders is now **Tuning sliders**, and its Preview song is **Sound source**, as in Training. Each keeps its own choice.
-  - Attune is now part of Ear Lab, as **Tuning**: Calibrate, the sliders, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
-  - Ten new sliders based on HiBy's MSEB replace Attune's eight, from Temperature and Bass extension to Air. They start at 0: your old sound is saved in the card's EQ folder as `Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Calibrations carry over.
-  - EQs are saved as `Ear Lab - <profile>.txt`, and the EQ you had before Apply as `before_ear_lab.txt`.
-  - EQ preview, in Sliders, compares at about the same loudness: switching it off no longer makes the song louder.
-  - Leaving Sliders without applying puts the volume back if you had turned it up.
-  - Time in Calibrate and Sliders counts towards the break reminder.
-  - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.
-  - On wired headphones, training no longer pops and hisses while the song loads, nor Tuning sliders with no song to play.
-  - The last song played: from an album in one file with a CUE sheet, the excerpt now stays in the track you played.
-  - Fixed from Attune: leaving right after Apply could make the next Apply save Ear Lab's own EQ over the copy of yours.
-  - Fixed from Attune: Apply now also keeps a copy of an EQ that has only a preamp or a balance, and no bands. **Put the old EQ back** returns it with its preamp.
-  - Fixed from Attune: deleting a profile whose folder holds other files failed, but still erased its calibration and sliders.
-  - Fixed from Attune: discarding a new calibration no longer brings back one you had reset.
-  - Fixed from Attune: with no preview song chosen, Sliders goes on from the song's start after its end, instead of repeating only what was left of it.
-  - Fixed from Attune: **Use the song playing now**, on a track of an album in one file with a CUE sheet, previews that track instead of the album from its first.
-  - Fixed from Attune: Sliders says so before you leave when the card couldn't save your changes; Reset all sliders hid it.
-  - Fixed from Attune: answering, or opening the menu, while Calibrate replays the sounds no longer ticks.
-  - Fixed from Attune: deleting a profile whose folder was named on a computer with a % in it asks first, as any other.
-  - Fixed from Attune: leaving Calibrate during a tone no longer plays the rest of it at your music's volume.
-  - Fixed from Attune: Apply no longer writes its copy of your EQ over an earlier one, such as another output's. Each EQ gets a file of its own: `before_ear_lab.txt`, `before_ear_lab 2.txt` and so on.
-  - Fixed from Attune: Calibrate says so before you leave when the card couldn't save a new Strength.
-  - Fixed from Attune: Calibrate no longer says **On Pod's EQ now** for a Strength you changed while Apply was still going through.
-  - Fixed from Attune: when the preview stops by itself, such as when Bluetooth drops, Sliders says why at once instead of still showing the song.
-  - Fixed from Attune: keys pressed while Sliders or Calibrate opens are ignored, instead of changing a slider or closing it afterwards.
-  - **Starting…** shows while a run waits for the sound, which can take a few seconds on Bluetooth or USB.
-  - Fixed from Attune: with a preview song that's no longer on the card, Play/Pause in Sliders says so, not that you never chose one.
-  - Fixed from Attune: a power cut while a calibration was saved, or the hidden files a Mac leaves, no longer make a profile impossible to delete.
-  - Fixed from Attune: when the card fails while a new calibration is saved, the one before stays in use.
-  - Fixed from Attune: a new profile that can't be saved no longer leaves an empty one behind.
-  - Fixed from Attune: switching profiles on a full card says that it's full, not that the profile is gone.
-  - On Bluetooth and USB, a volume you change during training now stays for the next clip, instead of going back to what it was.
-  - The break reminder no longer counts a silent pause just before you leave a run as listening.
-  - Fixed from Attune: when you can't hear 10 kHz in Calibrate, the result now says that 12.5 kHz, which is only compared with it, isn't corrected either.
-  - Fixed from Attune: discarding a calibration you had applied says that it's still on Pod's EQ until you apply again.
-  - Fixed from Attune: when the card fails partway through saving a calibration, the one in use is never lost, and one you discard or reset no longer comes back at the next start.
-  - Reset calibration says so when the card couldn't be written, not that there's no calibration.
-  - Fixed from Attune: a power cut while you rename the profile in use no longer switches you to another one.
-  - Fixed from Attune: a delete that is cut short no longer leaves the profile in the list with some of its data gone.
-  - Fixed from Attune: a new profile whose name the card already uses for something else gets a number, instead of leaving another profile in use.
-  - Profiles can be called Aux, Con and other names the card keeps for itself: they get a dash.
-  - What Ear Lab says it saved is still there if the Q2 loses power right after.
-  - Coming from Attune, a card that can't read its profiles is said, with **Try again** and **Go on without them**, instead of starting without them for good.
-  - Coming from Attune, the first Apply keeps a copy of the EQ that Pod was playing, which can differ from the sliders Attune had saved.
-  - Coming from Attune, a calibration you change or reset before your old sound could be saved is still in that copy.
-  - Fixed from Attune: leaving Sliders puts the volume back also when you turned it up after an Apply, for sliders you then moved and didn't apply.
-  - Fixed from Attune: leaving Sliders or Calibrate right after Apply waits for it, and says so when it fails; Return again leaves without waiting.
-  - Fixed from Attune: when your sliders or calibration couldn't be saved, Apply's message says that too instead of hiding it.
-  - Discarding a calibration right after Apply no longer sends it to Pod's EQ, and the result says when Pod didn't answer.
-  - Closing Sliders on a full card no longer warns about changes when you made none.
-  - Fixed from Attune: one more press of **<** or **>** after the last answer in Calibrate no longer skips a track in Pod's player, and the result stays up for 10 minutes, not 2.
-  - Calibrate checks that the card can be written before the test, not after it.
-  - Fixed from Attune: when the output is busy, Calibrate and Sliders show the whole message, with what to do about it.
-  - Calibrate: a second press of an answer is ignored, a new calibration no longer starts at 0% strength, and after a Reset the result doesn't call it your first.
-  - Fixed from Attune: a key pressed while a run opens and let go just after no longer acts on its first screen.
-  - On Bluetooth or a USB DAC, the sound no longer jumps to full volume when you connect another output during a run.
-  - Mono Audio set to Left or Right in Pod now sounds the same in Ear Lab, instead of both channels mixed.
-  - When Bluetooth drops without an error, a run says that the output stopped, and no longer hangs as you leave.
-  - Fixed from Attune: Sliders' preview starts where the song is for APE and other formats that don't time each frame, and a CUE track ends on time, without a tenth of a second of the next one.
-  - Fixed from Attune: a song's first sound in Sliders fades in even when the card is slow, instead of cutting in, and leaving doesn't wait for a song that is still opening.
-  - Fixed from Attune: when part of a FLAC, WAV or M4A file can't be read, Sliders' preview goes on after it instead of starting the song again.
-  - A clip can be taken from a CUE track whose file gives no length, or a wrong one.
-  - Fixed from Attune: very rarely, Calibrate didn't play a comparison.
-  - **Use the song playing now** works for a CUE track with a very long title.
-  - The first Apply no longer saves a copy of Pod's EQ when nothing was ever set in it.
-  - After Bluetooth stalls and comes back, the next sound plays again without reopening the run.
-  - Mono songs play as loud in Ear Lab as in Q2 Pod: they were 3 dB quieter.
-  - On Bluetooth and USB, the first sound of a run is no longer cut at its start, and turning the volume no longer clicks.
-  - When Q2 Pod's output changes during a run, as when Bluetooth connects or drops, Ear Lab goes on over the new one. Return leaves a run that is still waiting for its output.
-  - **Calibrate** keeps its answers when the sound is lost, and when you leave it halfway: *Go on with the last test* is there the next time, until the Q2 restarts. Its Return menu sets the volume with **<** and **>**.
-  - On Bluetooth, **Calibrate** lights *Reference* and *Test* when you hear them, not up to a few tenths of a second before.
-  - A part of a song that the card can't read is passed over in MP3 and WavPack too: Sliders' song started again there. With *Last song played*, a training run takes its clip from another part of the song.
-  - Songs at 88.2 kHz and up sound in Sliders as they will with Q2 Pod's EQ, which runs at the song's rate: the treble was up to 2.7 dB off.
-  - *EQ preview* off is as loud as on for every song: it is matched to the song that plays. With the sliders far out it could be 3 dB off.
-  - Up to 40 profiles, from 20. Folders in `profiles` that can't be shown are counted at the end of the list, and `Thumbs.db` or `desktop.ini` in one no longer stops its deletion.
-  - No copy of your old EQ is ever written over: past 99 the last one was. Files of Ear Lab's edited on a computer are read whatever its editor adds.
-  - Sliders or a calibration that the card can't read are no longer taken for none: the page says so, and nothing is applied or saved over them.
-  - An Apply that Q2 Pod hadn't answered when you left Sliders or Calibrate is now shown under Tuning, till one is confirmed.
-  - Apply says so when it turned Pod's Simple (3EQ) off, and Tuning says when some of Attune's files couldn't be read.
-  - Songs and folders with very long paths can be picked, the one playing now included.
-  - The curve in Sliders changes its scale, and says so, when it goes past ±9 dB. It was cut flat at ±12 dB.
-  - The break reminder comes in Sliders and Calibrate too. Leaving Calibrate at it keeps your answers.
-  - **Play the song that's on instead**, under Preview song, stops using the one you chose.
-  - Temperature's value is the tilt it really makes. Calibrate leaves bands alone that nothing links to 1 kHz any more.
-  - Sliders says when the song's peaks are cut: some very loud songs do that with large settings, on Pod's EQ too.
-  - Going on with a Calibrate test sets the volume it was heard at, on the same output, and the curve in Sliders is drawn at the song's own sample rate.
-  - When the output is lost for good in a training run, the run waits in its menu and **Resume** tries it again. It used to end there.
-  - **Put the old EQ back**, in Tuning, undoes Apply: the EQ you had returns as it was, with its own preamp, and off if it was off. Pod's own import sets the preamp to Auto.
-  - **Bring from Attune**, in the list of profiles, brings what you changed or added in Attune after Ear Lab first copied it, as new profiles.
-  - Ear Lab's own screens have a new look, in your theme's colours: the graph is on top, only what you can press or change is in a box, and text is sharper. The screen behind a message or the volume turns grey.
-  - Sliders are cards under the curve. Centre opens one on a page of its own, and Apply comes after the last. Hold Play/Pause for EQ preview, the resets and Save to EQ folder.
-  - On Calibrate's result, Centre opens **Strength** on a page of its own.
-  - After an answer, a training run's graph shows the change. After Check, Spot and fix shows what you set beside what it was. Progress adds the runs, the last score and the best.
-  - How it works: on a mode's page, shown the first time you open it, Return now leaves instead of starting the run.
-  - Light Mode: text on accents such as Tangerine and Crimson is white, not black, and they are drawn slightly deeper for it.
-  - A run that stops because every answer at the smallest change is right scores that change ("1.5 dB or less"), and one that stops at the biggest scores that. With no mistakes a run had no score, and Progress drew it at the worst end. Runs already in the history are scored again the same way.
-  - **Another clip**: Spot and fix gives another change when the new clip has no sound where the hidden one is, and after a run's last answer it shows the result instead of one more question. When no clip can be loaded, the run's result can still be seen.
-  - When the card fills up while an answer is saved, the next answer in the history is no longer lost or misread, and the warning goes once answers are saved again.
-  - Turning the wheel under the break reminder no longer moves your answer.
-  - What you press while the app waits for an output that changed does nothing, instead of all taking effect after the wait.
-  - Spot and fix scores the correction you set, also when Check is pressed right after the wheel.
-  - Messages are whole where they were cut: why there is no sound, in the menus, and an Apply's with a long profile name.
-  - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
+  - **Attune is now part of Ear Lab**, under **Tuning**: Calibrate, the sliders, profiles and Apply. Open Ear Lab once, and it copies your Attune profiles, calibrations and preview song. Only then remove Attune, as that deletes them there.
+  - **Ten new sliders**, based on HiBy's MSEB, replace Attune's eight. They start at 0. Your old sound is kept in the card's EQ folder as `Ear Lab old - <profile>.txt`, which Pod's EQ page can import.
+  - **A new look** for Ear Lab's own screens, with sharper text and larger graphs, in your theme's colours. The lists are shorter too: everything from before is under **Training**.
+  - **Apply** always keeps a copy of the EQ it replaces, never over an earlier copy. **Put the old EQ back** undoes it.
+  - **Tuning sliders** play the song you were listening to, or a random one if nothing was on. Choose your own in **Sound source**. *EQ preview* compares with and without the EQ at the same loudness.
+  - **Calibrate** keeps your answers when you leave halfway or the sound is lost, until the Q2 restarts.
+  - Discard, Reset calibration and Reset all sliders ask for a second press.
+  - A run that ends at the smallest change with no mistakes now gets a score. Runs already in your history are scored again the same way.
+  - Wired headphones no longer pop or hiss while a song loads, and sounds end without a tick. Bluetooth and USB outputs can connect, drop or change during a run.
+  - Mono songs play as loud as in Q2 Pod: they were 3 dB quieter.
+  - Many smaller fixes, most of them for full, failing or slow cards, and for tracks of an album in one file with a CUE sheet.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
   - Every run shows the song in the same place, under the title. The trial number moves to the progress line, and Spot and fix's attempt number under its boxes.

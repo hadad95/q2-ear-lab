@@ -34,6 +34,10 @@ Drawn by Ear Lab's own code in the Q2's font, at the screen's 375 × 320, with e
 
 ## Install
 
+**From the App Store:** with the Q2 on Wi-Fi, open **Library → App Store** and choose Ear Lab. Updates come from there too, and keep your history, profiles and calibrations.
+
+**By hand:**
+
 1. Download `ear-lab.zip` from the [releases](https://github.com/hadad95/q2-ear-lab/releases), or build it (below).
 2. Copy the `.ear-lab` folder to the root of the Q2's card, through a card reader or the Q2's USB storage mode. On the card it's `/mnt/mmc/.ear-lab/`. Q2 Pod 2.0.6 and later then moves it, with everything in it, to `/mnt/mmc/.q2/apps/ear-lab/`.
 
@@ -51,7 +55,7 @@ Ear Lab replaces [Attune](https://github.com/hadad95/q2-attune). Its sliders, Ca
 2. Check that your profiles are in **Tuning → Profile**.
 3. Only then remove Attune: that deletes its folder, with its profiles.
 
-Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**, which first saves that EQ too, as `before_ear_lab.txt`.
+Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. If that file already holds another sound, it's kept, and the new one is `Ear Lab old - <profile> 2.txt`, and so on. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**, which first saves that EQ too, as `before_ear_lab.txt`.
 
 The copy is made once, while Ear Lab has no profiles of its own. If you change or add a profile in Attune afterwards, **Bring from Attune**, at the end of the list of profiles, brings it as a profile of its own. Nothing you have in Ear Lab is replaced.
 
@@ -109,7 +113,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Tuning sliders** | Ten sliders named for what you hear: see [Tuning sliders](#tuning-sliders). |
 | **Apply** | Sends your calibration and sliders to Pod's EQ, and shows what that is set to now. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
-| **Sound source** | The song the sliders play, apart from Training's own Sound source: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. |
+| **Sound source** | The song the sliders play, apart from Training's own Sound source: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. With none chosen and nothing on, the sliders play a random song from the card. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 | **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
 
@@ -137,7 +141,7 @@ How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there b
 
 #### Tuning sliders
 
-The **Tuning sliders** row pauses your music and plays the song chosen in **Sound source**, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
+The **Tuning sliders** row pauses your music and plays the song chosen in **Sound source**, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were, or a random song from the card if nothing was on. When you leave, your music waits, paused where it was.
 
 The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** and **Reset all sliders** after the last. The reset asks for a second press, and leaves Calibration's Strength as it is. Centre opens the slider on a page of its own: the wheel steps it, a thin line on the curve shows the sound without it, and Centre or Return goes back. Play/Pause pauses the preview, and `<` and `>` set the volume.
 
