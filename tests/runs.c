@@ -131,6 +131,12 @@ static event_t key(char act, int code) { return (event_t){ .kind = 'k', .act = a
 static event_t turn(int steps) { return (event_t){ .kind = 'w', .a = steps }; }
 static void nothing_pressed(void) { send((event_t){ .kind = 't', .act = 'm' }); } /* the run looks round once */
 
+/* the clock, which a check can put forward instead of waiting (the Makefile's --wrap) */
+static long long ahead;
+long long __real_mono_ms(void);
+long long __wrap_mono_ms(void) { return __real_mono_ms() + ahead; }
+static void later(int ms) { ahead += ms, nothing_pressed(); }
+
 static void start(int (*entry)(int, char **), const char *context) {
     run_main = entry, waiting = given = ended = queued = ignored = 0, run_quit = 0;
     setenv("Q2_CONTEXT", context, 1);
@@ -165,7 +171,8 @@ void play_side(int b) {}
 void play_pause(int on) {}
 void play_restart(void) {}
 const char *play_error(void) { return output_error; }
-int tones_start(tones_t *signals) { return !*output_error; }
+static tones_t *tones_asked;
+int tones_start(tones_t *signals) { return tones_asked = signals, !*output_error; }
 void preview_stop(void) {}
 const char *preview_error(void) { return output_error; }
 int out_latency(void) { return 0; }
@@ -438,11 +445,11 @@ static void check_pressed_meanwhile(void) {
     send(key('d', KEY_PLAY));
     CHANGE_OUTPUT(play); /* let go of meanwhile: neither a pause, nor the start of a hold */
     CHECK(!shown("Paused") && !shown("Reset all sliders"));
-    usleep(450000); /* past REPEAT_MS */
+    later(450); /* past REPEAT_MS */
     send(key('d', KEY_PLAY)), press(KEY_PLAY);
     CHECK(shown("Paused") && !shown("Reset all sliders"));
-    usleep(450000), send(key('d', KEY_PLAY));
-    for (int i = 0; i < 8; ++i) usleep(100000), send(key('d', KEY_PLAY)); /* held, HOLD_MS and more */
+    later(450), send(key('d', KEY_PLAY));
+    for (int i = 0; i < 8; ++i) later(100), send(key('d', KEY_PLAY)); /* held, HOLD_MS and more */
     press(KEY_PLAY);
     CHECK(shown("Reset all sliders"));
     finish();
@@ -478,6 +485,113 @@ static void check_score_of_what_is_set(void) {
     music_seed = 1;
 }
 
+/* A whole listening test, by someone who hears every test tone alike from 1 to 3 dB: left on its result */
+static void calibrate_through(void) {
+    start(calibrate_main, "");
+    wheel(-2), wheel(1), press(KEY_CENTRE);
+    CHECK(shown("How was the test?") && shown("0% done"));
+    for (int guard = 0; guard < 300 && !shown("Calibrated"); ++guard) {
+        later(600), later(5000); /* the pair plays by itself, to its end */
+        press(tones_asked->level > 3 ? KEY_NEXT : tones_asked->level < 1 ? KEY_PREV : KEY_CENTRE);
+    }
+    CHECK(shown("Calibrated") && shown("Strength") && shown("Not applied") && shown("Discard"));
+}
+
+/* Q2 Pod's side of an EQ request: answered when there is one, as src/eq.h says */
+static void pod_answers(void) {
+    char path[PATH_N], *asked, answer[200];
+    snprintf(path, sizeof path, "%s/q2-ear-lab.eq", tmp_dir);
+    asked = file_get(path, 0);
+    CHECK(asked != 0);
+    if (!asked) return;
+    snprintf(answer, sizeof answer, "%.*s ok\nmode peq\nPreamp: -1 dB\n", (int)strcspn(asked, "\n"), asked);
+    free(asked);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.eq.done", tmp_dir);
+    CHECK(file_put(path, answer, strlen(answer), 0));
+    nothing_pressed();
+}
+
+/* Calibrate's Discard asks: Centre again is a yes only while the question is up, and anything else a no */
+static void check_discard_asks(void) {
+    enum { TO_APPLY = 1, TO_DISCARD = 3 };
+    calib_t cal;
+    prof_t profile;
+    char folder[PATH_N];
+    profile_active(&profile);
+    snprintf(folder, sizeof folder, "%s/profiles/%s", app_dir, profile.name);
+    CHECK(!calib_load(&cal));
+    calibrate_through();
+    CHECK(shown("Your first calibration") && calib_load(&cal));
+#define ASKED (!ended && shown("Press again to discard it") && calib_load(&cal))
+#define NOT_ASKED (!ended && !shown("Press again") && shown("Calibrated") && calib_load(&cal))
+    wheel(TO_DISCARD), press(KEY_CENTRE);
+    CHECK(ASKED && shown("You'd have no calibration"));
+    wheel(-1); /* to Done, and back: each a no */
+    CHECK(NOT_ASKED);
+    wheel(1), press(KEY_CENTRE);
+    CHECK(ASKED);
+    press(KEY_RETURN); /* a no too, and nothing more */
+    CHECK(NOT_ASKED);
+    press(KEY_CENTRE);
+    CHECK(ASKED);
+    press(KEY_PLAY);
+    CHECK(NOT_ASKED);
+    press(KEY_CENTRE), later(10000); /* no answer */
+    CHECK(NOT_ASKED);
+    press(KEY_CENTRE);
+    CHECK(ASKED);
+    CHECK(!chmod(folder, 0555));
+    press(KEY_CENTRE); /* yes, but the card refuses: said, and asked anew */
+    CHECK(!ended && shown("Couldn't write to the card") && !shown("Press again"));
+    CHECK(!chmod(folder, 0755));
+    press(KEY_CENTRE);
+    CHECK(ASKED);
+    send((event_t){ .kind = 'v', .a = 40, .b = -1 }), send(key('d', KEY_CENTRE)); /* neither is an answer */
+    CHECK(ASKED);
+    press(KEY_CENTRE);
+    CHECK(ended && !calib_load(&cal));
+    finish();
+
+    /* with one before: it comes back, and closing the run at the question keeps the new one */
+    calib_t before = { .have = 1, .strength = 30, .match = { 0, -2, -4 } };
+    CHECK(calib_save(&before, 1));
+    calibrate_through();
+    wheel(TO_DISCARD), press(KEY_CENTRE);
+    CHECK(ASKED && shown("The one before comes back") && cal.match[2] != -4);
+    finish();
+    CHECK(calib_load(&cal) && cal.match[2] != -4 && calib_reset() == 1 && calib_save(&before, 1));
+    calibrate_through();
+    /* Q2 Pod's answer to an Apply takes the question's place: Centre then is no yes */
+    wheel(TO_APPLY), press(KEY_CENTRE);
+    CHECK(shown("Applying"));
+    later(2900), wheel(TO_DISCARD - TO_APPLY), press(KEY_CENTRE);
+    CHECK(ASKED);
+    later(200);
+    CHECK(!ended && !shown("Press again") && shown("didn't answer"));
+    press(KEY_CENTRE);
+    CHECK(ASKED);
+    press(KEY_CENTRE);
+    CHECK(ended && calib_load(&cal) && cal.match[2] == -4 && cal.strength == 30);
+    finish();
+
+    /* one that is on Pod's EQ: that is said, and any key then leaves */
+    calibrate_through();
+    wheel(TO_APPLY), press(KEY_CENTRE), pod_answers(), pod_answers();
+    CHECK(shown("Applied "));
+    wheel(TO_DISCARD - TO_APPLY), press(KEY_CENTRE);
+    CHECK(ASKED);
+    press(KEY_CENTRE);
+    CHECK(!ended && shown("Discarded, but still on Pod's EQ") && calib_load(&cal) && cal.match[2] == -4);
+    press(KEY_CENTRE);
+    CHECK(ended && calib_load(&cal) && cal.match[2] == -4);
+    finish();
+    /* Done, without Discard: the new one stays, at the Strength set */
+    calibrate_through();
+    press(KEY_CENTRE), wheel(1), press(KEY_CENTRE), wheel(2), press(KEY_CENTRE);
+    CHECK(ended && calib_load(&cal) && cal.match[2] != -4 && cal.strength > 30);
+    finish();
+}
+
 /* An Apply's message, at its longest, is all in the box */
 static void check_popup(void) {
     eq_t applied = { .state = EQ_OK, .was_3eq = 1 };
@@ -511,6 +625,7 @@ int main(void) {
     check_unsaved(fixit_main, "fixit");
     check_pressed_meanwhile();
     check_score_of_what_is_set();
+    check_discard_asks();
     check_popup();
     snprintf(command, sizeof command, "rm -rf '%s'", dir);
     if (system(command)) fprintf(stderr, "%s is left\n", dir);

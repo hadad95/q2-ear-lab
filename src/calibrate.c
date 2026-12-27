@@ -38,6 +38,7 @@ static struct {
     int st, dirty, sel, taken, sounding, strength_changed;
     prof_t profile;        /* the one it is for */
     vol_t vol;
+    int discarding;        /* Discard's question is up: Centre again is a yes, anything else a no */
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
     session_t session;
@@ -61,6 +62,7 @@ static struct {
 } cs;
 
 static void toast(const char *msg) {
+    cs.discarding = 0; /* its question makes way */
     snprintf(cs.toast, sizeof cs.toast, "%s", msg);
     cs.toast_until = mono_ms() + TOAST_MS + 50 * (strlen(msg) > 40 ? (long long)strlen(msg) - 40 : 0), cs.dirty = 1;
 }
@@ -351,9 +353,20 @@ static void leave_result(void) {
     }
 }
 
-/* The one before back in use. An Apply not sent yet isn't sent. Pod's EQ isn't touched: when it has, or may
+/* The question gone, unanswered */
+static void discard_not(void) {
+    if (cs.discarding) cs.discarding = 0, cs.toast[0] = 0, cs.dirty = 1;
+}
+
+/* Asks first; then the one before back in use. An Apply not sent yet isn't sent. Pod's EQ isn't touched: when it has, or may
  * have, the one discarded, that is said first, and any key then leaves. */
 static void discard(void) {
+    if (!cs.discarding) {
+        toast(cs.have_prev ? "Press again to discard it\nThe one before comes back"
+                           : "Press again to discard it\nYou'd have no calibration");
+        cs.discarding = 1;
+        return;
+    }
     if (!calib_discard(&cs.res)) return toast(write_error());
     cs.discarded = 1;
     eq_cancel(&cs.apply);
@@ -487,8 +500,9 @@ static void input(const event_t *event) {
         if (event->kind == 'k' && event->act == 'u') run_quit = 1;
     } else if (event->kind == 'w') {
         int steps = wheel_steps(event->a);
-        if (steps) wheel(steps);
+        if (steps) discard_not(), wheel(steps);
     } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
+        if (cs.discarding && event->a != KEY_CENTRE) return discard_not();
         switch (event->a) {
         case KEY_CENTRE: centre(); break;
         case KEY_RETURN: back(); break;
@@ -557,7 +571,7 @@ int calibrate_main(int argc, char **argv) {
             if (cs.st == ST_TEST) cs.heard = 0, cs.kind = 0, tones.quiet = 1, cs.auto_at = mono_ms() + AUTO_MS;
         }
         if (cs.sounding && playing()) break_tick();
-        if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = 0, cs.dirty = 1, run_quit |= cs.discarded;
+        if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = cs.discarding = 0, cs.dirty = 1, run_quit |= cs.discarded;
         if (cs.sounding && *preview_error()) sound_lost();
         if (mono_ms() - last > IDLE_MS) LOG("calibrate: idle, leaving"), run_quit = 1;
     }
