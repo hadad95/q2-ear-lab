@@ -29,6 +29,7 @@
   - Fixed from Attune: with a preview song that's no longer on the card, Play/Pause in Sliders says so, not that you never chose one.
   - Fixed from Attune: a power cut while a calibration was saved, or the hidden files a Mac leaves, no longer make a profile impossible to delete.
   - Fixed from Attune: when the card fails while a new calibration is saved, the one before stays in use.
+  - Fixed from Attune: a new profile that can't be saved no longer leaves an empty one behind.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

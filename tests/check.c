@@ -2250,6 +2250,8 @@ static void check_profiles(void) {
     snprintf(path, sizeof path, "%s/profile.txt.new/x", app);
     CHECK(file_put(path, "x", 1, 0));
     CHECK(profile_rename("Zero", "Zero Red", made, sizeof made) == 0);
+    CHECK(profile_new("IEM", made, sizeof made) == 0 && !listed("IEM")); /* none left behind */
+    CHECK(profile_active(&p) && !strcmp(p.name, "Zero"));
     CHECK(profile_active(&p) && !strcmp(p.name, "Zero") && (tuning_load(v), v[2] == 3));
     CHECK(listed("Zero") && !listed("Zero Red"));
     CHECK(profile_rename("Zero", "ZERO", made, sizeof made) == 0);

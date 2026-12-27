@@ -167,7 +167,11 @@ int profile_new(const char *name_in, char *made, size_t n) {
     } else
         snprintf(name, sizeof name, "Profile %d", count + 1);
     unique(name, sizeof name, 0);
-    if (!make_dir(name) || !set_active(name)) {
+    int dir_made = make_dir(name);
+    if (!dir_made || !set_active(name)) {
+        char path[PATH_N];
+        prof_path(name, 0, path, sizeof path);
+        if (dir_made) rmdir(path); /* or it would be listed, and the next try make another */
         LOG("profile: can't make %s", name);
         return 0;
     }
