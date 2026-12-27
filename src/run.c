@@ -55,12 +55,12 @@ void vol_init(vol_t *vol) {
     if (has_cap("volume") && screen_input_ok()) volume_ask("?\n");
 }
 
-void vol_step(vol_t *vol, int steps) {
+void vol_step(vol_t *vol, int steps) { vol_set(vol, vol->level + steps * VOL_STEP); }
+
+void vol_set(vol_t *vol, int level) {
     char text[8];
     if (vol->level < 0) return;
-    int wanted = vol->level + steps * VOL_STEP;
-    wanted = wanted < 0 ? 0 : wanted > 100 ? 100 : wanted;
-    snprintf(text, sizeof text, "%d\n", wanted);
+    snprintf(text, sizeof text, "%d\n", level < 0 ? 0 : level > 100 ? 100 : level);
     volume_ask(text);
     vol->until = mono_ms() + VOLUME_MS; /* the box at once; its level as Pod answers */
 }

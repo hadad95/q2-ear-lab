@@ -8,6 +8,7 @@
  * first row and the filters are the calibration's and the sliders' together. */
 #include "earlab.h"
 #include "eq.h"
+#include "output.h"
 #include "preview.h"
 #include "profile.h"
 #include "run.h"
@@ -20,6 +21,8 @@
 #define IDLE_MS (10 * 60000) /* untouched this long, Tuning leaves (it has the sound, so Q2 Pod's
                               * own two-minute close doesn't apply) */
 #define TOAST_MS 2500
+#define CLIPS_SAID 100 /* samples cut in a second, 0.1%, from which it is said, and how long after the last */
+#define CUT_MS 3000
 
 /* the rows: [Calibration], the sliders, then these */
 enum { A_COMPARE, A_APPLY, A_SAVE, A_RESET, ACTIONS };
@@ -37,6 +40,9 @@ static struct {
     int warned;  /* Return said that something isn't saved: the next one leaves */
     int rate; /* the song's, 0 not known yet: Pod's EQ runs at it */
     int rest;   /* the break reminder is up, the preview paused for it */
+    unsigned clips;                /* out_clips as last counted, and when */
+    long long clips_at, cut_until;
+    int cut;                       /* the song's peaks are being cut: said till cut_until */
     int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
     char song[300], note[128], toast[200];
@@ -118,9 +124,10 @@ static void draw(void) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     const char *sub = vs.note; /* why there is no preview */
     if (vs.previewing) sub = line, snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "", vs.song);
+    if (vs.previewing && !vs.paused && vs.cut) sub = "Too loud for this song: turn a slider down";
     header("Sliders", sub, 0);
     profile_bands(&cal, vs.values, &preset, 0);
-    curve(&preset, vs.bypass, 0, 0, 0);
+    curve(&preset, vs.rate ? vs.rate : PREVIEW_RATE, vs.bypass, 0, 0, 0);
     for (int i = 0; i < VISIBLE && vs.top + i < vs.rows; ++i) draw_row(vs.top + i, ROW_Y + i * ROW_H);
     footer(vs.taken ? "Wheel: adjust \xc2\xb7 Centre: done"
            : slider_of(vs.sel) != -1 ? "Centre: adjust \xc2\xb7 Return: leave"
@@ -278,6 +285,24 @@ static int song_find(void) {
     return 1;
 }
 
+/* Pod's Auto preamp leaves room for the most any one frequency gains, as the preview does. A song pressed flat to
+ * the top can still go over with the bands' shifts, and is cut there, here and on Pod alike. Counted a second
+ * at a time; without an EQ that turns it down, what goes over is the song's own. */
+static void clips_watch(void) {
+    long long now = mono_ms();
+    unsigned clips = out_clips();
+    if (now - vs.clips_at < 1000) return;
+    int cut = clips >= vs.clips + CLIPS_SAID;
+    chain_t chain;
+    if (cut) {
+        profile_chain(&cal, vs.values, PREVIEW_RATE, vs.rate ? vs.rate : PREVIEW_RATE, &chain);
+        cut = !vs.bypass && chain.g < 0.99;
+    }
+    vs.clips = clips, vs.clips_at = now;
+    if (cut) vs.cut_until = now + CUT_MS;
+    if (vs.cut != (now < vs.cut_until)) vs.cut = !vs.cut, vs.dirty = 1;
+}
+
 static void preview_begin(void) {
     char name[256];
     song_name(song.path, name, sizeof name);
@@ -348,7 +373,8 @@ int tuning_main(int argc, char **argv) {
             input(&event), last = mono_ms();
         if (vs.apply.state == EQ_WAITING) applied();
         if (vs.previewing && out_watch("tuning")) vs.dirty = 1;
-        if (vs.previewing && preview_rate() != vs.rate) vs.rate = preview_rate(), chain_update();
+        if (vs.previewing && preview_rate() != vs.rate) vs.rate = preview_rate(), chain_update(), vs.dirty = 1;
+        if (vs.previewing) clips_watch();
         if (vs.previewing && !vs.paused && !vs.rest) {
             break_tick();
             /* not over a slider being set, nor an Apply's outcome */

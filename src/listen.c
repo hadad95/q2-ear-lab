@@ -96,7 +96,7 @@ static void draw(void) {
         note_draw(150, ls.note);
         footer("Return: leave");
     } else {
-        curve(&TEST[ls.test].p, !ls.b, 0, 0, 0);
+        curve(&TEST[ls.test].p, AB_RATE, !ls.b, 0, 0, 0);
         pill(VIEW_W / 2 - 96, !ls.b, "A  Flat");
         pill(VIEW_W / 2 + 6, ls.b, "B  EQ");
         int below = curve_box(168);

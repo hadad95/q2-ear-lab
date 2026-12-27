@@ -18,6 +18,7 @@ typedef struct {
     long long until;
 } vol_t;
 void vol_init(vol_t *vol);                 /* and asks Q2 Pod for the level */
+void vol_set(vol_t *vol, int level);
 void vol_step(vol_t *vol, int steps);    /* < and >: steps of VOL_STEP */
 int vol_event(vol_t *vol, const event_t *event); /* a 'v' datagram's level and gain; 1 when it was one */
 /* Drops the keys and the wheel's travel from while a run was loading, which its user couldn't see the effect

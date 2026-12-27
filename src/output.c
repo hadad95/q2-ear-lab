@@ -266,3 +266,4 @@ const char *out_error(void) {
 }
 unsigned out_underruns(void) { return underruns; }
 unsigned out_clips(void) { return clips; }
+const char *out_name(void) { return device; }

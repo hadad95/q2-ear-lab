@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define CURVE_DB 12.0 /* the curve's top and bottom, or as many times that as it takes (curve) */
-static double top_db = CURVE_DB;
+static double top_db = CURVE_DB, curve_rate = 48000; /* the last curve's, which curve_over follows */
 
 void centred(int y, const char *s, int px, pix rgb, int w) {
     char fit[300];
@@ -93,17 +93,18 @@ static int db_y(double db) {
 #define CX1 (VIEW_W - 34)
 static int f_x(double f) { return CX0 + (int)lround(log10(f / 20) / 3 * (CX1 - CX0 - 1)); }
 
+/* past half the rate there is no sound: the line goes on level from there */
 static void curve_points(const preset_t *p, double *hz, double *db) {
-    for (int x = 0; x < CX1 - CX0; ++x) hz[x] = 20 * pow(1000, (double)x / (CX1 - CX0 - 1));
-    preset_response(p, 48000, hz, db, CX1 - CX0);
+    for (int x = 0; x < CX1 - CX0; ++x) hz[x] = fmin(20 * pow(1000, (double)x / (CX1 - CX0 - 1)), curve_rate / 2);
+    preset_response(p, curve_rate, hz, db, CX1 - CX0);
 }
 
-void curve(const preset_t *p, int grey, const double *f, const double *db, int n) {
+void curve(const preset_t *p, double rate, int grey, const double *f, const double *db, int n) {
     static const double F[] = { 100, 1000, 10000 };
     static const char *const L[] = { "100", "1k", "10k" };
     const int w = CX1 - CX0;
     double fx[CX1 - CX0], rx[CX1 - CX0], peak = 0;
-    curve_points(p, fx, rx);
+    curve_rate = rate, curve_points(p, fx, rx);
     for (int i = 0; i < w; ++i) peak = fmax(peak, fabs(rx[i]));
     for (int i = 0; i < n; ++i) peak = fmax(peak, fabs(db[i]));
     top_db = CURVE_DB * fmax(1, ceil(peak / CURVE_DB - 0.01));

@@ -350,8 +350,8 @@ static void draw(void) {
         header(ts.m->title, ts.song_name, 0); /* the song where every run shows it */
         double f = ts.fc, db = ts.gain;
         if (ts.state == T_FEEDBACK) /* a shelf's has no peak to mark, nor has no change */
-            curve(&ts.change, 0, &f, &db, ts.m->kind != MODE_WORD && !ts.nochange);
-        else curve(&(preset_t){ .n = 0 }, 1, 0, 0, 0); /* the change hidden till the answer */
+            curve(&ts.change, AB_RATE, 0, &f, &db, ts.m->kind != MODE_WORD && !ts.nochange);
+        else curve(&(preset_t){ .n = 0 }, AB_RATE, 1, 0, 0, 0); /* the change hidden till the answer */
         pill(VIEW_W / 2 - 96, !ts.b, "A  Flat");
         pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
         int below = ts.m->kind == MODE_BAND ? dial(168) : chips(ts.m->kind == MODE_WORD ? 160 : 164);

@@ -42,6 +42,7 @@ static struct {
                             * it isn't saved, the next press tries again and leaves */
     session_t session;
     int rest;              /* the break reminder is up, before the next comparison */
+    heard_at_t at;         /* how that one was heard */
     int left_off;          /* session is one left halfway, to go on with */
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
@@ -140,6 +141,10 @@ static int playing(void) { return !in_phase(P_OVER); }
 
 static void session_begin(int go_on) {
     if (!go_on) session_init(&cs.session, (unsigned)time(0) ^ (unsigned)getpid() << 16);
+    /* at the volume its answers were given at, unless another output is on or one was just chosen */
+    if (go_on && cs.vol.level >= 0 && cs.vol.level == cs.vol.start && cs.at.volume >= 0 && cs.at.volume != cs.vol.level &&
+        !strcmp(cs.at.output, out_name()))
+        LOG("calibrate: the volume from %d to %d, the test's", cs.vol.level, cs.at.volume), vol_set(&cs.vol, cs.at.volume);
     session_forget(), cs.left_off = 0;
     cs.heard = 0, cs.kind = 0, tones.quiet = 0;
     cs.st = ST_TEST, cs.dirty = 1;
@@ -284,7 +289,7 @@ static void draw_result(void) {
     header("Calibrated", sub, 0);
     calib_bands(&cs.res, cs.res.strength, &preset, 0);
     for (int i = 0; i < CAL_BANDS; ++i) hz[i] = CAL_FC[i], db[i] = cs.res.corr[i] * cs.res.strength / 100;
-    curve(&preset, 0, hz, db, CAL_BANDS);
+    curve(&preset, 48000, 0, hz, db, CAL_BANDS);
     bar_t bar = { 0, 100, 0, cs.res.strength };
     snprintf(val, sizeof val, "%d%%", cs.res.strength);
     list_row(ROW_Y, cs.sel == R_STRENGTH, cs.taken, "Strength", val, &bar);
@@ -514,7 +519,7 @@ int calibrate_main(int argc, char **argv) {
     profile_active(&cs.profile);
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);
-    if ((cs.left_off = session_kept(&cs.session))) cs.sel = I_GO_ON;
+    if ((cs.left_off = session_kept(&cs.session, &cs.at))) cs.sel = I_GO_ON;
     run_drain(&cs.vol);
     cs.dirty = 1;
     long long last = mono_ms();
@@ -549,7 +554,11 @@ int calibrate_main(int argc, char **argv) {
         if (mono_ms() - last > IDLE_MS) LOG("calibrate: idle, leaving"), run_quit = 1;
     }
     if (cs.st == ST_RESULT) strength_save();
-    if ((cs.st == ST_TEST || cs.st == ST_MENU) && cs.session.answers) session_keep(&cs.session);
+    if ((cs.st == ST_TEST || cs.st == ST_MENU) && cs.session.answers) {
+        heard_at_t at = { cs.vol.level, "" };
+        snprintf(at.output, sizeof at.output, "%s", out_name());
+        session_keep(&cs.session, &at);
+    }
     sound_end();
     eq_finish(&cs.apply);
     free(cs.apply.text), free(cs.apply.pending);

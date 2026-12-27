@@ -31,6 +31,7 @@ void out_gain(int volume, int level);
  * does that, the player going on from where it was; it can take seconds. 0: it couldn't (out_error). */
 int out_lost(void);
 int out_follow(void);
+const char *out_name(void);  /* the output it plays on, as Pod names it: a headset by its address */
 const char *out_error(void); /* not empty once the output failed */
 /* Counts since out_start: ALSA underruns, and samples clipped at the output (a player's headroom
  * should leave none: a safety net, logged). */

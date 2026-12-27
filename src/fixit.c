@@ -185,11 +185,11 @@ static void draw(void) {
         double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
         if (fs.state == F_SCORED) { /* the hidden change grey, what's left of it in the accent */
             preset_t hidden = { 1, { fs.hidden } };
-            curve(&hidden, 1, 0, 0, 0);
+            curve(&hidden, AB_RATE, 1, 0, 0, 0);
             curve_over(&fs.both, 0);
         } else {
             preset_t mine = { 1, { { F_PK, cf, cg, FIX_Q } } };
-            curve(&mine, 0, &cf, &cg, 1);
+            curve(&mine, AB_RATE, 0, &cf, &cg, 1);
         }
         pill(VIEW_W / 2 - 96, 126, 90, !fs.b, "A  Flat");
         pill(VIEW_W / 2 + 6, 126, 90, fs.b, "B  EQ");

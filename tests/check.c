@@ -2052,15 +2052,17 @@ static void check_calib_store(void) {
     free(kept);
     /* a test left halfway goes on where it was, for this profile alone */
     session_t half, on;
+    heard_at_t at = { -1, "" };
     session_init(&half, 7), session_forget();
-    CHECK(!session_kept(&on));
+    CHECK(!session_kept(&on, &at));
     session_answer(&half, ANS_LOUDER), session_answer(&half, ANS_QUIETER);
-    CHECK(session_keep(&half) && session_kept(&on) && !memcmp(&on, &half, sizeof on));
+    CHECK(session_keep(&half, &(heard_at_t){ 42, "hw:1" }) && at.volume == -1 && session_kept(&on, &at) && !memcmp(&on, &half, sizeof on));
+    CHECK(at.volume == 42 && !strcmp(at.output, "hw:1"));
     char made[PROFILE_NAME + 1];
-    CHECK(profile_new("Other", made, sizeof made) == 1 && profile_use("Other") && !session_kept(&on) && profile_use("Default") && session_kept(&on));
+    CHECK(profile_new("Other", made, sizeof made) == 1 && profile_use("Other") && !session_kept(&on, &at) && profile_use("Default") && session_kept(&on, &at));
     CHECK(profile_delete("Other") == 1);
     session_forget();
-    CHECK(!session_kept(&on));
+    CHECK(!session_kept(&on, &at));
     /* a second session: the first moves to .1; a strength change keeps it there */
     c.match[2] = -4;
     CHECK(calib_save(&c, 1) && calib_load_prev(&e) && e.match[2] == -6);

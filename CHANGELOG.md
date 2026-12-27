@@ -84,6 +84,8 @@
   - The break reminder comes in Sliders and Calibrate too. Leaving Calibrate at it keeps your answers.
   - **Play the song that's on instead**, under Preview song, stops using the one you chose.
   - Temperature's value is the tilt it really makes. Calibrate leaves bands alone that nothing links to 1 kHz any more.
+  - Sliders says when the song's peaks are cut: some very loud songs do that with large settings, on Pod's EQ too.
+  - Going on with a Calibrate test sets the volume it was heard at, on the same output, and the curve in Sliders is drawn at the song's own sample rate.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
