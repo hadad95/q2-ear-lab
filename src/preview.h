@@ -14,9 +14,9 @@
 int preview_start(const char *path, place_t at);
 /* Calibrate's signals (calib.h's tones_t, filled on the output thread), no filters. 1 when it
  * plays. preview_stop stops it. */
-int tones_start(tones_t *t);
+int tones_start(tones_t *signals);
 void preview_stop(void);              /* faded out first */
-void preview_chain(const chain_t *c); /* faded in over the next block */
+void preview_chain(const chain_t *chain); /* faded in over the next block */
 void preview_pause(int on);           /* faded out and in; the song waits */
 /* Not empty when the preview stopped on an error (the song couldn't be decoded, the output
  * failed). */

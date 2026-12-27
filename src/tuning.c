@@ -49,54 +49,54 @@ static void toast(const char *msg) {
 /* EQ preview off plays the plain song as loud as the EQ: louder or quieter would sound better or worse
  * for that alone. */
 static void chain_update(void) {
-    chain_t c;
-    profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &c);
-    preview_chain(&c);
+    chain_t chain;
+    profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &chain);
+    preview_chain(&chain);
 }
 
-/* row r's slider, -1 none; the Calibration row is -2 */
-static int slider_of(int r) {
-    if (vs.base && r == 0) return -2;
-    r -= vs.base;
-    return r < SLIDERS ? r : -1;
+/* a row's slider, -1 none; the Calibration row is -2 */
+static int slider_of(int row) {
+    if (vs.base && row == 0) return -2;
+    row -= vs.base;
+    return row < SLIDERS ? row : -1;
 }
-static int action_of(int r) { return r - vs.base - SLIDERS; }
+static int action_of(int row) { return row - vs.base - SLIDERS; }
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-static void draw_row(int r, int y) {
-    int sel = r == vs.sel, taken = sel && vs.taken, k = slider_of(r);
+static void draw_row(int row, int y) {
+    int sel = row == vs.sel, taken = sel && vs.taken, k = slider_of(row);
     char val[32] = "";
     if (k == -2) {
-        bar_t b = { 0, 100, 0, cal.strength };
+        bar_t bar = { 0, 100, 0, cal.strength };
         snprintf(val, sizeof val, "%d%%", cal.strength);
-        list_row(y, sel, taken, "Calibration", val, &b);
+        list_row(y, sel, taken, "Calibration", val, &bar);
     } else if (k >= 0) {
-        const slider_t *s = &SLIDER[k];
-        bar_t b = { -SLIDER_END, SLIDER_END, 0, vs.v[k] };
-        if (!s->band[1].fc || !vs.v[k]) db_text(vs.v[k] * s->band[0].step, val, sizeof val);
+        const slider_t *slider = &SLIDER[k];
+        bar_t bar = { -SLIDER_END, SLIDER_END, 0, vs.v[k] };
+        if (!slider->band[1].fc || !vs.v[k]) db_text(vs.v[k] * slider->band[0].step, val, sizeof val);
         else /* Temperature's four filters add up to a tilt: 0.1 dB a step at each end of the range */
-            snprintf(val, sizeof val, "%s %.1f", vs.v[k] < 0 ? s->low : s->high, fabs(vs.v[k]) * 0.1);
-        list_row(y, sel, taken, s->name, val, &b);
+            snprintf(val, sizeof val, "%s %.1f", vs.v[k] < 0 ? slider->low : slider->high, fabs(vs.v[k]) * 0.1);
+        list_row(y, sel, taken, slider->name, val, &bar);
     } else {
         static const char *const NAME[] = { "EQ preview", "Apply to Pod's EQ", "Save to EQ folder",
                                             "Reset all sliders" };
-        int a = action_of(r);
-        if (a == A_COMPARE) snprintf(val, sizeof val, "%s", vs.bypass ? "Off" : "On");
-        if (a == A_APPLY && vs.apply.state == EQ_WAITING) snprintf(val, sizeof val, "Applying\xe2\x80\xa6");
-        list_row(y, sel, 0, NAME[a], val, 0);
+        int action = action_of(row);
+        if (action == A_COMPARE) snprintf(val, sizeof val, "%s", vs.bypass ? "Off" : "On");
+        if (action == A_APPLY && vs.apply.state == EQ_WAITING) snprintf(val, sizeof val, "Applying\xe2\x80\xa6");
+        list_row(y, sel, 0, NAME[action], val, 0);
     }
 }
 
 static void draw(void) {
     char line[300];
-    preset_t p = { 0 };
+    preset_t preset = { 0 };
     fill(0, 0, VIEW_W, VIEW_H, BG);
     const char *sub = vs.note; /* why there is no preview */
     if (vs.previewing) sub = line, snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "", vs.song);
     header("Sliders", sub, 0);
-    profile_bands(&cal, vs.v, &p, 0);
-    curve(&p, vs.bypass, 0, 0, 0);
+    profile_bands(&cal, vs.v, &preset, 0);
+    curve(&preset, vs.bypass, 0, 0, 0);
     for (int i = 0; i < VISIBLE && vs.top + i < vs.rows; ++i) draw_row(vs.top + i, ROW_Y + i * ROW_H);
     footer(vs.taken ? "Wheel: adjust \xc2\xb7 Centre: done"
            : slider_of(vs.sel) != -1 ? "Centre: adjust \xc2\xb7 Return: leave"
@@ -109,8 +109,8 @@ static void draw(void) {
 
 /* ---- Input -------------------------------------------------------------------------------------- */
 
-static void select_row(int r) {
-    vs.sel = r < 0 ? 0 : r >= vs.rows ? vs.rows - 1 : r;
+static void select_row(int row) {
+    vs.sel = row < 0 ? 0 : row >= vs.rows ? vs.rows - 1 : row;
     if (vs.sel < vs.top) vs.top = vs.sel;
     if (vs.sel >= vs.top + VISIBLE) vs.top = vs.sel - VISIBLE + 1;
     vs.dirty = 1;
@@ -137,9 +137,9 @@ static void let_go(void) {
 static void leave(void) {
     save_changes();
     if ((vs.changed || vs.cal_changed) && !vs.warned) {
-        char t[128];
-        snprintf(t, sizeof t, "%s\nPress again to leave without it", unsaved_msg());
-        toast(t), vs.warned = 1;
+        char message[128];
+        snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
+        toast(message), vs.warned = 1;
     } else
         run_quit = 1;
 }
@@ -175,24 +175,24 @@ static void press(void) {
     vs.dirty = 1;
 }
 
-static void input(const event_t *e) {
-    if (vol_event(&vs.vol, e)) {
+static void input(const event_t *event) {
+    if (vol_event(&vs.vol, event)) {
         vs.dirty = 1;
-    } else if (e->kind == 'w') {
-        int n = wheel_steps(e->a);
-        if (!n) return;
+    } else if (event->kind == 'w') {
+        int steps = wheel_steps(event->a);
+        if (!steps) return;
         int k = slider_of(vs.sel);
         if (vs.taken && k == -2) {
-            int v = cal.strength + n * STRENGTH_STEP;
-            v = v < 0 ? 0 : v > 100 ? 100 : v;
-            if (v != cal.strength) cal.strength = v, vs.cal_changed = 1, chain_update(), vs.dirty = 1;
+            int strength = cal.strength + steps * STRENGTH_STEP;
+            strength = strength < 0 ? 0 : strength > 100 ? 100 : strength;
+            if (strength != cal.strength) cal.strength = strength, vs.cal_changed = 1, chain_update(), vs.dirty = 1;
         } else if (vs.taken && k >= 0) {
-            double v = slider_clamp(vs.v[k] + n);
-            if (v != vs.v[k]) vs.v[k] = v, vs.changed = 1, chain_update(), vs.dirty = 1;
+            double value = slider_clamp(vs.v[k] + steps);
+            if (value != vs.v[k]) vs.v[k] = value, vs.changed = 1, chain_update(), vs.dirty = 1;
         } else
-            select_row(vs.sel + n);
-    } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
-        switch (e->a) {
+            select_row(vs.sel + steps);
+    } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
+        switch (event->a) {
         case KEY_CENTRE: press(); break;
         case KEY_RETURN:
             if (vs.taken) let_go();
@@ -204,7 +204,7 @@ static void input(const event_t *e) {
             break;
         case KEY_PREV:
         case KEY_NEXT:
-            if (vs.previewing) vol_step(&vs.vol, e->a == KEY_NEXT ? 1 : -1), vs.dirty = 1;
+            if (vs.previewing) vol_step(&vs.vol, event->a == KEY_NEXT ? 1 : -1), vs.dirty = 1;
             break;
         }
     }
@@ -257,17 +257,18 @@ static void preview_begin(void) {
 }
 
 static void applied(void) {
-    char t[160];
+    char message[160];
     prof_t prof;
     switch (eq_poll(&vs.apply)) {
     case EQ_OK:
         vs.applied = 1;
         profile_active(&prof);
-        if (*vs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, vs.apply.backed_up);
-        else snprintf(t, sizeof t, "Applied %s to Pod's EQ", prof.name);
-        toast(t);
+        if (*vs.apply.backed_up)
+            snprintf(message, sizeof message, "Applied %s\nOld EQ saved: EQ/%s", prof.name, vs.apply.backed_up);
+        else snprintf(message, sizeof message, "Applied %s to Pod's EQ", prof.name);
+        toast(message);
         break;
-    case EQ_ERROR: snprintf(t, sizeof t, "Pod's EQ: %s", vs.apply.why), toast(t); break;
+    case EQ_ERROR: snprintf(message, sizeof message, "Pod's EQ: %s", vs.apply.why), toast(message); break;
     case EQ_TIMEOUT: toast("Q2 Pod didn't answer"); break;
     }
 }
@@ -292,11 +293,11 @@ int tuning_main(int argc, char **argv) {
     vs.dirty = 1;
     long long last = mono_ms();
     while (!run_quit) {
-        event_t e;
+        event_t event;
         int boxed = vol_boxed(&vs.vol);
         if (vs.dirty || boxed) draw();
-        if (screen_wait(vs.apply.state == EQ_WAITING || vs.toast[0] || boxed ? 100 : 1000, &e))
-            input(&e), last = mono_ms();
+        if (screen_wait(vs.apply.state == EQ_WAITING || vs.toast[0] || boxed ? 100 : 1000, &event))
+            input(&event), last = mono_ms();
         if (vs.apply.state == EQ_WAITING) applied();
         if (vs.previewing) out_watch("tuning");
         if (vs.previewing && !vs.paused) break_tick();

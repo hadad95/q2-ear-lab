@@ -17,140 +17,140 @@ static void eq_path(char *path, const char *ext) {
 
 /* A seq never used before, also across restarts (Q2 Pod takes one its .eq.done already answers
  * as done): the wall clock in ms, and a counter for two in one ms. 1 to 23 of [0-9a-z]. */
-static void new_seq(char *seq, size_t n) {
+static void new_seq(char *seq, size_t room) {
     static unsigned count;
     struct timeval tv;
     gettimeofday(&tv, 0);
-    snprintf(seq, n, "%llx%x", (unsigned long long)tv.tv_sec * 1000 + (unsigned)tv.tv_usec / 1000,
+    snprintf(seq, room, "%llx%x", (unsigned long long)tv.tv_sec * 1000 + (unsigned)tv.tv_usec / 1000,
              count++ & 0xfff);
 }
 
-int eq_send(eq_t *q, const char *body) {
+int eq_send(eq_t *eq, const char *body) {
     char path[PATH_N];
-    if (q->state == EQ_WAITING) return 0;
-    size_t blen = strlen(body), n;
+    if (eq->state == EQ_WAITING) return 0;
+    size_t blen = strlen(body), len;
     char *req = malloc(blen + 32);
     if (!req) return 0;
-    new_seq(q->seq, sizeof q->seq);
-    n = (size_t)snprintf(req, 32, "%s\n", q->seq);
-    memcpy(req + n, body, blen);
+    new_seq(eq->seq, sizeof eq->seq);
+    len = (size_t)snprintf(req, 32, "%s\n", eq->seq);
+    memcpy(req + len, body, blen);
     eq_path(path, "");
-    int ok = file_put(path, req, n + blen, 0);
+    int ok = file_put(path, req, len + blen, 0);
     free(req);
     if (!ok) {
         LOG("eq: can't write %s", path);
         return 0;
     }
-    q->state = EQ_WAITING, q->sent = mono_ms(), q->get = !strcmp(body, "get"), q->apply = 0;
+    eq->state = EQ_WAITING, eq->sent = mono_ms(), eq->get = !strcmp(body, "get"), eq->apply = 0;
     /* a preset's first line is enough to know it by; a "get", asked for each page, goes unlogged
      * till its answer, which is one line */
-    if (!q->get)
-        LOG("eq: sent %s: %.*s%s", q->seq, (int)strcspn(body, "\r\n"), body,
+    if (!eq->get)
+        LOG("eq: sent %s: %.*s%s", eq->seq, (int)strcspn(body, "\r\n"), body,
             body[strcspn(body, "\r\n")] ? " ..." : "");
     return 1;
 }
 
-int eq_answer(eq_t *q, const char *done) {
-    size_t sl = strlen(q->seq);
-    if (!*q->seq || strncmp(done, q->seq, sl) || done[sl] != ' ') return 0;
-    const char *s = done + sl + 1, *eol = s + strcspn(s, "\n");
-    free(q->text), q->text = 0, q->mode[0] = q->why[0] = 0;
-    if (!strncmp(s, "ok", 2) && (s + 2 == eol || s[2] == '\r')) {
-        const char *m = *eol ? eol + 1 : eol, *meol = m + strcspn(m, "\n");
-        if (strncmp(m, "mode ", 5)) { /* an ok without the mode is no answer of the kind asked */
-            q->state = EQ_ERROR;
-            snprintf(q->why, sizeof q->why, "Unexpected answer");
+int eq_answer(eq_t *eq, const char *done) {
+    size_t sl = strlen(eq->seq);
+    if (!*eq->seq || strncmp(done, eq->seq, sl) || done[sl] != ' ') return 0;
+    const char *line = done + sl + 1, *eol = line + strcspn(line, "\n");
+    free(eq->text), eq->text = 0, eq->mode[0] = eq->why[0] = 0;
+    if (!strncmp(line, "ok", 2) && (line + 2 == eol || line[2] == '\r')) {
+        const char *mode = *eol ? eol + 1 : eol, *meol = mode + strcspn(mode, "\n");
+        if (strncmp(mode, "mode ", 5)) { /* an ok without the mode is no answer of the kind asked */
+            eq->state = EQ_ERROR;
+            snprintf(eq->why, sizeof eq->why, "Unexpected answer");
             return 1;
         }
-        snprintf(q->mode, sizeof q->mode, "%.*s", (int)strcspn(m + 5, "\r\n"), m + 5);
-        q->text = strdup(*meol ? meol + 1 : meol);
-        q->state = EQ_OK;
+        snprintf(eq->mode, sizeof eq->mode, "%.*s", (int)strcspn(mode + 5, "\r\n"), mode + 5);
+        eq->text = strdup(*meol ? meol + 1 : meol);
+        eq->state = EQ_OK;
     } else {
-        const char *why = strncmp(s, "error ", 6) ? s : s + 6;
-        size_t n = (size_t)(eol - why);
-        n -= n && why[n - 1] == '\r';
-        q->state = EQ_ERROR;
-        snprintf(q->why, sizeof q->why, "%.*s", (int)n, why);
+        const char *why = strncmp(line, "error ", 6) ? line : line + 6;
+        size_t len = (size_t)(eol - why);
+        len -= len && why[len - 1] == '\r';
+        eq->state = EQ_ERROR;
+        snprintf(eq->why, sizeof eq->why, "%.*s", (int)len, why);
     }
     return 1;
 }
 
 /* An eq_apply's step, once an answer is in: after the get, keep the PEQ and send the preset;
  * after the preset, record what Pod now has. */
-static void apply_next(eq_t *q) {
-    char *preset = q->pending;
-    q->pending = 0;
-    if (!q->get) { /* the preset's answer */
-        q->apply = 0;
-        if (q->state == EQ_OK) peq_applied(q->text); /* as Pod gives it, should that differ from what went */
+static void apply_next(eq_t *eq) {
+    char *preset = eq->pending;
+    eq->pending = 0;
+    if (!eq->get) { /* the preset's answer */
+        eq->apply = 0;
+        if (eq->state == EQ_OK) peq_applied(eq->text); /* as Pod gives it, should that differ from what went */
         return;
     }
-    if (q->state == EQ_OK && preset) {
-        if (!peq_backup(q->text, q->backed_up, sizeof q->backed_up)) {
-            q->state = EQ_ERROR, q->apply = 0;
-            snprintf(q->why, sizeof q->why, "unchanged, as a copy of it couldn't be saved");
+    if (eq->state == EQ_OK && preset) {
+        if (!peq_backup(eq->text, eq->backed_up, sizeof eq->backed_up)) {
+            eq->state = EQ_ERROR, eq->apply = 0;
+            snprintf(eq->why, sizeof eq->why, "unchanged, as a copy of it couldn't be saved");
         } else {
-            q->state = EQ_IDLE;
+            eq->state = EQ_IDLE;
             /* recorded before it goes: a run that leaves before Pod answers would otherwise find it at
              * the next Apply as the user's, and save it over the user's own */
             peq_applied(preset);
-            if (eq_send(q, preset)) q->apply = 1;
-            else q->state = EQ_ERROR, snprintf(q->why, sizeof q->why, "couldn't be asked");
+            if (eq_send(eq, preset)) eq->apply = 1;
+            else eq->state = EQ_ERROR, snprintf(eq->why, sizeof eq->why, "couldn't be asked");
         }
     } else
-        q->apply = 0; /* the get failed: nothing sent */
+        eq->apply = 0; /* the get failed: nothing sent */
     free(preset);
 }
 
-int eq_apply(eq_t *q, const char *preset) {
-    char *p = strdup(preset);
-    if (!p || !eq_send(q, "get")) return free(p), 0;
-    free(q->pending), q->pending = p, q->apply = 1, q->backed_up[0] = 0;
+int eq_apply(eq_t *eq, const char *preset) {
+    char *copy = strdup(preset);
+    if (!copy || !eq_send(eq, "get")) return free(copy), 0;
+    free(eq->pending), eq->pending = copy, eq->apply = 1, eq->backed_up[0] = 0;
     return 1;
 }
 
-int eq_poll(eq_t *q) {
+int eq_poll(eq_t *eq) {
     char path[PATH_N];
-    if (q->state != EQ_WAITING) return q->state;
+    if (eq->state != EQ_WAITING) return eq->state;
     eq_path(path, ".done");
     char *done = file_get(path, 0);
-    if (done && eq_answer(q, done)) {
-        if (q->state == EQ_OK) /* the whole PEQ for an Apply's answer alone */
-            LOG("eq: %s %s ok, mode %s, %d bands on, preamp %s, after %lld ms%s%s", q->seq, q->get ? "get" : "set",
-                q->mode, peq_bands_on(q->text), peq_auto_preamp(q->text) ? "Auto" : "set", mono_ms() - q->sent,
-                q->get ? "" : ":\n", q->get ? "" : q->text);
+    if (done && eq_answer(eq, done)) {
+        if (eq->state == EQ_OK) /* the whole PEQ for an Apply's answer alone */
+            LOG("eq: %s %s ok, mode %s, %d bands on, preamp %s, after %lld ms%s%s", eq->seq, eq->get ? "get" : "set",
+                eq->mode, peq_bands_on(eq->text), peq_auto_preamp(eq->text) ? "Auto" : "set", mono_ms() - eq->sent,
+                eq->get ? "" : ":\n", eq->get ? "" : eq->text);
         else
-            LOG("eq: %s error: %s", q->seq, q->why);
-    } else if (mono_ms() - q->sent > EQ_WAIT_MS) {
-        q->state = EQ_TIMEOUT;
-        LOG("eq: %s not answered in %d ms", q->seq, EQ_WAIT_MS);
+            LOG("eq: %s error: %s", eq->seq, eq->why);
+    } else if (mono_ms() - eq->sent > EQ_WAIT_MS) {
+        eq->state = EQ_TIMEOUT;
+        LOG("eq: %s not answered in %d ms", eq->seq, EQ_WAIT_MS);
     }
     free(done);
-    if (q->apply && q->state != EQ_WAITING) apply_next(q);
-    return q->state;
+    if (eq->apply && eq->state != EQ_WAITING) apply_next(eq);
+    return eq->state;
 }
 
-void eq_finish(eq_t *q) {
+void eq_finish(eq_t *eq) {
     long long end = mono_ms() + EQ_FINISH_MS;
-    while (eq_poll(q) == EQ_WAITING && mono_ms() < end) usleep(20000);
-    if (q->state == EQ_WAITING) LOG("eq: %s left unanswered as the run ends", q->seq);
+    while (eq_poll(eq) == EQ_WAITING && mono_ms() < end) usleep(20000);
+    if (eq->state == EQ_WAITING) LOG("eq: %s left unanswered as the run ends", eq->seq);
 }
 
 int peq_bands_on(const char *text) {
-    int n = 0;
-    for (const char *s = text; s && *s; s += strcspn(s, "\n"), s += *s == '\n') {
-        s += strspn(s, " \t");
-        if (!strncmp(s, "Filter", 6) && strstr(s, ": ON ") &&
-            strstr(s, ": ON ") < s + strcspn(s, "\n"))
-            ++n;
+    int count = 0;
+    for (const char *line = text; line && *line; line += strcspn(line, "\n"), line += *line == '\n') {
+        line += strspn(line, " \t");
+        if (!strncmp(line, "Filter", 6) && strstr(line, ": ON ") &&
+            strstr(line, ": ON ") < line + strcspn(line, "\n"))
+            ++count;
     }
-    return n;
+    return count;
 }
 
 int peq_auto_preamp(const char *text) {
-    for (const char *s = text; s && *s; s += strcspn(s, "\n"), s += *s == '\n') {
-        s += strspn(s, " \t");
-        if (!strncmp(s, "Preamp:", 7)) return 0;
+    for (const char *line = text; line && *line; line += strcspn(line, "\n"), line += *line == '\n') {
+        line += strspn(line, " \t");
+        if (!strncmp(line, "Preamp:", 7)) return 0;
     }
     return 1;
 }

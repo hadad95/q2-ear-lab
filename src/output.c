@@ -44,18 +44,18 @@ static volatile float gain = 1;
 static char error[96];
 static int open_err; /* pcm_open's last failure, so the screen can say what to do about a busy output */
 
-static void dac_set(unsigned long req, int v) {
+static void dac_set(unsigned long req, int value) {
     int fd = open(DAC, O_RDWR | O_CLOEXEC);
     if (fd < 0) return;
-    ioctl(fd, req, &v);
+    ioctl(fd, req, &value);
     close(fd);
 }
 
 static const char *usb_device(char *out) {
-    char *cards = file_get("/proc/asound/cards", 0), *u = cards ? strstr(cards, ": USB-Audio - ") : 0;
-    if (!u) return free(cards), "plughw:1,0";
-    while (u > cards && u[-1] != '\n') --u;
-    snprintf(out, 16, "plughw:%d,0", atoi(u));
+    char *cards = file_get("/proc/asound/cards", 0), *usb = cards ? strstr(cards, ": USB-Audio - ") : 0;
+    if (!usb) return free(cards), "plughw:1,0";
+    while (usb > cards && usb[-1] != '\n') --usb;
+    snprintf(out, 16, "plughw:%d,0", atoi(usb));
     free(cards);
     return out;
 }
@@ -66,13 +66,13 @@ static volatile int *flag_map(const char *name) {
     snprintf(path, sizeof path, "%s/%s", tmp_dir, name);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return 0;
-    void *p = mmap(0, sizeof(int), PROT_READ, MAP_SHARED, fd, 0);
+    void *map = mmap(0, sizeof(int), PROT_READ, MAP_SHARED, fd, 0);
     close(fd);
-    return p == MAP_FAILED ? 0 : p;
+    return map == MAP_FAILED ? 0 : map;
 }
 
-static long alsa_writei(void *p, const short *lr, unsigned long frames) { return snd_pcm_writei(p, lr, frames); }
-static int alsa_recover(void *p, int err) { return snd_pcm_recover(p, err, 1); }
+static long alsa_writei(void *handle, const short *lr, unsigned long frames) { return snd_pcm_writei(handle, lr, frames); }
+static int alsa_recover(void *handle, int err) { return snd_pcm_recover(handle, err, 1); }
 
 static void *out_thread(void *arg) {
     (void)arg;
@@ -83,30 +83,30 @@ static void *out_thread(void *arg) {
     pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
     volatile int *mono = 0, *swap = 0;
     unsigned lead = jack ? JACK_LEAD : 0;
-    for (unsigned n = 0; running; ++n) {
-        if (!(n % 50)) {
+    for (unsigned block = 0; running; ++block) {
+        if (!(block % 50)) {
             if (!mono) mono = flag_map("q2mono");
             if (!swap) swap = flag_map("q2swap");
         }
-        if (n < lead) memset(lr, 0, sizeof lr);
+        if (block < lead) memset(lr, 0, sizeof lr);
         else fill_next(lr, OUT_PERIOD);
-        float g = gain * 32767;
+        float scale = gain * 32767;
         unsigned clipped = 0;
         for (int i = 0; i < OUT_PERIOD; ++i) {
-            float l = lr[2 * i] * g, rr = lr[2 * i + 1] * g;
-            if (mono && *mono > 0) l = rr = (l + rr) / 2;
+            float left = lr[2 * i] * scale, rr = lr[2 * i + 1] * scale;
+            if (mono && *mono > 0) left = rr = (left + rr) / 2;
             if (swap && *swap > 0) {
-                float t = l;
-                l = rr, rr = t;
+                float swapped = left;
+                left = rr, rr = swapped;
             }
-            clipped += (l > 32767 || l < -32768) + (rr > 32767 || rr < -32768);
-            s16[2 * i] = (short)(l > 32767 ? 32767 : l < -32768 ? -32768 : lrintf(l));
+            clipped += (left > 32767 || left < -32768) + (rr > 32767 || rr < -32768);
+            s16[2 * i] = (short)(left > 32767 ? 32767 : left < -32768 ? -32768 : lrintf(left));
             s16[2 * i + 1] = (short)(rr > 32767 ? 32767 : rr < -32768 ? -32768 : lrintf(rr));
         }
         clips += clipped;
-        unsigned u = 0;
-        int err = pcm_write_all(pcm, s16, OUT_PERIOD, alsa_writei, alsa_recover, &u);
-        underruns += u;
+        unsigned missed = 0;
+        int err = pcm_write_all(pcm, s16, OUT_PERIOD, alsa_writei, alsa_recover, &missed);
+        underruns += missed;
         if (err) {
             snprintf(error, sizeof error, "The output stopped");
             LOG("output: ALSA: %s", snd_strerror(err));
@@ -119,18 +119,18 @@ static void *out_thread(void *arg) {
 /* Who holds a busy "plughw:C,D", for the log: its stream's state and owner from /proc/asound, which
  * any user may read, and the owner's command line. */
 static void pcm_holder(const char *dev) {
-    int card = 0, d = 0;
+    int card = 0, dev_no = 0;
     char path[96], *st, *cmd = 0;
-    if (sscanf(dev, "plughw:%d,%d", &card, &d) != 2) return;
-    snprintf(path, sizeof path, "/proc/asound/card%d/pcm%dp/sub0/status", card, d);
+    if (sscanf(dev, "plughw:%d,%d", &card, &dev_no) != 2) return;
+    snprintf(path, sizeof path, "/proc/asound/card%d/pcm%dp/sub0/status", card, dev_no);
     if (!(st = file_get(path, 0))) return LOG("output: %s: no %s", dev, path);
     char *own = strstr(st, "owner_pid"), *state = strstr(st, "state:");
     int pid = own ? atoi(strchr(own, ':') ? strchr(own, ':') + 1 : own) : 0;
     if (pid > 0) {
-        size_t n = 0;
+        size_t len = 0;
         snprintf(path, sizeof path, "/proc/%d/cmdline", pid);
-        if ((cmd = file_get(path, &n)))
-            for (size_t i = 0; i + 1 < n; ++i)
+        if ((cmd = file_get(path, &len)))
+            for (size_t i = 0; i + 1 < len; ++i)
                 if (!cmd[i]) cmd[i] = ' ';
     }
     LOG("output: %s is held: %.*s, owner pid %d (%s)", dev, state ? (int)strcspn(state, "\n") : 6,

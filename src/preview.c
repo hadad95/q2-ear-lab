@@ -88,7 +88,7 @@ static void *decode_thread(void *arg) {
     AVFrame *fr = av_frame_alloc();
     AVDictionary *opts = 0;
     static float out[2 * SWR_ROOM];
-    uint8_t *o = (uint8_t *)out;
+    uint8_t *room = (uint8_t *)out;
     char url[PATH_N + 8];
     int si = -1, err = 0, empty = 0; /* empty: passes in a row that gave no sound */
     double end = song_at.end_s, from = song_at.at_s; /* from: this pass's start */
@@ -125,8 +125,8 @@ static void *decode_thread(void *arg) {
             avcodec_flush_buffers(dc);
             seek = 0;
         }
-        int r = av_read_frame(ic, pkt);
-        if (r < 0) {
+        int got = av_read_frame(ic, pkt);
+        if (got < 0) {
             ended = 1;
             continue;
         }
@@ -134,14 +134,14 @@ static void *decode_thread(void *arg) {
             av_packet_unref(pkt);
             continue;
         }
-        r = avcodec_send_packet(dc, pkt);
+        got = avcodec_send_packet(dc, pkt);
         av_packet_unref(pkt);
-        while (streaming && r >= 0 && avcodec_receive_frame(dc, fr) >= 0) {
+        while (streaming && got >= 0 && avcodec_receive_frame(dc, fr) >= 0) {
             int64_t ts = fr->best_effort_timestamp;
-            double t = ts == AV_NOPTS_VALUE ? from : (double)ts * tb;
+            double at = ts == AV_NOPTS_VALUE ? from : (double)ts * tb;
             double len = (double)fr->nb_samples / fr->sample_rate;
-            if (t + len < from) continue; /* before the start, past the seek's key frame */
-            if (end > 0 && t >= end) {
+            if (at + len < from) continue; /* before the start, past the seek's key frame */
+            if (end > 0 && at >= end) {
                 ended = 1;
                 break;
             }
@@ -160,19 +160,19 @@ static void *decode_thread(void *arg) {
                 in_layout = layout, in_fmt = fr->format, in_rate = fr->sample_rate;
             }
             /* the frame the seek landed in: from the start on, not from the frame's own start */
-            int skip = t < from ? (int)((from - t) * PREVIEW_RATE) : 0;
+            int skip = at < from ? (int)((from - at) * PREVIEW_RATE) : 0;
             /* a frame can give more than one room's worth, and swr keeps the rest until it is asked:
              * so ask again, with no new input, before the next frame is read */
-            int n = swr_convert(swr, &o, SWR_ROOM, (const uint8_t **)fr->extended_data, fr->nb_samples);
+            int frames = swr_convert(swr, &room, SWR_ROOM, (const uint8_t **)fr->extended_data, fr->nb_samples);
             for (;;) {
-                int drop = skip < n ? skip : n;
+                int drop = skip < frames ? skip : frames;
                 skip -= drop;
-                if (n > drop) {
+                if (frames > drop) {
                     empty = 0;
-                    if (!ring_push(out + 2 * drop, n - drop)) goto done;
+                    if (!ring_push(out + 2 * drop, frames - drop)) goto done;
                 }
-                if (n < SWR_ROOM) break;
-                n = swr_convert(swr, &o, SWR_ROOM, (const uint8_t **)fr->extended_data, 0);
+                if (frames < SWR_ROOM) break;
+                frames = swr_convert(swr, &room, SWR_ROOM, (const uint8_t **)fr->extended_data, 0);
             }
         }
     }
@@ -212,8 +212,8 @@ static void fill(float *lr, int frames) {
     if (fresh) chain_fade(&chain_now, &next, &mem, lr, frames), chain_now = next;
     else chain_run(&chain_now, &mem, lr, frames);
     for (int i = 0; level != to && i < frames; ++i) {
-        float v = level + (to - level) * (float)(i + 1) / (float)frames;
-        lr[2 * i] *= v, lr[2 * i + 1] *= v;
+        float gain = level + (to - level) * (float)(i + 1) / (float)frames;
+        lr[2 * i] *= gain, lr[2 * i + 1] *= gain;
     }
     level = to;
 }
@@ -225,11 +225,11 @@ static void begin(void) {
     memset(&mem, 0, sizeof mem);
 }
 
-int tones_start(tones_t *t) {
+int tones_start(tones_t *signals) {
     if (out_running() || streaming) return 0;
     begin();
     chain_now = (chain_t){ .n = 0, .g = 1 }, chain_new = 0;
-    tones = t;
+    tones = signals;
     return out_start(fill) || (tones = 0, 0);
 }
 
@@ -259,11 +259,11 @@ void preview_stop(void) {
     tones = 0;
 }
 
-void preview_chain(const chain_t *c) {
+void preview_chain(const chain_t *chain) {
     pthread_mutex_lock(&lock);
-    chain_next = *c, chain_new = 1;
+    chain_next = *chain, chain_new = 1;
     pthread_mutex_unlock(&lock);
-    if (!out_running()) chain_now = *c, chain_new = 0;
+    if (!out_running()) chain_now = *chain, chain_new = 0;
 }
 
 void preview_pause(int on) { paused = on; }

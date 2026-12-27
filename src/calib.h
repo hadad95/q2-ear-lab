@@ -55,7 +55,7 @@ typedef struct {
     float g;
 } tones_t;
 #define PAIR_LEN (2 * BURST + GAP)
-void tones_fill(tones_t *t, float *lr, int frames);
+void tones_fill(tones_t *tones, float *lr, int frames);
 
 /* Where an ask of kind (T_) is, ms after its sound starts (negative before); *next gets the ms
  * until that changes, -1 when it won't. What the screen shows of a sound changes only then. */
@@ -100,18 +100,18 @@ typedef struct {
     unsigned seed;
 } session_t;
 
-void session_init(session_t *s, unsigned seed); /* s->cur: the first comparison to ask */
-/* The answer for comparison s->cur at its level; moves s->cur to another comparison still going,
+void session_init(session_t *session, unsigned seed); /* session->cur: the first comparison to ask */
+/* The answer for comparison session->cur at its level; moves it to another comparison still going,
  * at random. 1 when every one is done. */
-int session_answer(session_t *s, int ans);
+int session_answer(session_t *session, int ans);
 /* A comparison's result: the test band's level, dB, where it sounded as loud; NAN when no
  * difference was heard, however large. */
-double session_diff(const session_t *s, int c);
-double session_progress(const session_t *s); /* 0 to 1 */
+double session_diff(const session_t *session, int pair);
+double session_progress(const session_t *session); /* 0 to 1 */
 /* The bands that couldn't be judged, bit i for CAL_FC[i]: not heard (a comparison of one answered
  * "quieter" every time, up to CAL_LOST: its result would be a boost of all the room there was),
  * or no difference heard in any comparison of it, or compared only with bands not judged. */
-unsigned session_unheard(const session_t *s);
+unsigned session_unheard(const session_t *session);
 /* The bands' matches against 1 kHz, from every comparison's result by weighted least squares
  * (cmp_diffs: CAL_CMPS results, a NAN left out); an unheard band's comparisons left out, its
  * match 0. */
@@ -140,14 +140,14 @@ typedef struct {
 /* From match: corr (a band that sounds too loud is cut by as much: smoothed across neighbours,
  * boosts halved, capped at CAL_CAP), then at most CAL_FILTERS PK filters fitted to it greedily,
  * checked against their combined response (err). */
-void calib_fit(calib_t *c);
-/* The correction curve at f, at 100%: 0 up to 1 kHz (the reference), the centres' values joined
+void calib_fit(calib_t *cal);
+/* The correction curve at hz, at 100%: 0 up to 1 kHz (the reference), the centres' values joined
  * in log frequency, the last held. */
-double calib_target(const calib_t *c, double f);
-/* The filters at strength % appended to p. A filter at 0 dB adds none, unless keep (as
+double calib_target(const calib_t *cal, double hz);
+/* The filters at strength % appended to preset. A filter at 0 dB adds none, unless keep (as
  * tuning_bands' keep). */
-void calib_bands(const calib_t *c, int strength, preset_t *p, int keep);
+void calib_bands(const calib_t *cal, int strength, preset_t *preset, int keep);
 /* The largest difference between two calibrations' corrections, dB. */
-double calib_diff(const calib_t *a, const calib_t *b);
+double calib_diff(const calib_t *one, const calib_t *other);
 
 #endif

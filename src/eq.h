@@ -28,26 +28,26 @@ typedef struct {
 
 /* Sends body ("get", "on", "off" or a preset). 0 when one is still waiting or the file can't be
  * written. */
-int eq_send(eq_t *q, const char *body);
-/* Looks for the answer; returns q->state. A wait past EQ_WAIT_MS becomes EQ_TIMEOUT. */
-int eq_poll(eq_t *q);
+int eq_send(eq_t *eq, const char *body);
+/* Looks for the answer; returns eq->state. A wait past EQ_WAIT_MS becomes EQ_TIMEOUT. */
+int eq_poll(eq_t *eq);
 /* Apply: preset to Pod's EQ, keeping the PEQ it replaces. A "get" first; when the PEQ it answers
  * isn't one Ear Lab applied (applied.txt), it is saved in the card's EQ folder
- * (q->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
+ * (eq->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
  * can't be saved leaves Pod's EQ as it was: EQ_ERROR. 0 when it can't be asked. */
-int eq_apply(eq_t *q, const char *preset);
+int eq_apply(eq_t *eq, const char *preset);
 /* Before a run exits: polls until the answer (an Apply's preset too) is in, or EQ_FINISH_MS has
  * passed, so the preset isn't left unsent. */
-void eq_finish(eq_t *q);
+void eq_finish(eq_t *eq);
 /* The keeping, in profile.c: peq_backup saves peq as EQ/before_ear_lab.txt, or "before_ear_lab 2.txt" and
  * so on when that holds another EQ, unless it is one of the EQs peq_applied recorded or is empty: 1, the
  * file's name in saved ("" none); peq_applied records a PEQ an Apply sends, or Pod's answer to it, ahead
  * of the earlier ones. */
 int peq_backup(const char *peq, char *saved, size_t room);
 void peq_applied(const char *peq);
-/* Parses an answer's text into q (the part of eq_poll a check can drive). 1 when it answers
- * q->seq. */
-int eq_answer(eq_t *q, const char *done);
+/* Parses an answer's text into eq (the part of eq_poll a check can drive). 1 when it answers
+ * eq->seq. */
+int eq_answer(eq_t *eq, const char *done);
 
 /* The PEQ's bands in use (ON filters) and whether its preamp is Auto (no Preamp: line). */
 int peq_bands_on(const char *text);

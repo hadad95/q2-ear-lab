@@ -81,50 +81,50 @@ void preset_response(const preset_t *p, double rate, const double *f, double *db
     for (int i = 0; i < n; ++i) db[i] = 10 * log10(power_all(k, p->n, f[i], rate));
 }
 
-double preset_auto_preamp(const preset_t *p, double rate) {
+double preset_auto_preamp(const preset_t *preset, double rate) {
     double nyq = rate / 2, peak = 1;
-    coeff_t c[BANDS_MAX];
-    coeffs(p, rate, c);
-    for (int k = 0; k <= 1025 + p->n; ++k) {
-        double f = k < 1024 ? pow(nyq, k / 1023.0) : k == 1024 ? 0 : k == 1025 ? nyq : p->b[k - 1026].fc;
-        if (f > nyq) continue;
-        double pw = power_all(c, p->n, f, rate);
+    coeff_t filters[BANDS_MAX];
+    coeffs(preset, rate, filters);
+    for (int k = 0; k <= 1025 + preset->n; ++k) {
+        double hz = k < 1024 ? pow(nyq, k / 1023.0) : k == 1024 ? 0 : k == 1025 ? nyq : preset->b[k - 1026].fc;
+        if (hz > nyq) continue;
+        double pw = power_all(filters, preset->n, hz, rate);
         if (pw > peak) peak = pw;
     }
     double db = -10 * log10(peak);
     return db < -60 ? -60 : db;
 }
 
-size_t preset_text(const preset_t *p, char *out, size_t n) {
+size_t preset_text(const preset_t *preset, char *out, size_t room) {
     static const char *const TYPE[] = { "PK", "LSC", "HSC" };
     size_t at = 0;
     int k;
-    if (!p->n)
-        k = snprintf(out, n, "Filter 1: OFF PK Fc 1000 Hz Gain 0 dB Q 1\n"), at = k > 0 ? (size_t)k : n;
-    for (int i = 0; i < p->n && at < n; ++i) {
-        const band_t *b = &p->b[i];
-        k = snprintf(out + at, n - at, "Filter %d: ON %s Fc %.10g Hz Gain %.10g dB Q %.10g\n", i + 1,
-                     TYPE[b->type], b->fc, b->gain, b->q);
-        at += k > 0 ? (size_t)k : n;
+    if (!preset->n)
+        k = snprintf(out, room, "Filter 1: OFF PK Fc 1000 Hz Gain 0 dB Q 1\n"), at = k > 0 ? (size_t)k : room;
+    for (int i = 0; i < preset->n && at < room; ++i) {
+        const band_t *band = &preset->b[i];
+        k = snprintf(out + at, room - at, "Filter %d: ON %s Fc %.10g Hz Gain %.10g dB Q %.10g\n", i + 1,
+                     TYPE[band->type], band->fc, band->gain, band->q);
+        at += k > 0 ? (size_t)k : room;
     }
-    return at < n ? at : 0;
+    return at < room ? at : 0;
 }
 
-double slider_clamp(double v) {
-    v = v == v ? round(v) : 0;
-    if (v < -SLIDER_END) v = -SLIDER_END;
-    if (v > SLIDER_END) v = SLIDER_END;
-    return v + 0.0; /* no -0 */
+double slider_clamp(double value) {
+    value = value == value ? round(value) : 0;
+    if (value < -SLIDER_END) value = -SLIDER_END;
+    if (value > SLIDER_END) value = SLIDER_END;
+    return value + 0.0; /* no -0 */
 }
 
-static void add(preset_t *p, int keep, int type, double fc, double gain, double q) {
-    if ((gain || keep) && p->n < BANDS_MAX) p->b[p->n++] = (band_t){ type, fc, gain + 0.0, q };
+static void add(preset_t *preset, int keep, int type, double fc, double gain, double q) {
+    if ((gain || keep) && preset->n < BANDS_MAX) preset->b[preset->n++] = (band_t){ type, fc, gain + 0.0, q };
 }
 
-void tuning_bands(const double v[SLIDERS], preset_t *p, int keep) {
+void tuning_bands(const double values[SLIDERS], preset_t *preset, int keep) {
     for (int i = 0; i < SLIDERS; ++i)
-        for (const slider_band_t *b = SLIDER[i].band; b < SLIDER[i].band + SLIDER_BANDS && b->fc; ++b)
-            add(p, keep, b->type, b->fc, v[i] * b->step, b->q);
+        for (const slider_band_t *band = SLIDER[i].band; band < SLIDER[i].band + SLIDER_BANDS && band->fc; ++band)
+            add(preset, keep, band->type, band->fc, values[i] * band->step, band->q);
 }
 
 /* ---- The chain ------------------------------------------------------------------------------ */

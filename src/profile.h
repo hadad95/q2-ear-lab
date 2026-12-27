@@ -24,17 +24,17 @@
 #define PROFILE_NAME 40 /* bytes at most */
 typedef struct { char name[PROFILE_NAME + 8]; } prof_t; /* its name, its folder's too */
 int profile_list(prof_t *out, int max);       /* by name, case aside; how many */
-int profile_active(prof_t *p);                 /* the one in use; makes "Default" when none */
+int profile_active(prof_t *profile);                 /* the one in use; makes "Default" when none */
 int profile_use(const char *name);             /* 1 when it's now in use; 0 no such profile, -1 can't write */
 /* A name fit for the page and for a FAT folder and file name: no / \ : * ? " < > | %, control
  * characters, leading dot or doubled spaces, PROFILE_NAME bytes at most, cut on a character; 0
  * when nothing is left. */
-int profile_clean_name(const char *in, char *out, size_t n);
+int profile_clean_name(const char *in, char *out, size_t room);
 /* A new profile, in use from now, named name (cleaned, made unique; 0: "Profile N"), its name
  * as made into made. 1; 0 when the card can't take it, -1 at PROFILES_MAX, -2 for an empty
  * name. */
-int profile_new(const char *name, char *made, size_t n);
-int profile_rename(const char *old, const char *name, char *made, size_t n); /* 1; 0 can't; -2 empty */
+int profile_new(const char *name, char *made, size_t room);
+int profile_rename(const char *old, const char *name, char *made, size_t room); /* 1; 0 can't; -2 empty */
 /* Not the last one; another in use if it was. 1; 0 when it stays whole, as its folder holds something of the
  * user's (a Mac's hidden files aren't); -1 when the card can't be written. */
 int profile_delete(const char *name);
@@ -47,44 +47,44 @@ void store_recover(void);
  * and the next call tries again. */
 int attune_import(void);
 
-void tuning_load(double v[SLIDERS]);            /* all 0 when there is no file */
-int tuning_save(const double v[SLIDERS]);       /* 1 when written */
-int tuning_flat(const double v[SLIDERS]);       /* 1 when every slider is at 0 */
+void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */
+int tuning_save(const double values[SLIDERS]);       /* 1 when written */
+int tuning_flat(const double values[SLIDERS]);       /* 1 when every slider is at 0 */
 int tuning_new(void); /* 1 while the profile in use has new sliders its user hasn't opened, its old sound kept */
 /* old_sliders.c: for each profile still on Attune's eight sliders, its sound as it was, the calibration
  * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when
  * the card couldn't take one: that profile is left for the next call. */
 int old_sliders_save(void);
 /* "START END" in seconds into at; 0, and at all 0s, when it isn't one */
-int place_read(const char *s, place_t *at);
+int place_read(const char *text, place_t *at);
 /* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. A CUE track has its title and its
  * place in the album's file too, else "" and 0s; both may be 0 when they aren't wanted. */
-int preview_song(char *out, size_t n, char *title, size_t tn, place_t *at);
+int preview_song(char *out, size_t room, char *title, size_t tn, place_t *at);
 int preview_song_set(const char *path, const char *title, const place_t *at);
 /* The active profile's calib.txt: 1 when there is a whole one, its filters fitted (calib_fit). */
-int calib_load(calib_t *c);
-int calib_load_prev(calib_t *c);               /* the one before it, calib.txt.1 */
+int calib_load(calib_t *cal);
+int calib_load_prev(calib_t *cal);               /* the one before it, calib.txt.1 */
 /* that profile's, in use or not: its date, strength and matches, not fitted (no filters, for
  * a list) */
-int calib_load_of(const char *name, calib_t *c);
+int calib_load_of(const char *name, calib_t *cal);
 /* Written. fresh: a new session's, dated now, the one before moved to calib.txt.1; so is one not
- * on the card yet (c->saved 0), which keeps the one in use as calib.txt.1. c->saved is 1 once written. */
-int calib_save(calib_t *c, int fresh);
-/* calib.txt.1 back as calib.txt, or none. A calibration never saved (c->saved 0) touches no file. 0 when
+ * on the card yet (cal->saved 0), which keeps the one in use as calib.txt.1. cal->saved is 1 once written. */
+int calib_save(calib_t *cal, int fresh);
+/* calib.txt.1 back as calib.txt, or none. A calibration never saved (cal->saved 0) touches no file. 0 when
  * the card refuses, the files as they were. */
-int calib_discard(const calib_t *c);
+int calib_discard(const calib_t *cal);
 int calib_reset(void);                         /* none from now: calib.txt moved to calib.txt.1 */
 /* What the sliders' screen plays: the preset above through the chain, or with bypass (EQ preview off)
  * flat, turned to about the EQ's loudness (loud_change). The EQ's own level is what Apply gives. */
-void profile_chain(const calib_t *c, const double v[SLIDERS], int bypass, int rate, chain_t *out);
+void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, chain_t *out);
 /* 1 when leaving the sliders should put the Q2's volume back from now to start (-1 unknown): it was
  * turned up, perhaps against the preview's preamp, and no Apply put that preamp on the music. */
 int volume_too_high(int start, int now, int applied);
-/* The preset: the calibration at its strength (c may be 0), then Tuning's sliders. keep as
+/* The preset: the calibration at its strength (cal may be 0), then Tuning's sliders. keep as
  * tuning_bands'. */
-void profile_bands(const calib_t *c, const double v[SLIDERS], preset_t *p, int keep);
-int profile_text(const calib_t *c, const double v[SLIDERS], char *out, size_t n); /* APO text */
+void profile_bands(const calib_t *cal, const double values[SLIDERS], preset_t *preset, int keep);
+int profile_text(const calib_t *cal, const double values[SLIDERS], char *out, size_t room); /* APO text */
 const char *export_name(void);                 /* "Ear Lab - <active profile>.txt" */
-int profile_export(const calib_t *c, const double v[SLIDERS]); /* to <card>/EQ/export_name() */
+int profile_export(const calib_t *cal, const double values[SLIDERS]); /* to <card>/EQ/export_name() */
 
 #endif

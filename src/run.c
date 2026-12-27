@@ -73,21 +73,21 @@ int vol_event(vol_t *v, const event_t *e) {
     return 1;
 }
 
-void run_drain(vol_t *v) {
-    for (event_t e; screen_wait(0, &e);) vol_event(v, &e);
+void run_drain(vol_t *vol) {
+    for (event_t event; screen_wait(0, &event);) vol_event(vol, &event);
 }
 
 /* Q2 Pod takes a volume request only while Ear Lab has the sound, so its answer is awaited, half a
  * second at most. */
-void vol_back(vol_t *v, const char *name) {
-    char t[8];
-    if (v->start < 0 || v->level < 0 || v->level == v->start) return;
-    LOG("%s: the volume back from %d to %d", name, v->level, v->start);
-    snprintf(t, sizeof t, "%d\n", v->start);
-    volume_ask(t);
-    for (long long end = mono_ms() + 500; v->level != v->start && mono_ms() < end;) {
-        event_t e;
-        if (screen_wait((int)(end - mono_ms()), &e)) vol_event(v, &e);
+void vol_back(vol_t *vol, const char *name) {
+    char message[8];
+    if (vol->start < 0 || vol->level < 0 || vol->level == vol->start) return;
+    LOG("%s: the volume back from %d to %d", name, vol->level, vol->start);
+    snprintf(message, sizeof message, "%d\n", vol->start);
+    volume_ask(message);
+    for (long long end = mono_ms() + 500; vol->level != vol->start && mono_ms() < end;) {
+        event_t event;
+        if (screen_wait((int)(end - mono_ms()), &event)) vol_event(vol, &event);
     }
 }
 

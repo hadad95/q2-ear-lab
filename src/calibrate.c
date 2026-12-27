@@ -65,7 +65,7 @@ static const char *unsaved_msg(void) {
 
 /* ---- The sound ----------------------------------------------------------------------------- */
 
-static void input(const event_t *e);
+static void input(const event_t *event);
 
 static void sound_end(void) {
     if (!cs.sounding) return;
@@ -97,8 +97,8 @@ static int bands_make(void) {
 static void play(int kind) {
     if (!cs.sounding) return;
     if (kind == T_PAIR) {
-        const cmp_t *c = &CAL_CMP[cs.s.cur];
-        tones.band = c->test, tones.against = c->against + 1, tones.level = (float)cs.s.c[cs.s.cur].level;
+        const cmp_t *pair = &CAL_CMP[cs.s.cur];
+        tones.band = pair->test, tones.against = pair->against + 1, tones.level = (float)cs.s.c[cs.s.cur].level;
     }
     tones.kind = kind, tones.quiet = 0;
     ++tones.req; /* last: the output thread takes the ask with what it needs set */
@@ -107,7 +107,7 @@ static void play(int kind) {
 
 /* where the sound asked last is at the ear (P_), and the ms until that changes */
 static int phase(int *next) { return tones_phase(cs.kind, mono_ms() - cs.asked - LATENCY_MS, next); }
-static int in_phase(int p) { return phase(&(int){ 0 }) == p; }
+static int in_phase(int wanted) { return phase(&(int){ 0 }) == wanted; }
 static int playing(void) { return !in_phase(P_OVER); }
 
 /* ---- The session --------------------------------------------------------------------------- */
@@ -126,29 +126,29 @@ static void finish(void) {
     cs.have_prev = calib_load(&cs.prev);
     cs.res.have = 1;
     cs.res.strength = cs.have_prev ? cs.prev.strength : 50;
-    double d[CAL_CMPS];
-    for (int c = 0; c < CAL_CMPS; ++c) {
-        const edges_t *b = &cs.s.c[c];
+    double diffs[CAL_CMPS];
+    for (int pair = 0; pair < CAL_CMPS; ++pair) {
+        const edges_t *edges = &cs.s.c[pair];
         char match[32] = "no difference heard";
-        d[c] = session_diff(&cs.s, c);
-        if (!isnan(d[c])) snprintf(match, sizeof match, "%g dB%s", d[c], b->lost ? ", not heard" : "");
-        LOG("calibrate: %s against %s: %d answers: %s", CAL_NAME[CAL_CMP[c].test],
-            CAL_CMP[c].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[c].against], b->trials, match);
+        diffs[pair] = session_diff(&cs.s, pair);
+        if (!isnan(diffs[pair])) snprintf(match, sizeof match, "%g dB%s", diffs[pair], edges->lost ? ", not heard" : "");
+        LOG("calibrate: %s against %s: %d answers: %s", CAL_NAME[CAL_CMP[pair].test],
+            CAL_CMP[pair].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[pair].against], edges->trials, match);
     }
     cs.res.unheard = session_unheard(&cs.s);
-    session_solve(d, cs.res.unheard, cs.res.match);
+    session_solve(diffs, cs.res.unheard, cs.res.match);
     for (int i = 0; i < CAL_BANDS; ++i)
         if (cs.res.unheard >> i & 1) LOG("calibrate: %s couldn't be judged: left as it is", CAL_NAME[i]);
     char line[200];
-    size_t n = 0;
+    size_t len = 0;
     for (int i = 0; i < CAL_BANDS; ++i) {
         cs.res.match[i] = fmax(CAL_MIN, fmin(CAL_MAX, round(cs.res.match[i] * 10) / 10));
-        n += (size_t)snprintf(line + n, sizeof line - n, " %g", cs.res.match[i]);
+        len += (size_t)snprintf(line + len, sizeof line - len, " %g", cs.res.match[i]);
     }
     LOG("calibrate: matches against 1 kHz:%s", line);
     calib_fit(&cs.res);
-    n = 0;
-    for (int i = 0; i < CAL_BANDS; ++i) n += (size_t)snprintf(line + n, sizeof line - n, " %g", cs.res.corr[i]);
+    len = 0;
+    for (int i = 0; i < CAL_BANDS; ++i) len += (size_t)snprintf(line + len, sizeof line - len, " %g", cs.res.corr[i]);
     LOG("calibrate: %d answers; correction%s; %d filters, largest miss %.2f dB", cs.s.answers, line, cs.res.nf,
         cs.res.err);
     if (cs.have_prev) LOG("calibrate: within %.1f dB of the one before", calib_diff(&cs.res, &cs.prev));
@@ -159,23 +159,23 @@ static void finish(void) {
 
 /* ---- Drawing ------------------------------------------------------------------------------- */
 
-static void para(int y, const char *const *lines, int n, int px, pix rgb) {
-    for (int i = 0; i < n; ++i) centred(y + i * (px + 6), lines[i], px, rgb, 340);
+static void para(int y, const char *const *lines, int count, int px, pix rgb) {
+    for (int i = 0; i < count; ++i) centred(y + i * (px + 6), lines[i], px, rgb, 340);
 }
 
 static void light(int x, int y, const char *label, int on) {
-    int w = 140;
-    fill(x, y, w, 40, on ? ACCENT : SEL);
-    text_at(x + (w - text_w(label, 18)) / 2, y + 10, label, 18, on ? ON_ACCENT : HINT);
+    int width = 140;
+    fill(x, y, width, 40, on ? ACCENT : SEL);
+    text_at(x + (width - text_w(label, 18)) / 2, y + 10, label, 18, on ? ON_ACCENT : HINT);
 }
 
 static void draw_intro(void) {
-    static const char *const L[] = {
+    static const char *const WHAT[] = {
         "A listening test for the IEMs you're wearing.",
         "You hear a reference and a test sound: say if",
         "the test was louder, quieter or the same. 5 min.",
     };
-    static const char *const M[] = {
+    static const char *const HOW[] = {
         "Sit somewhere quiet, IEMs seated as usual.",
         "Play the reference and set a comfortable",
         "volume with < and >. Not a hearing test.",
@@ -185,8 +185,8 @@ static void draw_intro(void) {
     profile_active(&prof);
     snprintf(forwho, sizeof forwho, "For %s", prof.name);
     header("Calibrate", cs.sounding ? forwho : cs.note, 0);
-    para(48, L, 3, 16, TEXT);
-    para(118, M, 3, 16, HINT);
+    para(48, WHAT, 3, 16, TEXT);
+    para(118, HOW, 3, 16, HINT);
     if (cs.sounding) {
         int on = in_phase(P_REF);
         list_row(196, cs.sel == I_REF, on, "Play the reference", on ? "Playing" : "", 0);
@@ -195,19 +195,19 @@ static void draw_intro(void) {
     footer(cs.sounding ? "Play: reference \xc2\xb7 < >: volume \xc2\xb7 Return: leave" : "Return: leave");
 }
 
-static void option(int x, int w, const char *key, const char *label) {
-    pix c = cs.heard ? TEXT : DIM; /* not yet: grey, still readable */
-    text_at(x + (w - text_w(label, 17)) / 2, 206, label, 17, c);
-    text_at(x + (w - text_w(key, 15)) / 2, 228, key, 15, cs.heard ? HINT : DIM);
+static void option(int x, int width, const char *key, const char *label) {
+    pix color = cs.heard ? TEXT : DIM; /* not yet: grey, still readable */
+    text_at(x + (width - text_w(label, 17)) / 2, 206, label, 17, color);
+    text_at(x + (width - text_w(key, 15)) / 2, 228, key, 15, cs.heard ? HINT : DIM);
 }
 
 static void draw_test(void) {
     char sub[64], vs[64];
-    const cmp_t *c = &CAL_CMP[cs.s.cur];
+    const cmp_t *pair = &CAL_CMP[cs.s.cur];
     snprintf(sub, sizeof sub, "%d%% done", (int)(session_progress(&cs.s) * 100));
     header("Calibrate", sub, 0);
-    centred(48, CAL_NAME[c->test], 30, TEXT, 300);
-    snprintf(vs, sizeof vs, "against %s", c->against < 0 ? "1 kHz" : CAL_NAME[c->against]);
+    centred(48, CAL_NAME[pair->test], 30, TEXT, 300);
+    snprintf(vs, sizeof vs, "against %s", pair->against < 0 ? "1 kHz" : CAL_NAME[pair->against]);
     centred(84, vs, 15, HINT, 300);
     light(VIEW_W / 2 - 148, 108, "Reference", in_phase(P_REF));
     light(VIEW_W / 2 + 8, 108, "Test", in_phase(P_TEST));
@@ -215,9 +215,9 @@ static void draw_test(void) {
     option(40, 100, "<", "Quieter");
     option(VIEW_W / 2 - 50, 100, "Centre", "Same");
     option(VIEW_W - 140, 100, ">", "Louder");
-    int x0 = 60, w = VIEW_W - 120;
-    fill(x0, 258, w, 5, SEL);
-    fill(x0, 258, (int)(w * session_progress(&cs.s)), 5, ACCENT);
+    int x0 = 60, width = VIEW_W - 120;
+    fill(x0, 258, width, 5, SEL);
+    fill(x0, 258, (int)(width * session_progress(&cs.s)), 5, ACCENT);
     footer(cs.heard || cs.auto_at || playing() ? "Play: again \xc2\xb7 Return: menu" : "Play: hear them \xc2\xb7 Return: menu");
 }
 
@@ -230,31 +230,31 @@ static void draw_menu(void) {
 
 static void draw_result(void) {
     char sub[96], val[16];
-    preset_t p = { 0 };
-    double f[CAL_BANDS], db[CAL_BANDS];
+    preset_t preset = { 0 };
+    double hz[CAL_BANDS], db[CAL_BANDS];
     int left = __builtin_popcount(cs.res.unheard);
     if (left == CAL_BANDS)
         snprintf(sub, sizeof sub, "No differences heard: nothing to correct");
     else if (left > 3)
         snprintf(sub, sizeof sub, "%d bands couldn't be judged: left as they are", left);
     else if (left) { /* "12.5 kHz couldn't be judged: left as it is"; with more, their names */
-        size_t n = 0;
+        size_t len = 0;
         for (int i = 0; i < CAL_BANDS; ++i)
             if (cs.res.unheard >> i & 1)
-                n += (size_t)snprintf(sub + n, sizeof sub - n, "%s%.*s", n ? ", " : "",
+                len += (size_t)snprintf(sub + len, sizeof sub - len, "%s%.*s", len ? ", " : "",
                                       (int)strcspn(CAL_NAME[i], " "), CAL_NAME[i]);
-        snprintf(sub + n, sizeof sub - n, " kHz couldn't be judged: left as %s", left > 1 ? "they are" : "it is");
+        snprintf(sub + len, sizeof sub - len, " kHz couldn't be judged: left as %s", left > 1 ? "they are" : "it is");
     } else if (cs.have_prev)
         snprintf(sub, sizeof sub, "Within %.1f dB of the calibration before", calib_diff(&cs.res, &cs.prev));
     else
         snprintf(sub, sizeof sub, "Your first calibration");
     header("Calibrated", sub, 0);
-    calib_bands(&cs.res, cs.res.strength, &p, 0);
-    for (int i = 0; i < CAL_BANDS; ++i) f[i] = CAL_FC[i], db[i] = cs.res.corr[i] * cs.res.strength / 100;
-    curve(&p, 0, f, db, CAL_BANDS);
-    bar_t b = { 0, 100, 0, cs.res.strength };
+    calib_bands(&cs.res, cs.res.strength, &preset, 0);
+    for (int i = 0; i < CAL_BANDS; ++i) hz[i] = CAL_FC[i], db[i] = cs.res.corr[i] * cs.res.strength / 100;
+    curve(&preset, 0, hz, db, CAL_BANDS);
+    bar_t bar = { 0, 100, 0, cs.res.strength };
     snprintf(val, sizeof val, "%d%%", cs.res.strength);
-    list_row(ROW_Y, cs.sel == R_STRENGTH, cs.taken, "Strength", val, &b);
+    list_row(ROW_Y, cs.sel == R_STRENGTH, cs.taken, "Strength", val, &bar);
     list_row(ROW_Y + R_APPLY * ROW_H, cs.sel == R_APPLY, 0, "Apply to Pod's EQ",
              cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : 0, 0);
     list_row(ROW_Y + R_DONE * ROW_H, cs.sel == R_DONE, 0, "Done", 0, 0);
@@ -298,9 +298,9 @@ static void leave_result(void) {
     strength_save();
     if ((cs.res.saved && !cs.strength_changed) || cs.warned) run_quit = 1;
     else {
-        char t[160];
-        snprintf(t, sizeof t, "%s\nPress again to leave without it", unsaved_msg());
-        toast(t), cs.warned = 1;
+        char message[160];
+        snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
+        toast(message), cs.warned = 1;
     }
 }
 
@@ -318,11 +318,11 @@ static void discard(void) {
  * Apply sends; Q2 Pod's answer comes in the run's loop. */
 static void apply(void) {
     char text[4096];
-    double v[SLIDERS];
+    double values[SLIDERS];
     if (cs.apply.state == EQ_WAITING) return;
     strength_save();
-    tuning_load(v);
-    if (!profile_text(&cs.res, v, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
+    tuning_load(values);
+    if (!profile_text(&cs.res, values, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
     else {
         LOG("calibrate: applying at %d%%", cs.res.strength);
         cs.sent = cs.res.strength;
@@ -332,11 +332,11 @@ static void apply(void) {
 static void answer(int ans) {
     static const char *const SAID[] = { "quieter", "same", "louder" };
     if (!cs.heard) return toast(playing() ? "Wait for the test sound" : "Press Play/Pause to hear them first");
-    int c = cs.s.cur;
-    double level = cs.s.c[c].level;
+    int pair = cs.s.cur;
+    double level = cs.s.c[pair].level;
     int done = session_answer(&cs.s, ans);
-    LOG("calibrate: %s against %s at %g dB: %s", CAL_NAME[CAL_CMP[c].test],
-        CAL_CMP[c].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[c].against], level, SAID[ans]);
+    LOG("calibrate: %s against %s at %g dB: %s", CAL_NAME[CAL_CMP[pair].test],
+        CAL_CMP[pair].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[pair].against], level, SAID[ans]);
     cs.heard = 0, cs.kind = 0;
     if (done) finish();
     else cs.auto_at = mono_ms() + AUTO_MS;
@@ -399,27 +399,27 @@ static void back(void) {
     cs.dirty = 1;
 }
 
-static void wheel(int n) {
+static void wheel(int steps) {
     int rows = cs.st == ST_INTRO ? INTRO : cs.st == ST_MENU ? MENU : cs.st == ST_RESULT ? RESULT : 0;
     if (cs.st == ST_RESULT && cs.taken) {
-        int v = cs.res.strength + n * STRENGTH_STEP;
-        v = v < 0 ? 0 : v > 100 ? 100 : v;
-        if (v != cs.res.strength) cs.res.strength = v, cs.strength_changed = 1;
+        int strength = cs.res.strength + steps * STRENGTH_STEP;
+        strength = strength < 0 ? 0 : strength > 100 ? 100 : strength;
+        if (strength != cs.res.strength) cs.res.strength = strength, cs.strength_changed = 1;
     } else if (rows)
-        cs.sel = cs.sel + n < 0 ? 0 : cs.sel + n >= rows ? rows - 1 : cs.sel + n;
+        cs.sel = cs.sel + steps < 0 ? 0 : cs.sel + steps >= rows ? rows - 1 : cs.sel + steps;
     cs.dirty = 1;
 }
 
-static void input(const event_t *e) {
-    if (vol_event(&cs.vol, e)) {
+static void input(const event_t *event) {
+    if (vol_event(&cs.vol, event)) {
         cs.dirty = 1;
     } else if (cs.discarded) {
-        if (e->kind == 'k' && e->act == 'u') run_quit = 1;
-    } else if (e->kind == 'w') {
-        int n = wheel_steps(e->a);
-        if (n) wheel(n);
-    } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
-        switch (e->a) {
+        if (event->kind == 'k' && event->act == 'u') run_quit = 1;
+    } else if (event->kind == 'w') {
+        int steps = wheel_steps(event->a);
+        if (steps) wheel(steps);
+    } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
+        switch (event->a) {
         case KEY_CENTRE: centre(); break;
         case KEY_RETURN: back(); break;
         case KEY_PLAY:
@@ -428,8 +428,8 @@ static void input(const event_t *e) {
             break;
         case KEY_PREV:
         case KEY_NEXT:
-            if (cs.st == ST_INTRO && cs.sounding) vol_step(&cs.vol, e->a == KEY_NEXT ? 1 : -1), cs.dirty = 1;
-            else if (cs.st == ST_TEST) answer(e->a == KEY_NEXT ? ANS_LOUDER : ANS_QUIETER);
+            if (cs.st == ST_INTRO && cs.sounding) vol_step(&cs.vol, event->a == KEY_NEXT ? 1 : -1), cs.dirty = 1;
+            else if (cs.st == ST_TEST) answer(event->a == KEY_NEXT ? ANS_LOUDER : ANS_QUIETER);
             break;
         }
     }
@@ -438,18 +438,19 @@ static void input(const event_t *e) {
 /* ---- The run ------------------------------------------------------------------------------- */
 
 static void applied(void) {
-    char t[160];
+    char message[160];
     prof_t prof;
     int st = eq_poll(&cs.apply);
     if (cs.discarded) return; /* its own message is up, the last one */
     if (st == EQ_OK) {
         profile_active(&prof);
-        if (*cs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
-        else snprintf(t, sizeof t, "Applied %s to Pod's EQ", prof.name);
-        cs.on_pod = cs.sent, toast(t); /* the Strength may have moved on since */
+        if (*cs.apply.backed_up)
+            snprintf(message, sizeof message, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
+        else snprintf(message, sizeof message, "Applied %s to Pod's EQ", prof.name);
+        cs.on_pod = cs.sent, toast(message); /* the Strength may have moved on since */
     } else if (st == EQ_ERROR) {
-        snprintf(t, sizeof t, "Pod's EQ: %s", cs.apply.why);
-        toast(t);
+        snprintf(message, sizeof message, "Pod's EQ: %s", cs.apply.why);
+        toast(message);
     } else if (st == EQ_TIMEOUT)
         cs.on_pod = -1, toast("Q2 Pod didn't answer"); /* it may have it all the same */
     if (st != EQ_WAITING) cs.dirty = 1;
@@ -467,7 +468,7 @@ int calibrate_main(int argc, char **argv) {
     long long last = mono_ms();
     int drawn = P_OVER, boxed = 0; /* the phase and the volume box as last drawn */
     while (!run_quit) {
-        event_t e;
+        event_t event;
         if (cs.auto_at && mono_ms() >= cs.auto_at) {
             cs.auto_at = 0;
             if (cs.st == ST_TEST && !playing()) play(T_PAIR);
@@ -481,7 +482,7 @@ int calibrate_main(int argc, char **argv) {
         else if (next > 0) wait = (int)fmin(wait, next);
         if (box) wait = (int)fmax(1, fmin(wait, cs.vol.until - mono_ms()));
         if (cs.auto_at) wait = (int)fmax(1, fmin(wait, cs.auto_at - mono_ms()));
-        if (screen_wait(wait, &e)) input(&e), last = mono_ms();
+        if (screen_wait(wait, &event)) input(&event), last = mono_ms();
         if (cs.apply.state == EQ_WAITING) applied();
         if (cs.sounding) out_watch("calibrate");
         if (cs.sounding && playing()) break_tick();

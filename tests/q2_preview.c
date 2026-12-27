@@ -26,57 +26,58 @@ extern char device[64];
 extern int taken, gain_level;
 
 static double rms_db(const short *pcm, int from, int to) {
-    double e = 0;
-    for (int i = from; i < to; ++i) e += (double)pcm[2 * i] * pcm[2 * i];
-    return e ? 10 * log10(e / (to - from)) - 20 * log10(32767) : -999;
+    double energy = 0;
+    for (int i = from; i < to; ++i) energy += (double)pcm[2 * i] * pcm[2 * i];
+    return energy ? 10 * log10(energy / (to - from)) - 20 * log10(32767) : -999;
 }
 
 static int tones(const char *out) {
-    static tones_t t;
-    t.ref = tone_burst(CAL_REF_HZ), t.test[3] = tone_burst(CAL_FC[3]);
-    if (!tones_start(&t)) return printf("FAIL tones: didn't start: %s\n", preview_error()), 1;
+    static tones_t signals;
+    signals.ref = tone_burst(CAL_REF_HZ), signals.test[3] = tone_burst(CAL_FC[3]);
+    if (!tones_start(&signals)) return printf("FAIL tones: didn't start: %s\n", preview_error()), 1;
     usleep(50000); /* silence first: nothing asked (the file output runs faster than real time) */
-    t.band = 3, t.level = 3, t.kind = T_PAIR, ++t.req;
+    signals.band = 3, signals.level = 3, signals.kind = T_PAIR, ++signals.req;
     usleep(PAIR_LEN * 1000000ll / TONE_RATE + 500000);
     preview_stop();
-    FILE *f = fopen(out, "rb");
+    FILE *file = fopen(out, "rb");
     static short pcm[2 * TONE_RATE * 60];
-    size_t n = f ? fread(pcm, 4, TONE_RATE * 60, f) : 0;
-    if (f) fclose(f);
-    size_t o = 0;
-    while (o < n && !pcm[2 * o]) ++o; /* the pair's first sound */
-    o -= o % 1024; /* an ask starts with an output block (OUT_PERIOD); a ramp's first
+    size_t frames = file ? fread(pcm, 4, TONE_RATE * 60, file) : 0;
+    if (file) fclose(file);
+    size_t start = 0;
+    while (start < frames && !pcm[2 * start]) ++start; /* the pair's first sound */
+    start -= start % 1024; /* an ask starts with an output block (OUT_PERIOD); a ramp's first
                     * samples round to 0 */
-    if (n < o + PAIR_LEN + GAP) return printf("FAIL tones: %zu frames out, the pair at %zu\n", n, o), 1;
-    double ref = rms_db(pcm, (int)o + RAMP, (int)o + BURST - RAMP), gap = rms_db(pcm, (int)o + BURST, (int)o + BURST + GAP),
-           test = rms_db(pcm, (int)o + BURST + GAP + RAMP, (int)o + PAIR_LEN - RAMP),
-           after = rms_db(pcm, (int)o + PAIR_LEN, (int)n);
-    int ok = o > 0 && fabs(ref - REF_DBFS) < 0.2 && fabs(test - (REF_DBFS + 3)) < 0.2 && gap < -900 && after < -900;
+    if (frames < start + PAIR_LEN + GAP) return printf("FAIL tones: %zu frames out, the pair at %zu\n", frames, start), 1;
+    double ref = rms_db(pcm, (int)start + RAMP, (int)start + BURST - RAMP),
+           gap = rms_db(pcm, (int)start + BURST, (int)start + BURST + GAP),
+           test = rms_db(pcm, (int)start + BURST + GAP + RAMP, (int)start + PAIR_LEN - RAMP),
+           after = rms_db(pcm, (int)start + PAIR_LEN, (int)frames);
+    int ok = start > 0 && fabs(ref - REF_DBFS) < 0.2 && fabs(test - (REF_DBFS + 3)) < 0.2 && gap < -900 && after < -900;
     printf("%s tones: silence first (%zu frames), reference %.2f dB, test %.2f dB (want %.1f, %.1f), gap and after %s\n",
-           ok ? "ok  " : "FAIL", o, ref, test, REF_DBFS, REF_DBFS + 3, gap < -900 && after < -900 ? "silent" : "not silent");
+           ok ? "ok  " : "FAIL", start, ref, test, REF_DBFS, REF_DBFS + 3, gap < -900 && after < -900 ? "silent" : "not silent");
     return !ok;
 }
 
 /* On Bluetooth and USB the volume is Ear Lab's to apply: turned down while one sound plays, it holds for
  * the next one too, the output having been closed in between as between two training clips. */
 static int volume_kept(const char *out) {
-    static tones_t t;
+    static tones_t tones;
     static short pcm[2 * TONE_RATE * 10];
-    t.ref = tone_burst(CAL_REF_HZ);
+    tones.ref = tone_burst(CAL_REF_HZ);
     gain_level = 60;
-    if (!tones_start(&t)) return printf("FAIL volume: didn't start: %s\n", preview_error()), 1;
+    if (!tones_start(&tones)) return printf("FAIL volume: didn't start: %s\n", preview_error()), 1;
     out_gain(30);
     preview_stop();
     unlink(out);
-    if (!tones_start(&t)) return printf("FAIL volume: didn't start again: %s\n", preview_error()), 1;
-    t.kind = T_REF, ++t.req;
+    if (!tones_start(&tones)) return printf("FAIL volume: didn't start again: %s\n", preview_error()), 1;
+    tones.kind = T_REF, ++tones.req;
     usleep(BURST * 1000000ll / TONE_RATE + 500000);
     preview_stop();
-    FILE *f = fopen(out, "rb");
-    size_t n = f ? fread(pcm, 4, TONE_RATE * 10, f) : 0, from = 0;
-    if (f) fclose(f);
-    while (from < n && !pcm[2 * from]) ++from;
-    if (n < from + BURST) return printf("FAIL volume: %zu frames out, the sound at %zu\n", n, from), 1;
+    FILE *file = fopen(out, "rb");
+    size_t frames = file ? fread(pcm, 4, TONE_RATE * 10, file) : 0, from = 0;
+    if (file) fclose(file);
+    while (from < frames && !pcm[2 * from]) ++from;
+    if (frames < from + BURST) return printf("FAIL volume: %zu frames out, the sound at %zu\n", frames, from), 1;
     double got = rms_db(pcm, (int)from + RAMP, (int)from + BURST - 2 * RAMP), want = REF_DBFS + 20 * log10(bt_gain(30));
     int ok = fabs(got - want) < 0.3;
     printf("%s volume turned down on Bluetooth: the next sound at %.2f dB (want %.2f)\n", ok ? "ok  " : "FAIL", got, want);
@@ -84,9 +85,9 @@ static int volume_kept(const char *out) {
 }
 
 /* the seconds of sound, or of silence, from frame *at on; *at moved past them */
-static double stretch(const short *pcm, size_t n, size_t *at, int sound) {
+static double stretch(const short *pcm, size_t frames, size_t *at, int sound) {
     size_t from = *at;
-    for (; *at + 480 <= n; *at += 480) {
+    for (; *at + 480 <= frames; *at += 480) {
         int loud = 0;
         for (size_t i = *at; i < *at + 480; ++i) loud |= abs(pcm[2 * i]) > 1000;
         if (loud != sound) break;
@@ -102,20 +103,22 @@ static int loops(const char *out, const char *song) {
     static short pcm[2 * PREVIEW_RATE * 60];
     int bad = 0;
     for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
-        chain_t c = { .n = 0, .g = 1 };
+        chain_t chain = { .n = 0, .g = 1 };
         unlink(out);
-        preview_chain(&c);
+        preview_chain(&chain);
         if (!preview_start(song, CASE[i].at)) return printf("FAIL loop: didn't start: %s\n", preview_error()), 1;
         sleep(1);
         preview_stop();
-        FILE *f = fopen(out, "rb");
-        size_t n = f ? fread(pcm, 4, PREVIEW_RATE * 60, f) : 0, at = 0;
-        if (f) fclose(f);
-        double left = stretch(pcm, n, &at, 1), silent = stretch(pcm, n, &at, 0), tone = stretch(pcm, n, &at, 1);
+        FILE *file = fopen(out, "rb");
+        size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, at = 0;
+        if (file) fclose(file);
+        double left = stretch(pcm, frames, &at, 1), silent = stretch(pcm, frames, &at, 0);
+        double tone = stretch(pcm, frames, &at, 1);
         /* a track's end falls at the end of the decoder's frame it is in: 4608 of FLAC's at 44.1 kHz */
         double late = CASE[i].at.end_s > 0 ? 0.11 : 0.02;
         int ok = left > CASE[i].left - 0.02 && left < CASE[i].left + late && fabs(silent - CASE[i].silent) < 0.05 &&
-                 ((tone > CASE[i].tone - 0.02 && tone < CASE[i].tone + late) || (at + 2 * 4800 > n && tone > 0.1 && tone < CASE[i].tone));
+                 ((tone > CASE[i].tone - 0.02 && tone < CASE[i].tone + late) ||
+                  (at + 2 * 4800 > frames && tone > 0.1 && tone < CASE[i].tone));
         printf("%s loop %g to %g s from %g: tone %.2f s, silence %.2f, tone %.2f (want %g, %g, %g)%s\n", ok ? "ok  " : "FAIL",
                CASE[i].at.start_s, CASE[i].at.end_s, CASE[i].at.at_s, left, silent, tone, CASE[i].left, CASE[i].silent, CASE[i].tone, preview_error());
         bad |= !ok;
@@ -124,7 +127,7 @@ static int loops(const char *out, const char *song) {
 }
 
 int main(int argc, char **argv) {
-    double v[SLIDERS] = { 0 };
+    double values[SLIDERS] = { 0 };
     if (argc == 4 && !strcmp(argv[3], "loop")) {
         paths_init("build");
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
@@ -139,20 +142,20 @@ int main(int argc, char **argv) {
         return tones(argv[1]) | volume_kept(argv[1]);
     }
     if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=step ...]\n"), 2;
-    for (int a = 5; a < argc; ++a)
+    for (int arg = 5; arg < argc; ++arg)
         for (int i = 0; i < SLIDERS; ++i)
-            if (!strncmp(argv[a], SLIDER[i].key, strlen(SLIDER[i].key)) && argv[a][strlen(SLIDER[i].key)] == '=')
-                v[i] = slider_clamp(atof(argv[a] + strlen(SLIDER[i].key) + 1));
+            if (!strncmp(argv[arg], SLIDER[i].key, strlen(SLIDER[i].key)) && argv[arg][strlen(SLIDER[i].key)] == '=')
+                values[i] = slider_clamp(atof(argv[arg] + strlen(SLIDER[i].key) + 1));
     paths_init("build"); /* the log: build/ear-lab.log */
     unlink(argv[1]);
     snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]); /* as Q2 Pod's answer */
     taken = 1, gain_level = -1;
 
     preset_t kept = { 0 }, plain = { 0 };
-    chain_t c;
-    tuning_bands(v, &kept, 1), tuning_bands(v, &plain, 0);
-    chain_make(&kept, PREVIEW_RATE, preset_auto_preamp(&kept, PREVIEW_RATE), &c);
-    preview_chain(&c);
+    chain_t chain;
+    tuning_bands(values, &kept, 1), tuning_bands(values, &plain, 0);
+    chain_make(&kept, PREVIEW_RATE, preset_auto_preamp(&kept, PREVIEW_RATE), &chain);
+    preview_chain(&chain);
     if (!preview_start(argv[2], (place_t){ atof(argv[3]), 0, atof(argv[3]) })) return printf("FAIL %s: didn't start: %s\n", argv[2], preview_error()), 1;
     sleep(2);
     struct mallinfo mi = mallinfo(); /* the heap while the song plays: a leak grows it per frame */
@@ -160,34 +163,35 @@ int main(int argc, char **argv) {
     preview_stop();
     if (*preview_error()) return printf("FAIL %s: %s\n", argv[2], preview_error()), 1;
 
-    FILE *f = fopen(argv[1], "rb");
+    FILE *file = fopen(argv[1], "rb");
     static short pcm[2 * PREVIEW_RATE * 60];
-    size_t n = f ? fread(pcm, 4, PREVIEW_RATE * 60, f) : 0; /* frames */
-    if (f) fclose(f);
+    size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0; /* frames */
+    if (file) fclose(file);
     /* the stop fades out and then writes silence while it waits: up to the last block with sound,
      * less the fade */
-    for (int quiet = 1; quiet && n >= 1024; n -= quiet ? 1024 : 0)
-        for (size_t i = n - 1024; i < n && quiet; ++i) quiet = !pcm[2 * i];
-    n = n > 2048 ? n - 2048 : 0;
-    if (n < PREVIEW_RATE / 2) return printf("FAIL %s: %zu frames out\n", argv[2], n), 1;
+    for (int quiet = 1; quiet && frames >= 1024; frames -= quiet ? 1024 : 0)
+        for (size_t i = frames - 1024; i < frames && quiet; ++i) quiet = !pcm[2 * i];
+    frames = frames > 2048 ? frames - 2048 : 0;
+    if (frames < PREVIEW_RATE / 2) return printf("FAIL %s: %zu frames out\n", argv[2], frames), 1;
     /* the tone from the first block on (the seek put it there), its level by RMS past the
      * filters' settling, and no silent block among them (the output never ran ahead) */
     double sum = 0;
     int silent = 0;
-    for (size_t b = 0; b + 1024 <= n; b += 1024) {
-        double e = 0;
-        for (size_t i = b; i < b + 1024; ++i) e += (double)pcm[2 * i] * pcm[2 * i];
-        silent += e < 1;
+    for (size_t block = 0; block + 1024 <= frames; block += 1024) {
+        double energy = 0;
+        for (size_t i = block; i < block + 1024; ++i) energy += (double)pcm[2 * i] * pcm[2 * i];
+        silent += energy < 1;
     }
-    for (size_t i = n / 4; i < n; ++i) sum += (double)pcm[2 * i] * pcm[2 * i] + (double)pcm[2 * i + 1] * pcm[2 * i + 1];
-    double got = 10 * log10(sum / (2 * (double)(n - n / 4)) * 2) - 20 * log10(32767);
+    for (size_t i = frames / 4; i < frames; ++i)
+        sum += (double)pcm[2 * i] * pcm[2 * i] + (double)pcm[2 * i + 1] * pcm[2 * i + 1];
+    double got = 10 * log10(sum / (2 * (double)(frames - frames / 4)) * 2) - 20 * log10(32767);
     double want = atof(argv[4]) + preset_db(&plain, 1000, PREVIEW_RATE) + preset_auto_preamp(&plain, PREVIEW_RATE);
     int cycles = 0, up = 0; /* the tone's full swings: off by 70 Hz if 48 kHz plays as 44.1 */
-    for (size_t i = 0; i < n; ++i)
+    for (size_t i = 0; i < frames; ++i)
         if (up ? pcm[2 * i] < -1000 : pcm[2 * i] > 1000) cycles += up = !up;
-    double hz = cycles * (double)PREVIEW_RATE / (double)n;
+    double hz = cycles * (double)PREVIEW_RATE / (double)frames;
     int ok = fabs(got - want) < 0.2 && fabs(hz - 1000) < 20 && !silent && heap_mb < 8;
     printf("%s %s from %s s: %zu frames, tone %.0f Hz, %.2f dB, want %.2f, %d silent blocks, heap %.1f MB\n",
-           ok ? "ok  " : "FAIL", argv[2], argv[3], n, hz, got, want, silent, heap_mb);
+           ok ? "ok  " : "FAIL", argv[2], argv[3], frames, hz, got, want, silent, heap_mb);
     return !ok;
 }

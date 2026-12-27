@@ -28,21 +28,21 @@ static const struct {
     { "air", -4, 4, F_HSC, 10000, 0.7 },
 };
 
-/* the sliders' bands after p's, from the file's text, read as Attune read it; how many are set */
-static int old_bands(char *text, preset_t *p) {
-    double v[OLD] = { 0 };
+/* the sliders' bands after preset's, from the file's text, read as Attune read it; how many are set */
+static int old_bands(char *text, preset_t *preset) {
+    double values[OLD] = { 0 };
     int set = 0;
     for (char *save = 0, *line = strtok_r(text, "\n", &save); line; line = strtok_r(0, "\n", &save)) {
         char *eq = strchr(line, '=');
         if (!eq) continue;
         *eq = 0;
         for (int i = 0; i < OLD; ++i)
-            if (!strcmp(line, SL[i].key)) v[i] = fmin(fmax(round(strtod(eq + 1, 0) * 2) / 2, SL[i].min), SL[i].max);
+            if (!strcmp(line, SL[i].key)) values[i] = fmin(fmax(round(strtod(eq + 1, 0) * 2) / 2, SL[i].min), SL[i].max);
     }
     for (int i = 0; i < OLD; ++i) {
-        if (!v[i] || p->n + 2 > BANDS_MAX) continue;
-        if (!i) p->b[p->n++] = (band_t){ F_LSC, SL[i].fc, -v[i], SL[i].q };
-        p->b[p->n++] = (band_t){ SL[i].type, SL[i].fc, v[i], SL[i].q };
+        if (!values[i] || preset->n + 2 > BANDS_MAX) continue;
+        if (!i) preset->b[preset->n++] = (band_t){ F_LSC, SL[i].fc, -values[i], SL[i].q };
+        preset->b[preset->n++] = (band_t){ SL[i].type, SL[i].fc, values[i], SL[i].q };
         ++set;
     }
     return set;
@@ -54,10 +54,10 @@ static int save_one(const char *name) {
     char path[PATH_N + 80], text[4096], used[1024] = "";
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
     if (!access(path, F_OK)) {
-        char *s = file_get(path, 0);
-        int owed = s && !strncmp(s, SLIDERS_OWED "\n", sizeof SLIDERS_OWED);
-        if (owed) snprintf(used, sizeof used, "%s", s + sizeof SLIDERS_OWED);
-        free(s);
+        char *state = file_get(path, 0);
+        int owed = state && !strncmp(state, SLIDERS_OWED "\n", sizeof SLIDERS_OWED);
+        if (owed) snprintf(used, sizeof used, "%s", state + sizeof SLIDERS_OWED);
+        free(state);
         if (!owed) return 1;
     }
     snprintf(path, sizeof path, "%s/profiles/%s/" OLD_FILE, app_dir, name);
@@ -65,16 +65,16 @@ static int save_one(const char *name) {
     char *old = file_get(path, 0);
     if (!old) return LOG("old sliders: can't read %s", path), 0;
     LOG("old sliders: %s had %.200s", name, old);
-    preset_t p = { 0 };
+    preset_t preset = { 0 };
     calib_t cal;
-    if (calib_load_of(name, &cal)) calib_fit(&cal), calib_bands(&cal, cal.strength, &p, 0);
-    int set = old_bands(old, &p), ok = 1;
+    if (calib_load_of(name, &cal)) calib_fit(&cal), calib_bands(&cal, cal.strength, &preset, 0);
+    int set = old_bands(old, &preset), ok = 1;
     free(old);
     if (set) {
         snprintf(path, sizeof path, "%s/EQ", card_dir);
         mkdir(path, 0755);
         snprintf(path, sizeof path, "%s/EQ/Ear Lab old - %s.txt", card_dir, name);
-        ok = preset_text(&p, text, sizeof text) && file_put(path, text, strlen(text), 1);
+        ok = preset_text(&preset, text, sizeof text) && file_put(path, text, strlen(text), 1);
         LOG("old sliders: %s's sound %s %s", name, ok ? "kept in" : "not kept: can't write", path);
     }
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
@@ -84,8 +84,8 @@ static int save_one(const char *name) {
 }
 
 int old_sliders_save(void) {
-    prof_t l[PROFILES_MAX];
-    int n = profile_list(l, PROFILES_MAX), ok = 1;
-    for (int i = 0; i < n; ++i) ok &= save_one(l[i].name);
+    prof_t list[PROFILES_MAX];
+    int count = profile_list(list, PROFILES_MAX), ok = 1;
+    for (int i = 0; i < count; ++i) ok &= save_one(list[i].name);
     return ok;
 }
