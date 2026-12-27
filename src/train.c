@@ -194,7 +194,7 @@ static void run_start(void) {
 
 /* A question's page and its feedback's are one: the graph, flat until the answer, then A and B, and under
  * them the answers or, once one is given, what it was. */
-enum { GRAPH_H = 106, SIDES_Y = 144, PART_Y = 182, PART_H = 107, HINT_LINE = 301 };
+enum { GRAPH_H = 106, SIDES_Y = 144, PART_Y = 182, PART_H = 107 };
 
 /* The answers, No change under them on its own; the wheel's is outlined. Words in opposite pairs are two
  * pairs a row, each the boost, an arrow and the cut. */
@@ -238,8 +238,8 @@ static void band_card(void) {
     else freq_text(ts.sel, name, sizeof name), bar.zero = bar.v = ts.sel;
     card(EDGE, PART_Y, WIDE, PART_H, 18, 1);
     text_mid(VIEW_W / 2, PART_Y + 31, MIDDLE, name, 31 | BOLD, TEXT);
-    spin_arrows(VIEW_W - 38, PART_Y + PART_H / 2, 18, TEXT);
-    value_bar(66, PART_Y + 63, VIEW_W - 132, 6, none ? 0 : 10, &bar); /* its knob clear of the arrows */
+    spin_arrows(VIEW_W - EDGE - 22, PART_Y + PART_H / 2, 18, TEXT);
+    value_bar(EDGE + 50, PART_Y + 63, WIDE - 100, 6, none ? 0 : 10, &bar); /* its knob clear of the arrows */
     text_mid(VIEW_W / 2, PART_Y + 89, MIDDLE, ts.m->level, 15, TEXT);
 }
 
@@ -289,9 +289,9 @@ static void draw_trial(void) {
     int room = WIDE - 32 - text_w(line, 14) - 12;
     page_title(ts.m->title, 0);
     card(EDGE, CARDS_TOP, WIDE, GRAPH_H, 14, 0);
-    text_mid(VIEW_W - 32, 48, RIGHT, line, 14, TEXT);
+    text_mid(VIEW_W - TEXT_X, 48, RIGHT, line, 14, TEXT);
     snprintf(line, sizeof line, "Trial %d \xc2\xb7 %s", ts.st.trials + ts.catches + asking, ts.song_name);
-    text_mid(32, 48, LEFT, text_fit(line, 14, room, what, sizeof what), 14, TEXT);
+    text_mid(TEXT_X, 48, LEFT, text_fit(line, 14, room, what, sizeof what), 14, TEXT);
     graph(EDGE + 12, 58, WIDE - 24, 79, asking ? &(preset_t){ .n = 0 } : &ts.change, 0, AB_RATE, asking, &ts.fc, &ts.gain, marked);
     side_cards(SIDES_Y, 34, ts.b);
     if (asking) {
@@ -313,28 +313,28 @@ static void draw_trial(void) {
     text_mid(VIEW_W / 2, HINT_LINE, MIDDLE,
              *ts.unsaved ? text_fit(ts.unsaved, 14, 285, line, sizeof line)
              : asking    ? "Centre: answer \xc2\xb7 Play/Pause: A or B"
-                         : "Centre: next \xc2\xb7 Play/Pause: A or B", 14, TEXT);
+                         : "Centre: next \xc2\xb7 Play/Pause: A or B", *ts.unsaved ? 14 : HINT_PX, TEXT);
 }
 
 static void draw_result(void) {
     char line[320], th[24], played[320];
     double t = stair_threshold(&ts.st);
-    int done = ts.st.done, words = ts.m->kind == MODE_WORD, y = 150;
+    int done = ts.st.done, words = ts.m->kind == MODE_WORD, y = 174;
     page_title(ts.m->title, 0);
-    text_mid(VIEW_W / 2, 50, MIDDLE, ts.m->level, 15, TEXT);
+    text_mid(VIEW_W / 2, 70, MIDDLE, ts.m->level, 17, TEXT);
     if (t < 0) {
-        text_mid(VIEW_W / 2, 82, MIDDLE, "No threshold", 31 | BOLD, TEXT);
-        text_mid(VIEW_W / 2, 114, MIDDLE, "Too few answers to tell", 15, TEXT);
+        text_mid(VIEW_W / 2, 104, MIDDLE, "No threshold", 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 138, MIDDLE, "Too few answers to tell", 17, TEXT);
     } else {
         db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
         if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
         if (words) snprintf(th, sizeof th, "%.1f dB", round(t * 10) / 10); /* boosts and cuts */
         snprintf(line, sizeof line, done == STAIR_FLOOR ? "%s or less" : done == STAIR_CAP ? "Over %s" : "%s", th);
-        text_mid(VIEW_W / 2, 82, MIDDLE, line, 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 104, MIDDLE, line, 31 | BOLD, TEXT);
         snprintf(line, sizeof line, done == STAIR_FLOOR ? "You heard even the smallest change, %s"
                                     : done == STAIR_CAP ? "Changes of %s were still too small to hear"
                                                         : "You heard changes down to %s", th);
-        text_mid(VIEW_W / 2, 114, MIDDLE, line, 15, TEXT);
+        text_mid(VIEW_W / 2, 138, MIDDLE, line, 17, TEXT);
     }
     int n = snprintf(line, sizeof line, "%d trial%s", ts.st.trials, ts.st.trials == 1 ? "" : "s");
     if (ts.st.trials_late)
@@ -344,17 +344,17 @@ static void draw_result(void) {
                       : done == STAIR_LONG  ? "Stopped at the trial limit"
                       : done == STAIR_GOING ? "Ended early: the score is a rough one"
                                             : "";
-    text_mid(VIEW_W / 2, y, MIDDLE, line, 15, TEXT);
-    if (*why) text_mid(VIEW_W / 2, y += 19, MIDDLE, why, 15, TEXT);
+    text_mid(VIEW_W / 2, y, MIDDLE, line, 17, TEXT);
+    if (*why) text_mid(VIEW_W / 2, y += 22, MIDDLE, why, 17, TEXT);
     if (ts.catches) {
         snprintf(line, sizeof line, "No-change trials: spotted %d of %d", ts.spotted, ts.catches);
-        text_mid(VIEW_W / 2, y += 19, MIDDLE, line, 15, TEXT);
+        text_mid(VIEW_W / 2, y += 22, MIDDLE, line, 17, TEXT);
         if (ts.catches >= 2 && 2 * ts.spotted < ts.catches)
-            text_mid(VIEW_W / 2, y += 19, MIDDLE, "Hear no difference? Answer No change", 15, TEXT);
+            text_mid(VIEW_W / 2, y += 22, MIDDLE, "Hear no difference? Answer No change", 17, TEXT);
     }
     snprintf(line, sizeof line, "Played: %s", ts.song_name);
-    text_mid(VIEW_W / 2, y + 19, MIDDLE, text_fit(line, 15, WIDE - 32, played, sizeof played), 15, TEXT);
-    run_end_keys();
+    text_mid(VIEW_W / 2, y + 22, MIDDLE, text_fit(line, 17, WIDE - 32, played, sizeof played), 17, TEXT);
+    key_line("run again", "leave");
 }
 
 static void draw(void) {

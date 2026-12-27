@@ -9,23 +9,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define BODY_PX 17
-#define BODY_LINE 24
+#define BODY_PX 19
+#define BODY_LINE 26
 #define BODY_LINES 6
 #define HELP_IDLE_MS (10 * 60000)
 
-/* last: what Centre does on the last page ("Start", "Next" or "Done"); leave: Return on the first page leaves */
+/* last: what Centre does on the last page ("start", "next" or "done"); leave: Return on the first page leaves */
 static void draw(const help_t *h, int i, const char *last, int leave) {
     char place[16], lines[BODY_LINES][160];
-    int half = (WIDE - 7) / 2;
     fill(0, 0, VIEW_W, VIEW_H, BG);
     snprintf(place, sizeof place, "%d/%d", i + 1, h->n);
     page_title("How it works", h->n > 1 ? place : 0);
-    text_mid(32, 58, LEFT, h->page[i].head, 18 | BOLD, TEXT);
+    text_mid(TEXT_X, 58, LEFT, h->page[i].head, 20 | BOLD, TEXT);
     int count = wrap(h->page[i].body, BODY_PX, WIDE - 32, lines, BODY_LINES);
-    for (int k = 0; k < count; ++k) text_mid(32, 89 + k * BODY_LINE, LEFT, lines[k], BODY_PX, TEXT);
-    key_card(EDGE, 229, half, 60, i < h->n - 1 ? "Next" : last, "Centre", TEXT);
-    key_card(EDGE + half + 7, 229, half, 60, i ? "Back" : leave ? "Leave" : "Skip", "Return", TEXT);
+    for (int k = 0; k < count; ++k) text_mid(TEXT_X, 90 + k * BODY_LINE, LEFT, lines[k], BODY_PX, TEXT);
+    key_line(i < h->n - 1 ? "next" : last, i ? "back" : leave ? "leave" : "skip");
     screen_show();
 }
 
@@ -62,11 +60,11 @@ int help_first(const char *key) {
     int mode = h && !help_seen(key), first = intro && !help_seen(HELP_INTRO);
     if (first) {
         help_mark(HELP_INTRO);
-        if (!show(intro, mode ? "Next" : "Start", 0)) return 0;
+        if (!show(intro, mode ? "next" : "start", 0)) return 0;
     }
     if (mode) {
         help_mark(key);
-        if (!show(h, "Start", 1)) return 0;
+        if (!show(h, "start", 1)) return 0;
     }
     return 1;
 }
@@ -74,7 +72,7 @@ int help_first(const char *key) {
 int help_main(int argc, char **argv) {
     const help_t *h = help_find(getenv("Q2_CONTEXT"));
     if (!run_begin("help", argc, argv, 0)) return 1;
-    if (h) show(h, "Done", 1);
+    if (h) show(h, "done", 1);
     else LOG("help: no topic \"%s\"", getenv("Q2_CONTEXT") ? getenv("Q2_CONTEXT") : "");
     run_end("help");
     return 0;

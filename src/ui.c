@@ -155,16 +155,22 @@ void page_title(const char *title, const char *corner) {
 
 void option_card(int y, int h, int sel, const char *name, const char *val) {
     card(EDGE, y, WIDE, h, 14, sel);
-    text_mid(32, y + h / 2, LEFT, name, 18 | BOLD, TEXT);
-    if (val) text_mid(VIEW_W - 32, y + h / 2, RIGHT, val, 17, TEXT);
+    text_mid(TEXT_X, y + h / 2, LEFT, name, 18 | BOLD, TEXT);
+    if (val) text_mid(VIEW_W - TEXT_X, y + h / 2, RIGHT, val, 17, TEXT);
 }
 
 void value_card(const char *val, const bar_t *bar, const char *low, const char *high) {
     card(EDGE, 183, WIDE, 113, 18, 0);
     text_mid(VIEW_W / 2, 208, MIDDLE, val, 31 | BOLD, TEXT);
-    value_bar(44, 244, VIEW_W - 88, 6, 10, bar);
-    text_mid(44, 273, LEFT, low, 16, TEXT);
-    text_mid(VIEW_W - 44, 273, RIGHT, high, 16, TEXT);
+    value_bar(TEXT_X + 12, 244, WIDE - 56, 6, 10, bar);
+    text_mid(TEXT_X + 12, 273, LEFT, low, 16, TEXT);
+    text_mid(VIEW_W - TEXT_X - 12, 273, RIGHT, high, 16, TEXT);
+}
+
+void key_line(const char *centre, const char *back) {
+    char line[64];
+    snprintf(line, sizeof line, "Centre: %s \xc2\xb7 Return: %s", centre, back);
+    text_mid(VIEW_W / 2, HINT_LINE, MIDDLE, line, HINT_PX, TEXT);
 }
 
 void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb) {
@@ -176,7 +182,7 @@ void key_card(int x, int y, int w, int h, const char *name, const char *key, pix
 int para(int y, const char *msg) {
     char lines[4][160];
     int count = wrap(msg, 15, WIDE - 32, lines, 4);
-    for (int i = 0; i < count; ++i) text_mid(32, y + i * 19, LEFT, lines[i], 15, TEXT);
+    for (int i = 0; i < count; ++i) text_mid(TEXT_X, y + i * 19, LEFT, lines[i], 15, TEXT);
     return y + count * 19;
 }
 
@@ -196,14 +202,14 @@ void side_cards(int y, int h, int b) {
 void load_page(const char *title, const char *what) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     page_title(title, 0);
-    text_mid(32, 55, LEFT, "Getting ready", 18 | BOLD, TEXT);
+    text_mid(TEXT_X, 55, LEFT, "Getting ready", 18 | BOLD, TEXT);
     para(81, what);
     screen_show();
 }
 
 void fail_page(const char *title, const char *what, const char *why) {
     page_title(title, 0);
-    text_mid(32, 55, LEFT, what, 18 | BOLD, TEXT);
+    text_mid(TEXT_X, 55, LEFT, what, 18 | BOLD, TEXT);
     para(81, why);
     option_card(139, 47, 1, "Leave", 0);
 }

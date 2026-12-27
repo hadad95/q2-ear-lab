@@ -103,11 +103,15 @@ void trace(int x, const float *y, int w, float half, pix rgb, int strength);
 void knob_at(float cx, float cy, float r);
 /* A bar round cy, thick high; a knob on it of that radius, 0 none */
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
-#define EDGE 16 /* the cards' left, which the glass's corners leave free from CARDS_TOP to 296 */
+#define EDGE 24 /* the cards' left: clear of the glass, and of its corners from CARDS_TOP to 296 */
 #define WIDE (VIEW_W - 2 * EDGE)
+#define TEXT_X (EDGE + 16) /* a wide card's text, and text over or under one */
 #define CARDS_TOP 34
 void page_title(const char *title, const char *corner); /* corner: small, on its right; 0 none */
 void option_card(int y, int h, int sel, const char *name, const char *val); /* a wide one; val 0: none */
+#define HINT_LINE 301 /* the middle of the last line: what the keys do, plain */
+#define HINT_PX 16
+void key_line(const char *centre, const char *back); /* there, for a page with nothing to choose: "Centre: next · Return: leave" */
 void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb); /* what a key does, and the key */
 int para(int y, const char *msg); /* msg wrapped on a wide card from line y, a line each 19: where the next would go */
 void side_cards(int y, int h, int b); /* A and B: the side playing filled with the accent */

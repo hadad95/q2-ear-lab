@@ -15,12 +15,12 @@ It is built on published listener-training research, mainly Harman's (see [Resea
   </tr>
   <tr>
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, B playing, its name and how A and B are matched in loudness"></td>
-    <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +5.3 dB, You heard changes down to +5.3 dB, 18 trials, both no-change trials spotted, and Run again and Leave"></td>
+    <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +5.3 dB, You heard changes down to +5.3 dB, 18 trials, its no-change trial spotted, and under it what Centre and Return do"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold over 14 runs, falling from about 8 dB to under 5 dB, and under it the runs, the last and the best"></td>
     <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 4 kHz against 1 kHz, 46% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
+    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 6.3 kHz against 5 kHz, 48% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
   </tr>
 </table>
 

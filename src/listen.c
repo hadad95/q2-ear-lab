@@ -74,12 +74,12 @@ static void draw(void) {
         graph(EDGE + 12, 62, WIDE - 24, 88, &TEST[ls.test].p, 0, AB_RATE, !ls.b, 0, 0, 0);
         side_cards(160, 40, ls.b);
         card(EDGE, 206, WIDE, 58, 14, 1); /* outlined: the wheel changes it */
-        text_mid(32, 225, LEFT, TEST[ls.test].name, 18 | BOLD, TEXT);
+        text_mid(TEXT_X, 225, LEFT, TEST[ls.test].name, 18 | BOLD, TEXT);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
-        text_mid(32, 247, LEFT, line, 14, TEXT);
-        spin_arrows(VIEW_W - 38, 235, 14, TEXT);
-        text_mid(VIEW_W / 2, 281, MIDDLE, "Play/Pause: A or B \xc2\xb7 Return: menu", 14, TEXT);
+        text_mid(TEXT_X, 247, LEFT, line, 14, TEXT);
+        spin_arrows(VIEW_W - EDGE - 22, 235, 14, TEXT);
+        text_mid(VIEW_W / 2, 281, MIDDLE, "Play/Pause: A or B \xc2\xb7 Return: menu", HINT_PX, TEXT);
     }
     if (ls.rest) break_draw();
     vol_draw(&ls.vol);

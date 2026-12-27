@@ -105,6 +105,7 @@
   - Light Mode: the bars' knob and the graphs' dots are white with a ring, not black.
   - Graphs: the frequencies are on a line of their own, so a dip or its dot no longer covers them, and training's, Spot and fix's and Sliders' graphs are taller.
   - Calibrate's Strength bar has a knob, and Find the peak's arrows are in the middle of their box.
+  - Every full screen keeps further from the glass's edges. What Centre and Return do on How it works, a result and the break reminder is a plain line, not boxes, and the text there and that line are larger.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

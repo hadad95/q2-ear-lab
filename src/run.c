@@ -39,15 +39,14 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
 
 /* the break reminder (rest.c counts), over the whole screen */
 void break_draw(void) {
-    char lines[2][160];
-    int half = (WIDE - 7) / 2, count = wrap("A few minutes' rest keeps your ears fair: tired ears score lower.", 15, WIDE - 48, lines, 2);
+    char lines[3][160];
+    int count = wrap("A few minutes' rest keeps your ears fair: tired ears score lower.", 17, WIDE - 32, lines, 3);
     fill(0, 0, VIEW_W, VIEW_H, BG);
     page_title("Time for a break", 0);
-    text_mid(VIEW_W / 2, 78, MIDDLE, "20 minutes", 31 | BOLD, TEXT);
-    text_mid(VIEW_W / 2, 106, MIDDLE, "of listening", 17, TEXT);
-    for (int i = 0; i < count; ++i) text_mid(VIEW_W / 2, 148 + i * 20, MIDDLE, lines[i], 15, TEXT);
-    key_card(EDGE, 211, half, 78, "Go on", "Centre", TEXT);
-    key_card(EDGE + half + 7, 211, half, 78, "Leave", "Return", TEXT);
+    text_mid(VIEW_W / 2, 104, MIDDLE, "20 minutes", 31 | BOLD, TEXT);
+    text_mid(VIEW_W / 2, 132, MIDDLE, "of listening", 18, TEXT);
+    for (int i = 0; i < count; ++i) text_mid(VIEW_W / 2, 174 + i * 22, MIDDLE, lines[i], 17, TEXT);
+    key_line("go on", "leave");
 }
 
 void run_end(const char *name) {
@@ -113,20 +112,14 @@ void vol_draw(const vol_t *vol) {
     if (vol->level >= 0 && mono_ms() < vol->until) volume_box(vol->level);
 }
 
-void run_end_keys(void) {
-    enum { W = (WIDE - 6) / 2 };
-    key_card(EDGE, 244, W, 48, "Run again", "Centre", TEXT);
-    key_card(EDGE + WIDE - W, 244, W, 48, "Leave", "Return", TEXT);
-}
-
 void menu_draw(const char *title, int lost, const char *what, const char *const *rows, int count, int sel, const vol_t *vol) {
     enum { ROW = 44, STEP = ROW + 6 };
     char fit[300];
     int top = 291 - count * STEP + STEP - ROW; /* the last card ends where the glass's corners let it */
     page_title(title, 0);
-    text_mid(32, 53, LEFT, lost ? "No sound" : "Paused", 18 | BOLD, TEXT);
-    if (vol->level >= 0) text_mid(VIEW_W - 32, 53, RIGHT, "< and >: volume", 15, TEXT);
-    text_mid(32, 76, LEFT, text_fit(what, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
+    text_mid(TEXT_X, 53, LEFT, lost ? "No sound" : "Paused", 18 | BOLD, TEXT);
+    if (vol->level >= 0) text_mid(VIEW_W - TEXT_X, 53, RIGHT, "< and >: volume", 15, TEXT);
+    text_mid(TEXT_X, 76, LEFT, text_fit(what, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
     for (int i = 0; i < count; ++i) option_card(top + i * STEP, ROW, i == sel, rows[i], 0);
 }
 

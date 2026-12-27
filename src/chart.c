@@ -33,8 +33,8 @@ static void draw(const level_sum_t *l) {
     }
     page_title(l->m ? l->m->title : FIXIT_TITLE, 0);
     card(EDGE, CARDS_TOP, WIDE, PANEL_H, 14, 0);
-    text_mid(32, 49, LEFT, l->m ? l->m->level : "How much you fixed", 14, TEXT);
-    text_mid(VIEW_W - 32, 49, RIGHT, l->m ? "Lower is better" : "Higher is better", 14, TEXT);
+    text_mid(TEXT_X, 49, LEFT, l->m ? l->m->level : "How much you fixed", 14, TEXT);
+    text_mid(VIEW_W - TEXT_X, 49, RIGHT, l->m ? "Lower is better" : "Higher is better", 14, TEXT);
     /* a drill's gains from its floor (better, at the bottom) to its cap; Spot and fix 0-100% */
     double lo = l->m ? l->m->rules.floor : 0, hi = l->m ? l->m->rules.cap : 1, step = l->m ? 3 : 0.25;
     for (double grid = step * ceil(lo / step); grid <= hi + 1e-9; grid += step) {

@@ -184,8 +184,8 @@ static void draw_cards(void) {
     }
     /* where in the list, short of the corners */
     float y = CARDS_Y + 6, h = 132, rows = (float)(row_of(vs.cards) + 1);
-    round_rect(VIEW_W - 9, y, 3, h, 1.5f, theme.track);
-    round_rect(VIEW_W - 9, y + h * (float)vs.top / rows, 3, h * ROWS / rows, 1.5f, DIM);
+    round_rect(VIEW_W - 15, y, 3, h, 1.5f, theme.track);
+    round_rect(VIEW_W - 15, y + h * (float)vs.top / rows, 3, h * ROWS / rows, 1.5f, DIM);
 }
 
 static void draw_one(void) {

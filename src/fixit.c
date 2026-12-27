@@ -188,39 +188,39 @@ static void draw_attempt(void) {
     const char *aim = scored ? "Thick line: what's left" : "Make B sound like A";
     page_title(FIXIT_TITLE, 0);
     card(EDGE, CARDS_TOP, WIDE, GRAPH_H, 14, 0);
-    text_mid(VIEW_W - 32, 48, RIGHT, aim, 14, TEXT);
+    text_mid(VIEW_W - TEXT_X, 48, RIGHT, aim, 14, TEXT);
     snprintf(line, sizeof line, "Try %d \xc2\xb7 %s", fs.tries + !scored, fs.song_name);
-    text_mid(32, 48, LEFT, text_fit(line, 14, WIDE - 32 - text_w(aim, 14) - 12, fit, sizeof fit), 14, TEXT);
+    text_mid(TEXT_X, 48, LEFT, text_fit(line, 14, WIDE - 32 - text_w(aim, 14) - 12, fit, sizeof fit), 14, TEXT);
     /* the correction; or what is left with it, and thin behind it the hidden change */
     graph(EDGE + 12, 58, WIDE - 24, 79, scored ? &fs.both : &mine, scored ? &hidden : 0, AB_RATE, 0, &hz, &db, !scored);
     side_cards(SIDES_Y, 34, fs.b);
     hz_text(hz, freq, sizeof freq), db_text(db, gain, sizeof gain);
     if (scored) draw_scored(freq, gain);
     else draw_adjust(freq, gain);
-    text_mid(VIEW_W / 2, 301, MIDDLE,
+    text_mid(VIEW_W / 2, HINT_LINE, MIDDLE,
              *fs.unsaved                     ? text_fit(fs.unsaved, 14, 285, line, sizeof line)
              : scored                        ? "Centre: next \xc2\xb7 Play/Pause: A or B"
              : fs.ctl.editing                ? "Wheel: set it \xc2\xb7 Centre: done"
              : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Play/Pause: A or B"
-                                             : "Centre: change it \xc2\xb7 Play/Pause: A or B", 14, TEXT);
+                                             : "Centre: change it \xc2\xb7 Play/Pause: A or B", *fs.unsaved ? 14 : HINT_PX, TEXT);
 }
 
 static void draw_result(void) {
     char line[320], fit[320];
     page_title(FIXIT_TITLE, 0);
     if (!fs.tries) {
-        text_mid(VIEW_W / 2, 82, MIDDLE, "No tries", 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 104, MIDDLE, "No tries", 31 | BOLD, TEXT);
     } else {
         snprintf(line, sizeof line, "%.0f%%", 100 * fs.removed / fs.tries);
-        text_mid(VIEW_W / 2, 82, MIDDLE, line, 31 | BOLD, TEXT);
-        text_mid(VIEW_W / 2, 114, MIDDLE, "of the change removed, on average", 15, TEXT);
+        text_mid(VIEW_W / 2, 104, MIDDLE, line, 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 138, MIDDLE, "of the change removed, on average", 17, TEXT);
         snprintf(line, sizeof line, "%d %s \xc2\xb7 %d fixed", fs.tries, fs.tries == 1 ? "try" : "tries", fs.fixed);
-        text_mid(VIEW_W / 2, 150, MIDDLE, line, 15, TEXT);
-        text_mid(VIEW_W / 2, 169, MIDDLE, "Fixed: three quarters or more removed", 15, TEXT);
+        text_mid(VIEW_W / 2, 174, MIDDLE, line, 17, TEXT);
+        text_mid(VIEW_W / 2, 196, MIDDLE, "Fixed: three quarters or more removed", 17, TEXT);
     }
     snprintf(line, sizeof line, "Played: %s", fs.song_name);
-    text_mid(VIEW_W / 2, 188, MIDDLE, text_fit(line, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
-    run_end_keys();
+    text_mid(VIEW_W / 2, 218, MIDDLE, text_fit(line, 17, WIDE - 32, fit, sizeof fit), 17, TEXT);
+    key_line("run again", "leave");
 }
 
 static void draw(void) {

@@ -205,7 +205,7 @@ static const char *done_text(char *out, size_t room) {
 
 static void progress_bar(int cy) {
     bar_t bar = { 0, 1, 0, session_progress(&cs.session) };
-    value_bar(44, cy, VIEW_W - 88, 4, 0, &bar);
+    value_bar(TEXT_X + 12, cy, WIDE - 56, 4, 0, &bar);
 }
 
 static void draw_intro(void) {
@@ -214,7 +214,7 @@ static void draw_intro(void) {
     page_title("Calibrate", 0);
     snprintf(text, sizeof text, "For %s", cs.profile.name);
     int y = cs.left_off ? 48 : 58, gap = cs.left_off ? 1 : 10;
-    text_mid(32, y, LEFT, text_fit(text, 17 | BOLD, WIDE - 32, fit, sizeof fit), 17 | BOLD, TEXT);
+    text_mid(TEXT_X, y, LEFT, text_fit(text, 17 | BOLD, WIDE - 32, fit, sizeof fit), 17 | BOLD, TEXT);
     y = para(y + 22 + gap, "Say if the second sound is louder, quieter or the same as the first. About 5 minutes.");
     para(y + gap, "Somewhere quiet, use < and > for a comfortable volume. It's not a hearing test.");
     option_card(top, 43, cs.sel == I_REF, "Play the reference", in_phase(P_REF) ? "Playing" : 0);
@@ -224,7 +224,7 @@ static void draw_intro(void) {
 
 static void draw_test(void) {
     static const char *const ANSWER[] = { "Quieter", "Same", "Louder" }, *const KEY[] = { "<", "Centre", ">" };
-    enum { SOUND_W = 136, ANSWER_W = 109, GAP_W = 8 };
+    enum { SOUND_W = 136, GAP_W = 9, ANSWER_W = (WIDE - 2 * GAP_W) / 3 };
     char text[64];
     const cmp_t *pair = &CAL_CMP[cs.session.cur];
     page_title("Calibrate", done_text(text, sizeof text));
@@ -241,18 +241,18 @@ static void draw_test(void) {
     for (int i = 0; i < 3; ++i) /* not yet: grey, still readable */
         key_card(EDGE + i * (ANSWER_W + GAP_W), 208, ANSWER_W, 60, ANSWER[i], KEY[i], cs.heard ? TEXT : DIM);
     text_mid(VIEW_W / 2, 284, MIDDLE,
-             cs.heard || cs.auto_at || playing() ? "Play/Pause: hear again" : "Play/Pause: hear them", 15, TEXT);
+             cs.heard || cs.auto_at || playing() ? "Play/Pause: hear again" : "Play/Pause: hear them", HINT_PX, TEXT);
 }
 
 static void draw_menu(void) {
     static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
     char done[24], fit[sizeof cs.note + 4];
     page_title("Calibrate", 0);
-    text_mid(44, 55, LEFT, cs.sounding ? "Paused" : "No sound", 18 | BOLD, TEXT);
-    text_mid(VIEW_W - 44, 55, RIGHT, done_text(done, sizeof done), 15, TEXT);
+    text_mid(TEXT_X + 12, 55, LEFT, cs.sounding ? "Paused" : "No sound", 18 | BOLD, TEXT);
+    text_mid(VIEW_W - TEXT_X - 12, 55, RIGHT, done_text(done, sizeof done), 15, TEXT);
     progress_bar(82);
-    if (!cs.sounding) text_mid(44, 109, LEFT, text_fit(cs.note, 15, VIEW_W - 88, fit, sizeof fit), 15, TEXT);
-    else if (cs.vol.level >= 0) text_mid(44, 109, LEFT, "< and >: volume", 15, TEXT);
+    if (!cs.sounding) text_mid(TEXT_X + 12, 109, LEFT, text_fit(cs.note, 15, WIDE - 56, fit, sizeof fit), 15, TEXT);
+    else if (cs.vol.level >= 0) text_mid(TEXT_X + 12, 109, LEFT, "< and >: volume", 15, TEXT);
     for (int i = 0; i < MENU; ++i) option_card(139 + i * 53, 47, i == cs.sel, NAME[i], 0);
 }
 
@@ -295,9 +295,9 @@ static void draw_result(void) {
     text_mid(EDGE + 12, CARDS_TOP + 14, LEFT, text_fit(text, 15, WIDE - 24, fit, sizeof fit), 15, TEXT);
     graph(EDGE + 10, CARDS_TOP + 27, WIDE - 20, 83, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
     card(EDGE, 154, WIDE, 44, 14, cs.sel == R_STRENGTH);
-    text_mid(32, 166, LEFT, "Strength", 15, TEXT);
-    text_mid(VIEW_W - 32, 166, RIGHT, val, 17 | BOLD, TEXT);
-    value_bar(32, 185, VIEW_W - 64, 4, 6, &bar);
+    text_mid(TEXT_X, 166, LEFT, "Strength", 15, TEXT);
+    text_mid(VIEW_W - TEXT_X, 166, RIGHT, val, 17 | BOLD, TEXT);
+    value_bar(TEXT_X, 185, WIDE - 32, 4, 6, &bar);
     option_card(204, 40, cs.sel == R_APPLY, "Apply to Pod's EQ",
                 cs.discarded ? 0
                 : cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6"
