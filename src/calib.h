@@ -20,7 +20,6 @@ extern const char *const CAL_NAME[CAL_BANDS];  /* their nominal names, "2 kHz", 
 #define RAMP (TONE_RATE / 100)          /* 10 ms raised-cosine ramps, inside the burst */
 #define CUT (TONE_RATE / 200)           /* 5 ms: a sound cut short fades out over this */
 #define GAP (TONE_RATE * 150 / 1000)    /* 150 ms */
-#define CYCLE (2 * (BURST + GAP))       /* reference, gap, test, gap */
 #define REF_DBFS -18.0                  /* the reference's RMS: loud enough to judge easily (the
                                          * Q2 at a normal listening volume), with room for +12 dB */
 #define PEAK_MAX 0.95f                  /* every sample is held within -0.5 dBFS */

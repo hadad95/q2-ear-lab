@@ -1880,16 +1880,22 @@ static void check_answers(void) {
           peq_auto_preamp(""));
 }
 
+static int all_zero(const double values[SLIDERS]) {
+    for (int i = 0; i < SLIDERS; ++i)
+        if (values[i]) return 0;
+    return 1;
+}
+
 static void check_store(void) {
     char app[PATH_N], path[PATH_N + 32], *s;
     double v[SLIDERS] = { 15, 0, -2, 0, 0, 0, -40, 4 }, w[SLIDERS];
     snprintf(path, sizeof path, "%s/tcard", dir);
     use_app(app, sizeof app, path, ".ear-lab");
     tuning_load(w);
-    CHECK(tuning_flat(w));
+    CHECK(all_zero(w));
     CHECK(tuning_save(v));
     tuning_load(w);
-    CHECK(!memcmp(v, w, sizeof v) && !tuning_flat(w));
+    CHECK(!memcmp(v, w, sizeof v) && !all_zero(w));
     snprintf(path, sizeof path, "%s/profiles/Default/sliders.txt", app); /* the Default profile's */
     CHECK(file_put(path, "air=99\ntexture=-1.6\nnew=1\ntemp=\n=4\n", 36, 0));
     tuning_load(w);
@@ -3732,7 +3738,7 @@ static int all_kept(const char *app) {
              !there(card_dir, "EQ/Ear Lab old - Flat.txt") && !there(card_dir, "EQ/Ear Lab old - New.txt") &&
              holds(app, "profiles/Aria/tuning.txt", OLD_T1) && holds(app, "profiles/Aria/calib.txt", OLD_K1) &&
              there(app, "profiles/Aria/sliders.txt") && there(app, "profiles/Flat/sliders.txt") && !there(app, "profiles/New/sliders.txt");
-    return ok && (tuning_load(v), tuning_flat(v)) && tuning_new();
+    return ok && (tuning_load(v), all_zero(v)) && tuning_new();
 }
 
 static int op_old(void *arg) { return old_sliders_save(); }
@@ -3742,7 +3748,7 @@ static void check_old_sliders(void) {
     double v[SLIDERS];
     snprintf(card_was, sizeof card_was, "%s", card_dir);
     old_card(app, sizeof app);
-    CHECK(!tuning_new() && (tuning_load(v), tuning_flat(v))); /* before: 0, no mark */
+    CHECK(!tuning_new() && (tuning_load(v), all_zero(v))); /* before: 0, no mark */
     CHECK(old_sliders_save() == 1 && all_kept(app));
     /* once only: the user's new values and a changed copy stay */
     put_in(card_dir, "EQ/Ear Lab old - Aria.txt", "mine\n");

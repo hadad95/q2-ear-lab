@@ -58,7 +58,6 @@ int attune_left(void); /* how many of its files the import left out as unreadabl
 
 void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */
 int tuning_save(const double values[SLIDERS]);       /* 1 when written */
-int tuning_flat(const double values[SLIDERS]);       /* 1 when every slider is at 0 */
 int tuning_new(void); /* 1 while the profile in use has new sliders its user hasn't opened, its old sound kept */
 /* old_sliders.c: for each profile still on Attune's eight sliders, its sound as it was, the calibration
  * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when

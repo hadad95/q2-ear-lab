@@ -375,12 +375,6 @@ int tuning_new(void) {
     return is;
 }
 
-int tuning_flat(const double values[SLIDERS]) {
-    for (int i = 0; i < SLIDERS; ++i)
-        if (values[i]) return 0;
-    return 1;
-}
-
 /* ---- The preview song: app_dir/preview.txt, its path on the card; for a CUE track, two lines
  * more: where it starts and ends in that file, in seconds (0: the file's end), and its title ---- */
 

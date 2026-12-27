@@ -80,7 +80,7 @@
   - An Apply that Q2 Pod hadn't answered when you left Sliders or Calibrate is now shown under Tuning, till one is confirmed.
   - Apply says so when it turned Pod's Simple (3EQ) off, and Tuning says when some of Attune's files couldn't be read.
   - Songs and folders with very long paths can be picked, the one playing now included.
-  - The curve changes its scale, and says so, when the sliders go past ±12 dB. It was cut flat there.
+  - The curve in Sliders changes its scale, and says so, when it goes past ±9 dB. It was cut flat at ±12 dB.
   - The break reminder comes in Sliders and Calibrate too. Leaving Calibrate at it keeps your answers.
   - **Play the song that's on instead**, under Preview song, stops using the one you chose.
   - Temperature's value is the tilt it really makes. Calibrate leaves bands alone that nothing links to 1 kHz any more.
@@ -89,23 +89,13 @@
   - When the output is lost for good in a training run, the run waits in its menu and **Resume** tries it again. It used to end there.
   - **Put the old EQ back**, in Tuning, undoes Apply: the EQ you had returns as it was, with its own preamp, and off if it was off. Pod's own import sets the preamp to Auto.
   - **Bring from Attune**, in the list of profiles, brings what you changed or added in Attune after Ear Lab first copied it, as new profiles.
-  - Sliders has a new look: the sliders are cards under the curve, Centre opens one on a page of its own, and Apply comes after the last. Hold Play/Pause for EQ preview, the resets and Save to EQ folder.
-  - Calibrate has the same new look as Sliders. On its result, Centre opens **Strength** on a page of its own.
-  - The volume box, messages and the 20-minute break reminder have the new look too. The screen behind a box turns grey while it shows.
-  - How it works has the new look. On a mode's page, shown the first time you open it, Return now leaves instead of starting the run.
-  - Text is sharper on Ear Lab's own screens: its strokes line up with the screen's pixels, and letters are evenly spaced.
-  - The training runs' menu has the new look, on a page of its own.
-  - A/B check and Hear a graph have the new look, and the volume's bar has a knob.
-  - Light Mode: text on an accent stays white with accents such as Tangerine and Crimson, which are drawn slightly deeper; it was black.
-  - The training modes and their result have the new look: the graph stays on top, and shows the change after an answer.
+  - Ear Lab's own screens have a new look, in your theme's colours: the graph is on top, only what you can press or change is in a box, and text is sharper. The screen behind a message or the volume turns grey.
+  - Sliders are cards under the curve. Centre opens one on a page of its own, and Apply comes after the last. Hold Play/Pause for EQ preview, the resets and Save to EQ folder.
+  - On Calibrate's result, Centre opens **Strength** on a page of its own.
+  - After an answer, a training run's graph shows the change. After Check, Spot and fix shows what you set beside what it was. Progress adds the runs, the last score and the best.
+  - How it works: on a mode's page, shown the first time you open it, Return now leaves instead of starting the run.
+  - Light Mode: text on accents such as Tangerine and Crimson is white, not black, and they are drawn slightly deeper for it.
   - A run that stops because every answer at the smallest change is right scores that change ("1.5 dB or less"), and one that stops at the biggest scores that. With no mistakes a run had no score, and Progress drew it at the worst end. Runs already in the history are scored again the same way.
-  - Only what you can press or change is in a box on Ear Lab's own screens; text has none.
-  - Progress has the new look, with the runs, the last score and the best under the chart.
-  - Spot and fix the EQ change has the new look, and after Check shows what you set beside what it was.
-  - Light Mode: the bars' knob and the graphs' dots are white with a ring, not black.
-  - Graphs: the frequencies are on a line of their own, so a dip or its dot no longer covers them, and training's, Spot and fix's and Sliders' graphs are taller.
-  - Calibrate's Strength bar has a knob, and Find the peak's arrows are in the middle of their box.
-  - Every full screen keeps further from the glass's edges. What Centre and Return do on How it works, a result and the break reminder is a plain line, not boxes, and the text there and that line are larger.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
