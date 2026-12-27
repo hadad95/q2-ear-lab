@@ -16,7 +16,10 @@ int preview_start(const char *path, place_t at);
  * plays. preview_stop stops it. */
 int tones_start(tones_t *signals);
 void preview_stop(void);              /* faded out first */
-void preview_chain(const chain_t *chain); /* faded in over the next block */
+/* The EQ, faded in over the next block; louder: about how many dB louder than the song alone it is */
+void preview_chain(const chain_t *chain, double louder);
+/* The song without it, faded as well and as loud: louder or quieter would sound better or worse for that alone */
+void preview_bypass(int on);
 void preview_pause(int on);           /* faded out and in; the song waits */
 int preview_rate(void);               /* the song's own rate, 0 until its first sound is decoded */
 /* Not empty when the preview stopped on an error (the song couldn't be decoded, the output

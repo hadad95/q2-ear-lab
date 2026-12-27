@@ -8,6 +8,7 @@
 #include "earlab.h"
 #include "excerpt.h"
 #include "fpu.h"
+#include "loud.h"
 #include "output.h"
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -244,20 +245,32 @@ done:
 
 static pthread_t dec_th;
 static tones_t *tones; /* Calibrate's signals instead of a song */
-static chain_t chain_now, chain_next;
+static chain_t chain_eq, chain_now, chain_next; /* the EQ; what plays: that, or its bands at 0 dB; the next EQ */
+static double louder_next;
 static chain_mem_t mem;
-static volatile int chain_new, paused;
+static fair_t fair;
+static int bypassed;
+static volatile int chain_new, paused, bypass;
 static float level; /* 0 silent, 1 playing: where the last block ended */
 
+/* the bands at 0 dB, in their places: the player fades from one chain to the next band by band */
+static chain_t without(const chain_t *eq) {
+    chain_t flat = { .n = eq->n, .g = fair_gain(&fair) };
+    for (int i = 0; i < flat.n; ++i) flat.c[i] = (coeff_t){ 1, 0, 0, 0, 0 };
+    return flat;
+}
+
 static void fill(float *lr, int frames) {
+    static float dry[2 * OUT_PERIOD];
     float to = paused ? 0 : 1;
-    int fresh = chain_new;
+    int changed = chain_new, fresh = changed || bypass != bypassed; /* each read once: they are set at any time */
     chain_t next;
-    if (fresh) {
+    if (changed) {
         pthread_mutex_lock(&lock);
-        next = chain_next, chain_new = 0;
+        chain_eq = chain_next, fair_guess(&fair, louder_next), chain_new = 0;
         pthread_mutex_unlock(&lock);
     }
+    if (fresh) bypassed = bypass, next = bypassed ? without(&chain_eq) : chain_eq;
     if (!level && !to) { /* silent: the song waits, and there is nothing to fade */
         if (fresh) chain_now = next;
         memset(lr, 0, sizeof(float) * 2 * (size_t)frames);
@@ -270,7 +283,12 @@ static void fill(float *lr, int frames) {
     int ramp = got ? got : frames;
     if (got < frames) to = 0;
     if (fresh) chain_fade(&chain_now, &next, &mem, lr, frames), chain_now = next;
-    else chain_run(&chain_now, &mem, lr, frames);
+    else {
+        int hear = !tones && !bypassed && got == frames && frames <= OUT_PERIOD;
+        if (hear) memcpy(dry, lr, sizeof(float) * 2 * (size_t)frames);
+        chain_run(&chain_now, &mem, lr, frames);
+        if (hear) fair_hear(&fair, dry, lr, frames, PREVIEW_RATE);
+    }
     for (int i = 0; (level != to || got < frames) && i < frames; ++i) {
         float gain = i < ramp ? level + (to - level) * (float)(i + 1) / (float)ramp : to;
         lr[2 * i] *= gain, lr[2 * i + 1] *= gain;
@@ -283,6 +301,8 @@ static void fill(float *lr, int frames) {
 static void begin(void) {
     error = 0, paused = 0, level = 0, decoding = 0, song_rate = 0; /* faded in */
     memset(&mem, 0, sizeof mem);
+    fair_begin(&fair), fair_guess(&fair, louder_next);
+    chain_now = bypass ? without(&chain_eq) : chain_eq, bypassed = bypass, chain_new = 0;
 }
 
 int tones_start(tones_t *signals) {
@@ -319,12 +339,14 @@ void preview_stop(void) {
     tones = 0;
 }
 
-void preview_chain(const chain_t *chain) {
+void preview_chain(const chain_t *chain, double louder) {
     pthread_mutex_lock(&lock);
-    chain_next = *chain, chain_new = 1;
+    chain_next = *chain, louder_next = louder, chain_new = 1;
     pthread_mutex_unlock(&lock);
-    if (!out_running()) chain_now = *chain, chain_new = 0;
+    if (!out_running()) chain_eq = *chain; /* begin's */
 }
+
+void preview_bypass(int on) { bypass = on; }
 
 void preview_pause(int on) { paused = on; }
 int preview_rate(void) { return song_rate; }

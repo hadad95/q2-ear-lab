@@ -73,6 +73,7 @@
   - On Bluetooth, **Calibrate** lights *Reference* and *Test* when you hear them, not up to a few tenths of a second before.
   - A part of a song that the card can't read is passed over in MP3 and WavPack too: Sliders' song started again there. With *Last song played*, a training run takes its clip from another part of the song.
   - Songs at 88.2 kHz and up sound in Sliders as they will with Q2 Pod's EQ, which runs at the song's rate: the treble was up to 2.7 dB off.
+  - *EQ preview* off is as loud as on for every song: it is matched to the song that plays. With the sliders far out it could be 3 dB off.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

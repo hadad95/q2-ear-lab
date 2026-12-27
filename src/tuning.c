@@ -50,12 +50,10 @@ static void toast(const char *msg) {
 
 /* ---- The filters ------------------------------------------------------------------------------- */
 
-/* EQ preview off plays the plain song as loud as the EQ: louder or quieter would sound better or worse
- * for that alone. */
 static void chain_update(void) {
     chain_t chain;
-    profile_chain(&cal, vs.values, vs.bypass, PREVIEW_RATE, vs.rate ? vs.rate : PREVIEW_RATE, &chain);
-    preview_chain(&chain);
+    double louder = profile_chain(&cal, vs.values, PREVIEW_RATE, vs.rate ? vs.rate : PREVIEW_RATE, &chain);
+    preview_chain(&chain, louder);
 }
 
 /* A slider or the Strength moved: what plays here isn't what Pod has any more. The volume to go back to is
@@ -174,7 +172,7 @@ static void press(void) {
     }
     switch (action_of(vs.sel)) {
     case A_COMPARE:
-        vs.bypass = !vs.bypass, chain_update();
+        vs.bypass = !vs.bypass, preview_bypass(vs.bypass);
         break;
     case A_APPLY:
         if (vs.apply.state == EQ_WAITING) break;

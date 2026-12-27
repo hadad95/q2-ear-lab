@@ -26,4 +26,15 @@ loud_t loudness(const short *lr, int frames, double rate, const chain_t *c);
  * 56 songs with 60 slider settings each. */
 double loud_change(const preset_t *p, double rate);
 
+/* How much louder a song is with an EQ than without, from the song itself as it plays: K-weighted, over about its
+ * last ten seconds, starting from loud_change's guess. So the song without the EQ can be played as loud. */
+typedef struct {
+    double guess, dry, wet; /* the guess, a power; the song's energy without the EQ and with it */
+    chain_mem_t dry_mem, wet_mem;
+} fair_t;
+void fair_begin(fair_t *fair);                 /* another song */
+void fair_guess(fair_t *fair, double db);      /* another EQ, that makes about db of difference */
+void fair_hear(fair_t *fair, const float *dry, const float *wet, int frames, double rate); /* a block, up to 1024 */
+float fair_gain(const fair_t *fair);           /* for the song without it; never over 1 */
+
 #endif

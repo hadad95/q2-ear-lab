@@ -3407,9 +3407,12 @@ static void check_fair_preview(void) {
     for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
         chain_t on, off;
         preset_t p = { 0 };
-        profile_chain(CASE[i].c, CASE[i].v, 0, 48000, 48000, &on), profile_chain(CASE[i].c, CASE[i].v, 1, 48000, 48000, &off);
+        double louder = profile_chain(CASE[i].c, CASE[i].v, 48000, 48000, &on);
         profile_bands(CASE[i].c, CASE[i].v, &p, 1);
-        CHECK(on.n == p.n && off.n == p.n); /* the bands in the same places, for the fade */
+        CHECK(on.n == p.n);
+        fair_t fair;
+        fair_begin(&fair), fair_guess(&fair, louder);
+        off = (chain_t){ .n = 0, .g = fair_gain(&fair) };
         /* equally loud, and never turned up: the plain song can't clip */
         CHECK(NEAR(loudness(music, FRAMES, 48000, &on).lufs, loudness(music, FRAMES, 48000, &off).lufs, 0.3));
         CHECK(off.g <= 1 && off.g > 0);
@@ -3418,14 +3421,27 @@ static void check_fair_preview(void) {
         CHECK(NEAR(on.g, pow(10, preset_auto_preamp(&p, 48000) / 20), 1e-6));
         CHECK(CASE[i].v == boost ? on.g < 0.51 : 1);
         CHECK(CASE[i].c == &none && CASE[i].v == cut ? on.g == 1 : 1); /* only cuts: none needed */
-        /* flat: a click comes out as it went in, but for the gain */
+    }
+    /* a song that isn't like the guess's: a bass line with little above it. Heard for a while, it's as loud all
+     * the same; and another EQ starts from its own guess, and gets there too. */
+    double deep[SLIDERS] = { 0, 40 }, thin[SLIDERS] = { 0, -40 };
+    chain_t eq[2];
+    fair_t fair;
+    double guess[2] = { profile_chain(&none, deep, 48000, 48000, &eq[0]), profile_chain(&none, thin, 48000, 48000, &eq[1]) };
+    for (int i = 0; i < FRAMES; ++i)
+        for (int ch = 0; ch < 2; ++ch) music[2 * i + ch] = (short)(8000 * sin(2 * PI * 55 * i / 48000) + music[2 * i + ch] / 20);
+    fair_begin(&fair);
+    for (int i = 0; i < 2; ++i) {
+        static float dry[2048], wet[2048];
         chain_mem_t mem;
-        memset(&mem, 0, sizeof mem);
-        float x[512] = { 0.5f, 0.5f };
-        chain_run(&off, &mem, x, 256);
-        int flat = NEAR(x[0], 0.5 * off.g, 1e-6) && NEAR(x[1], 0.5 * off.g, 1e-6);
-        for (int k = 2; k < 512; ++k) flat &= NEAR(x[k], 0, 1e-6);
-        CHECK(flat);
+        memset(&mem, 0, sizeof mem), fair_guess(&fair, guess[i]);
+        double plain = loudness(music, FRAMES, 48000, 0).lufs, with = loudness(music, FRAMES, 48000, &eq[i]).lufs;
+        CHECK(NEAR(20 * log10(fair_gain(&fair)), fmin(0, guess[i]), 0.01) && fabs(guess[i] - (with - plain)) > 1.5);
+        for (int at = 0; at + 1024 <= FRAMES / 2; at += 1024) {
+            for (int k = 0; k < 2048; ++k) dry[k] = wet[k] = music[2 * at + k] / 32768.0f;
+            chain_run(&eq[i], &mem, wet, 1024), fair_hear(&fair, dry, wet, 1024, 48000);
+        }
+        CHECK(NEAR(plain + 20 * log10(fair_gain(&fair)), fmin(plain, with), 0.5));
     }
     free(music);
     CHECK(volume_too_high(40, 50, 0) && !volume_too_high(40, 50, 1)); /* turned up: back, unless applied */

@@ -79,3 +79,38 @@ double loud_change(const preset_t *preset, double rate) {
     }
     return 10 * log10(with / flat);
 }
+
+/* ---- As it plays --------------------------------------------------------------------------- */
+
+#define FAIR_S 10.0 /* what is remembered of the song */
+#define GUESS_S 0.25 /* and what a guess counts for, in seconds of it: right within a second or two */
+
+void fair_begin(fair_t *fair) { memset(fair, 0, sizeof *fair), fair->guess = 1; }
+
+void fair_guess(fair_t *fair, double db) {
+    fair->guess = pow(10, db / 10);
+    fair->dry *= GUESS_S / FAIR_S, fair->wet = fair->dry * fair->guess;
+}
+
+static double energy(const float *lr, chain_mem_t *mem, int frames, double rate) {
+    static float weighted[2 * BLOCK]; /* the output thread's */
+    chain_t kw = { .n = 2, .g = 1 };
+    double sum = 0;
+    kweight(rate, kw.c);
+    memcpy(weighted, lr, sizeof(float) * 2 * (size_t)frames);
+    chain_run(&kw, mem, weighted, frames);
+    for (int i = 0; i < 2 * frames; ++i) sum += (double)weighted[i] * weighted[i];
+    return sum;
+}
+
+void fair_hear(fair_t *fair, const float *dry, const float *wet, int frames, double rate) {
+    double keep = exp(-frames / rate / FAIR_S);
+    if (frames > BLOCK) return;
+    fair->dry = fair->dry * keep + energy(dry, &fair->dry_mem, frames, rate);
+    fair->wet = fair->wet * keep + energy(wet, &fair->wet_mem, frames, rate);
+}
+
+float fair_gain(const fair_t *fair) {
+    double power = fair->dry > 1e-6 ? fair->wet / fair->dry : fair->guess;
+    return power < 1 ? (float)sqrt(power) : 1;
+}

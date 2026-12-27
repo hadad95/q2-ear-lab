@@ -69,7 +69,7 @@ SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.
         build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
 PREVIEWS = tone.flac tone.mp3 tone.wv tone96.flac tomo.mp3 most.mp3 rate.mp3
 DAMAGED = tone.mp3 tone.wv tone.wav tone.m4a
-check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
+check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
 check-q2-ab: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_decoders $(SONGS)
 	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
@@ -88,6 +88,8 @@ check-q2-loop: build/q2/q2_preview build/previews/tone.flac
 check-q2-damaged-tone.mp3: BAD = 0.55 0.72 2.5
 check-q2-damaged-tone.wv: BAD = 0.35 0.55 2.5
 check-q2-damaged-tone.wav check-q2-damaged-tone.m4a: BAD = 0.5503 0.72 2.5
+check-q2-fair: build/q2/q2_preview build/previews/tone.flac
+	$(QEMU) build/q2/q2_preview build/previews/fair.raw build/previews/tone.flac fair
 check-q2-damaged-clip: build/q2/q2_preview build/songs/noise.flac
 	$(QEMU) build/q2/q2_preview - build/songs/noise.flac clip
 $(DAMAGED:%=check-q2-damaged-%): check-q2-damaged-%: build/q2/q2_preview build/previews/%
@@ -163,4 +165,4 @@ build/previews/rate.mp3: build/previews/part-st.mp3 build/previews/part-st48.mp3
 
 clean:
 	rm -rf build dist
-.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%) clean
+.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%) clean

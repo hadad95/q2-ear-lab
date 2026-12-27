@@ -19,11 +19,14 @@
  * And a damaged one: a song whose bytes from FROM to TO, shares of its file, can't be read goes on after them,
  * at least SECONDS of its tone before it starts again; and a training clip from a damaged song.
  *   q2_preview OUT.raw SONG damaged FROM TO SECONDS
- *   q2_preview OUT.raw SONG clip */
+ *   q2_preview OUT.raw SONG clip
+ * And EQ preview off, as loud as on.
+ *   q2_preview OUT.raw SONG fair */
 #include "earlab.h"
 #include "excerpt.h"
 #include "output.h"
 #include "preview.h"
+#include "profile.h"
 #include "run.h"
 #include "screen.h"
 #include "sound.h"
@@ -290,6 +293,29 @@ static double stretch(const short *pcm, size_t frames, size_t *at, int sound) {
     return (double)(*at - from) / PREVIEW_RATE;
 }
 
+/* ---- EQ preview off: as loud as it was with it, whatever loud_change made of it ---- */
+
+static int fairly(const char *out, const char *song) {
+    static short pcm[2 * PREVIEW_RATE * 60];
+    double values[SLIDERS] = { 0, 0, 0, 0, 40 }; /* Vocals: 5 dB at 650 Hz, 4 at the tone's 1 kHz */
+    calib_t none = { 0 };
+    chain_t chain;
+    double louder = profile_chain(&none, values, PREVIEW_RATE, 44100, &chain);
+    unlink(out), preview_chain(&chain, louder - 3); /* a guess that is 3 dB out */
+    if (!preview_start(song, (place_t){ 3, 9, 3 })) return printf("FAIL fair: didn't start: %s\n", preview_error()), 1;
+    usleep(120000), preview_bypass(1), usleep(50000);
+    preview_stop(), preview_bypass(0);
+    FILE *file = fopen(out, "rb");
+    size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, first = OUT_LEAD * OUT_PERIOD + 4800, at;
+    if (file) fclose(file);
+    double on = rms_db(pcm, (int)first, (int)first + 4800), off = on, before = on, flat = 0;
+    /* the last whole stretch, before the fade out and the silence after it */
+    for (at = first; at + 4800 < frames && off > -60; at += 4800) flat = before, before = off, off = rms_db(pcm, (int)at, (int)at + 4800);
+    int ok = at < frames && fabs(flat - on) < 0.1;
+    printf("%s EQ preview off: %.2f dB, with it %.2f\n", ok ? "ok  " : "FAIL", flat, on);
+    return !ok;
+}
+
 /* ---- A damaged card: bytes bad_from to bad_to of the song can't be read ---- */
 
 static const char *volatile bad_song; /* its name, 0 none */
@@ -317,7 +343,7 @@ static int damaged(const char *out, const char *song, double from, double to, do
     struct stat st;
     chain_t chain = { .n = 0, .g = 1 };
     if (stat(song, &st)) return printf("FAIL damaged %s: not there\n", song), 1;
-    unlink(out), preview_chain(&chain);
+    unlink(out), preview_chain(&chain, 0);
     bad_from = (long)(from * (double)st.st_size), bad_to = (long)(to * (double)st.st_size), bad_song = song;
     if (!preview_start(song, (place_t){ 0, 0, 4 })) return printf("FAIL damaged %s: didn't start: %s\n", song, preview_error()), 1;
     sleep(1);
@@ -409,7 +435,7 @@ static int slow_checks(const char *out) {
     /* its first sound comes after blocks of silence: faded in, and faded out where it ends */
     unlink(out);
     pthread_t card = slow_begin(pipe, 700, 0, 0);
-    preview_chain(&chain);
+    preview_chain(&chain, 0);
     if (!preview_start(pipe, (place_t){ 0 })) return printf("FAIL slow: didn't start: %s\n", preview_error()), 1;
     sleep(2);
     preview_stop(), pthread_join(card, 0);
@@ -462,7 +488,7 @@ static int loops(const char *out, const char *song) {
     for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
         chain_t chain = { .n = 0, .g = 1 };
         unlink(out);
-        preview_chain(&chain);
+        preview_chain(&chain, 0);
         if (!preview_start(song, CASE[i].at)) return printf("FAIL loop: didn't start: %s\n", preview_error()), 1;
         sleep(1);
         preview_stop();
@@ -489,6 +515,12 @@ int main(int argc, char **argv) {
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
         taken = 1, gain_level = -1;
         return loops(argv[1], argv[2]);
+    }
+    if (argc == 4 && !strcmp(argv[3], "fair")) {
+        paths_init("build");
+        snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
+        taken = 1, gain_level = -1;
+        return fairly(argv[1], argv[2]);
     }
     if (argc == 4 && !strcmp(argv[3], "clip")) return paths_init("build"), damaged_clip(argv[2]);
     if (argc == 7 && !strcmp(argv[3], "damaged")) {
@@ -536,7 +568,7 @@ int main(int argc, char **argv) {
     chain_t chain;
     tuning_bands(values, &kept, 1), tuning_bands(values, &plain, 0);
     chain_make(&kept, PREVIEW_RATE, preset_auto_preamp(&kept, PREVIEW_RATE), &chain);
-    preview_chain(&chain);
+    preview_chain(&chain, 0);
     if (!preview_start(argv[2], (place_t){ atof(argv[3]), 0, atof(argv[3]) })) return printf("FAIL %s: didn't start: %s\n", argv[2], preview_error()), 1;
     sleep(2);
     struct mallinfo mi = mallinfo(); /* the heap while the song plays: a leak grows it per frame */
