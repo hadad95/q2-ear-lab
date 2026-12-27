@@ -1,5 +1,13 @@
 # Changelog
 
+- **1.3.0**:
+  - Attune is now part of Ear Lab, as **Tune your EQ**: Calibrate, Tuning, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
+  - EQs are saved as `Ear Lab - <profile>.txt`, and the EQ you had before Apply as `before_ear_lab.txt`.
+  - Time in Calibrate and Tuning counts towards the break reminder.
+  - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.
+  - The last song played: from an album in one file with a CUE sheet, the excerpt now stays in the track you played.
+  - Fixed from Attune: leaving right after Apply could make the next Apply save Ear Lab's own EQ over the copy of yours.
+  - Fixed from Attune: Tuning and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
   - Every run shows the song in the same place, under the title. The trial number moves to the progress line, and Spot and fix's attempt number under its boxes.

@@ -4,6 +4,8 @@ A Q2 Pod card app that trains you to hear and name changes in frequency response
 
 It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: thresholds in dB, at a stated frequency resolution and percentage correct. The research basis is listed in the README and on the app's About page.
 
+Since 1.3.0 it also holds what was q2-attune, as **Tune your EQ** (see [below](#tune-your-eq)). Attune is retired, and this repo is where that code lives now.
+
 Repo `q2-ear-lab`, app id `ear-lab`, card folder `.ear-lab/`, binary `q2-ear-lab`.
 
 ## Working rules for this project
@@ -40,7 +42,7 @@ Read before relying on any detail: Pod's `docs/librespot.md` (the card app API) 
 - **Player state (`player=1`):** the "Last song played" source reads the path of the song that was playing (and its CUE bounds) from `/tmp/q2-player`, as Attune's `playing_song` does.
 - **Caps:** check `/tmp/q2-addon.caps` for `screen`, `audio2`, `volume` and `player`. Show a "needs newer Q2 Pod" page when something is missing.
 
-Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the screen and input layer, the theme, the log, the sound handover and decoding. For now these are copied from q2-attune into this repo, each file noting the Attune version it came from, and Attune is not touched. A module both repos import can come later; making it changes Attune, so ask first.
+Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the screen and input layer, the theme, the log, the sound handover and decoding. These were copied from q2-attune into this repo, each file noting the Attune version it came from. With Attune retired, this copy is the only one kept up.
 
 ## Program material
 
@@ -76,7 +78,7 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
    - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); Ear Lab's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
    - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.
    - Only words whose range the excerpt reveals are asked about (a peak's octave at least, a shelf's side of its frequency).
-5. **Spot and fix the EQ change.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported: the correction undoes a change the app made up, so it says nothing about the user's IEMs, and Attune has no way to import an APO file.
+5. **Spot and fix the EQ change.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported, to Tune your EQ either: the correction undoes a change the app made up, so it says nothing about the user's IEMs.
    - The hidden change: a peak or dip of 6, 9 or 12 dB, Q 1.41, at a sixth-of-an-octave step from 63 Hz to 8 kHz that the excerpt reveals. The correction is a peak filter of the same Q, its frequency on the same grid (31 Hz to 16 kHz) and its gain in 0.5 dB steps up to ±12 dB, so a perfect fix is possible. B plays both, matched in loudness again after each change.
    - Centre steps through Frequency, Gain and Check; on Check, the wheel goes back to Frequency.
    - The score: the RMS of the combined response from 31 Hz to 16 kHz against the hidden change's own, as the share removed. "Fixed" means at most a quarter left (a sixth of an octave off, or 2 dB short, still counts; half an octave off doesn't). The end of a run shows the average share removed and how many were fixed. In the history: band and gain are the hidden change's; answer is the correction and the error left; correct is fixed.
@@ -92,6 +94,16 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
 - Return pauses, offering Resume, Play from the start, or End.
 
 After each answer, show whether it was right, the true answer, and the curve.
+
+## Tune your EQ
+
+A list on the main page, moved in from q2-attune v1.2.1. It changes Pod's EQ, and only through **Apply**; training never does. It needs Pod's `eq` cap; without it, only this list says so, and training works as before.
+
+- **Tuning** and **Calibrate** are runs like the others: the same start, end, volume and break-reminder count (`run_begin`, `run_end`), and the same sound output (`output.c`, with the A/B player and the preview player on top). Calibrate puts the volume back.
+- **Words and sliders share filters.** A Name the change word that has a slider uses that slider's filter, and a host check keeps it so.
+- **Profiles** are folders in `profiles/`, one per IEM. Opening the list makes a Default when there is none; the main page alone doesn't.
+- **Apply** saves the EQ it replaces to `EQ/before_ear_lab.txt`, unless it is one Ear Lab applied: `applied.txt` records each before it is sent, so an answer that comes after the run has left can't cost the user's copy.
+- **Import from Attune** (`import.c`): at the server's start and before the list is shown, as long as there is no `profiles/`. It copies and never moves, and gathers the profiles in a folder it renames last, so a power cut leaves none or all. If the card can't take them, the list says so and makes no Default, which would keep them out for good.
 
 ## Results
 

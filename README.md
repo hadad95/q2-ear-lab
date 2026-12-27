@@ -1,6 +1,6 @@
 # Ear Lab
 
-Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music.
+Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music. **Tune your EQ** then puts that to use: a listening test and eight sliders that set the Q2's EQ to your ears and the IEMs you're wearing.
 
 It is built on published listener-training research, mainly Harman's (see [Research basis](#research-basis)). It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: a threshold in dB, at a stated frequency resolution, at 70.7% correct.
 
@@ -17,6 +17,10 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Tuning with Tilt at -3 dB and Body at +3 dB: the curve, and the sliders from Tilt to Edge"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 10 kHz against 1 kHz, 21% done, with the Quieter, Same and Louder answers"></td>
   </tr>
 </table>
 
@@ -24,7 +28,7 @@ Drawn by Ear Lab's own code in the Q2's font, at the screen's 375 × 320, with e
 
 ## Requirements
 
-- A Shanling Q2 running Q2 Pod 2.0.0 or later. Ear Lab uses Pod's `screen`, `audio2`, `volume` and `player` features.
+- A Shanling Q2 running Q2 Pod 2.0.0 or later. Ear Lab uses Pod's `screen`, `audio2`, `volume` and `player` features, and `eq` for Tune your EQ.
 - A microSD card in the Q2, with music on it (or use the built-in pink noise).
 - Wired or Bluetooth IEMs or headphones.
 
@@ -35,7 +39,19 @@ Drawn by Ear Lab's own code in the Q2's font, at the screen's 375 × 320, with e
 
 Then, on the Q2, open **Library → Apps → Ear Lab**.
 
-To update by hand, copy what's in the new `.ear-lab` folder over what's in the old one, without deleting the old one first: your history is in it. If the card has `.q2/apps/ear-lab/`, that's the old one: Q2 Pod ignores a new `.ear-lab` folder beside it.
+To update by hand, copy what's in the new `.ear-lab` folder over what's in the old one, without deleting the old one first: your history, profiles and calibrations are in it. If the card has `.q2/apps/ear-lab/`, that's the old one: Q2 Pod ignores a new `.ear-lab` folder beside it.
+
+Removing Ear Lab from the Q2 deletes that folder, with your history and profiles: to keep them, copy the folder off the card first.
+
+### Coming from Attune
+
+Ear Lab replaces [Attune](https://github.com/hadad95/q2-attune). Its Tuning, Calibrate and profiles are all here, under **Tune your EQ**.
+
+1. Install or update Ear Lab, and **open it once**. It copies Attune's profiles, calibrations and preview song, and leaves Attune's own files as they are.
+2. Check that your profiles are in **Tune your EQ → Profile**.
+3. Only then remove Attune: that deletes its folder, with its profiles.
+
+The copy is made only while Ear Lab has no profiles of its own, so changes you make in Attune afterwards don't reach Ear Lab.
 
 ## Using it
 
@@ -51,11 +67,12 @@ The page lists:
 | **Spot and fix the EQ change** | A hidden peak or dip is applied: find it, then undo it with your own EQ. Scored on the error left. |
 | **Hear a graph** | Hear what EQ curves sound like (V, U, bass shelf, a peak, a tilt) against flat; the wheel changes the curve. Practice, no score. |
 | **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
+| **Tune your EQ** | Sets Pod's EQ to your ears and your IEMs: see [below](#tune-your-eq). |
 | **Results** | Each level you've run: its last and best score, a progress chart, and your hardest bands or words. |
 | **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
 | **About** | The version, the controls, the listening level and the research basis. |
 
-### In a run
+### In a training run
 
 | Key | Does |
 |---|---|
@@ -71,6 +88,61 @@ Only bands the excerpt has enough energy in are asked about; when too few are, a
 
 Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals (the screen shows them as Progress), and its score, the threshold, is the mean of the last 6: the smallest change you hear about 7 times in 10. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
 
+### Tune your EQ
+
+The result is one PEQ preset for each profile. Nothing changes Pod's EQ until you choose **Apply**.
+
+| Row | What it does |
+|---|---|
+| **Pod's EQ** | Shows what Pod's EQ is set to now. |
+| **Profile** | The profile in use: one per IEM, each with its own calibration and sliders. Opens the list to switch, add, rename or delete. |
+| **Calibrate** | The listening test for the profile in use, with the date and strength of its calibration. |
+| **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
+| **Preview song** | The song Tuning plays: browse the card, or use the song playing now. |
+| **Tuning** | The sliders. |
+| **Apply** | Sends your calibration and Tuning to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. |
+| **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
+
+#### Calibrate
+
+About 5 minutes. Sit somewhere quiet, with your IEMs seated as usual. It's a loudness comparison, not a hearing test.
+
+1. **First screen:** choose *Play the reference* and set a comfortable volume with `<` and `>`. When you leave Calibrate, the volume goes back to what it was.
+2. **The test:** each comparison plays a sound and then a test tone, once by itself. Answer how the test tone sounded:
+
+   | Key | Answer |
+   |---|---|
+   | `<` | Quieter |
+   | Centre | Same |
+   | `>` | Louder |
+   | Play/Pause | Play the pair again |
+   | Return | Menu: resume, start over, or leave without saving |
+
+   Judge only loudness, not pitch or sharpness. Each comparison starts with a clear difference, then closes in from both sides, so *Same* is a useful answer: it shows where you stop hearing one.
+3. **Result:** the correction's curve and its **Strength** (0–100%, 50% to start). A band you couldn't hear or judge is left as it is, and named at the top. The calibration is saved, but isn't on Pod's EQ until you apply it. *Discard this calibration* brings back the one before.
+
+How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there because many people can barely hear 16 kHz, and a tone that faint always seems quieter. Most pairs are neighbouring bands, which are easy to judge; 2, 4, 8 and 10 kHz are also compared with a 1 kHz reference, so errors can't add up along the chain. Each pair runs its own adaptive staircase, and all 12 results are solved together by least squares, so one misjudged pair is outvoted. The tones are sines with a gentle warble and a trace of narrow-band noise: steady and easy to judge, yet no single narrow dip in your IEMs decides a band. The correction is fitted with at most 8 peaking filters, boosts halved and capped at ±6 dB.
+
+#### Tuning
+
+Tuning pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
+
+The wheel moves between sliders. Centre takes one, the wheel steps it by 0.5 dB, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
+
+| Slider | Filter | Range |
+|---|---|---|
+| Calibration | Your calibration's strength | 0–100%, shown when you have one |
+| Dark ↔ Bright | Low and high shelves at 1 kHz, opposite gains | ±3 dB |
+| Rumble | Low shelf, 60 Hz | ±6 dB |
+| Body | Peak, 120 Hz | ±6 dB |
+| Clarity ↔ Warmth | Peak, 300 Hz | ±4 dB |
+| Presence | Peak, 2 kHz | ±4 dB |
+| Edge | Peak, 4 kHz | ±4 dB |
+| Sibilance | Peak, 7 kHz | 0 to −9 dB |
+| Air | High shelf, 10 kHz | ±4 dB |
+
+Where a word in **Name the change** has a slider, both use the same filter, so what you learn to hear there is what the slider does. Boxy and nasal have no slider, and Sibilance only turns down.
+
 ## Files on the card
 
 In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
@@ -80,6 +152,11 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `seen.txt` | Which help pages have been shown, so each shows by itself only once |
 | `material.txt` | The material chosen on the Sound source row |
+| `profiles/<name>/tuning.txt` | A profile's Tuning sliders; its folder is named after it |
+| `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
+| `profile.txt` | Which profile is in use |
+| `preview.txt` | The path of your preview song (shared by all profiles) |
+| `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't overwrite `before_ear_lab.txt` with one of its own |
 | `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis
@@ -116,12 +193,13 @@ make check      # host checks under ASan and UBSan
 make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
 ```
 
-- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the output writing every frame through short writes and underruns, the history CSV and results read back from it, and the break reminder.
-- `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output into ALSA's file output.
+- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the output writing every frame through short writes and underruns, the history CSV and results read back from it, the break reminder, the slider mapping, Calibrate's staircases and solve (with a simulated listener), the profiles through power cuts, and the import from Attune.
+- `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output, Tuning's preview and Calibrate's tones into ALSA's file output.
 
 ## Credits
 
-- Much of the audio, screen and hand-over code is adapted from [q2-attune](https://github.com/hadad95/q2-attune) v1.2.0; each file says where it came from.
+- Tune your EQ, and much of the audio, screen and hand-over code, come from [q2-attune](https://github.com/hadad95/q2-attune); each file says where it came from.
+- Calibrate is inspired by AudioDore's SoundEQ Dore, and Tuning by HiBy's MSEB. Their sliders, filters, test procedure and screens are not copied, and Ear Lab is not affiliated with either.
 - Text is drawn with [stb_truetype](https://github.com/nothings/stb) (public domain) and the Q2's own font.
 
 ## License
