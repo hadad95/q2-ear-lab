@@ -58,6 +58,11 @@
   - On Bluetooth or a USB DAC, the sound no longer jumps to full volume when you connect another output during a run.
   - Mono Audio set to Left or Right in Pod now sounds the same in Ear Lab, instead of both channels mixed.
   - When Bluetooth drops without an error, a run says that the output stopped, and no longer hangs as you leave.
+  - Fixed from Attune: Sliders' preview starts where the song is for APE and other formats that don't time each frame, and a CUE track ends on time, without a tenth of a second of the next one.
+  - Fixed from Attune: a song's first sound in Sliders fades in even when the card is slow, instead of cutting in, and leaving doesn't wait for a song that is still opening.
+  - Fixed from Attune: when part of a FLAC, WAV or M4A file can't be read, Sliders' preview goes on after it instead of starting the song again.
+  - A clip can be taken from a CUE track whose file gives no length, or a wrong one.
+  - Fixed from Attune: very rarely, Calibrate didn't play a comparison.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

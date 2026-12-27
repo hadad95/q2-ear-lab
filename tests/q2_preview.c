@@ -13,14 +13,19 @@
  *   q2_preview OUT.raw tones
  * And the output itself: Mono Audio and Swap L/R as Pod has them, a switch file still empty, and an output
  * that takes no more sound without saying so (a pipe nobody reads).
- *   q2_preview OUT.raw output */
+ *   q2_preview OUT.raw output
+ * And a slow card: a song's first sound faded in however late it is, and leaving without waiting for it.
+ *   q2_preview OUT.raw slow */
 #include "earlab.h"
+#include "excerpt.h"
 #include "output.h"
 #include "preview.h"
 #include "sound.h"
 #include <fcntl.h>
 #include <malloc.h>
 #include <math.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,6 +138,100 @@ static int output(const char *out) {
     return bad | stalled(out);
 }
 
+/* ---- A slow card: the song is a pipe, which gives it as late as each check needs ---- */
+
+#define SLOW_S 2 /* a 1 kHz tone at -12 dBFS from its first sample on, as WAV */
+static struct { const char *pipe; int wait_ms, step, step_ms; } slow;
+
+static void *slow_card(void *arg) {
+    static unsigned char wav[44 + 4 * PREVIEW_RATE * SLOW_S];
+    const unsigned head[] = { 0x46464952, sizeof wav - 8, 0x45564157, 0x20746d66, 16, 0x20001, PREVIEW_RATE,
+                              4 * PREVIEW_RATE, 0x100004, 0x61746164, sizeof wav - 44 };
+    memcpy(wav, head, sizeof head);
+    for (int i = 0; i < PREVIEW_RATE * SLOW_S; ++i) {
+        short sample = (short)(0.2511886 * 32767 * sin(2 * M_PI * i / 48)), both[2] = { sample, sample };
+        memcpy(wav + 44 + 4 * i, both, 4);
+    }
+    int fd = open(slow.pipe, O_WRONLY);
+    usleep((useconds_t)slow.wait_ms * 1000);
+    for (size_t at = 0; at < sizeof wav;) {
+        size_t some = slow.step && sizeof wav - at > (size_t)slow.step ? (size_t)slow.step : sizeof wav - at;
+        ssize_t put = write(fd, wav + at, some);
+        if (put <= 0) break; /* the reader left */
+        at += (size_t)put;
+        if (slow.step) usleep((useconds_t)slow.step_ms * 1000);
+    }
+    close(fd);
+    return arg;
+}
+
+static pthread_t slow_begin(const char *path, int wait_ms, int step, int step_ms) {
+    pthread_t thread;
+    unlink(path), mkfifo(path, 0600);
+    slow.pipe = path, slow.wait_ms = wait_ms, slow.step = step, slow.step_ms = step_ms;
+    pthread_create(&thread, 0, slow_card, 0);
+    return thread;
+}
+
+static volatile sig_atomic_t gone;
+static void *leave(void *arg) {
+    usleep(300000), gone = 1;
+    return arg;
+}
+
+static int slow_checks(const char *out) {
+    static short pcm[2 * PREVIEW_RATE * 10];
+    char pipe[PATH_N], why[96];
+    chain_t chain = { .n = 0, .g = 1 };
+    snprintf(pipe, sizeof pipe, "%s.pipe", out);
+    signal(SIGPIPE, SIG_IGN);
+
+    /* its first sound comes after blocks of silence: faded in, and faded out where it ends */
+    unlink(out);
+    pthread_t card = slow_begin(pipe, 700, 0, 0);
+    preview_chain(&chain);
+    if (!preview_start(pipe, (place_t){ 0 })) return printf("FAIL slow: didn't start: %s\n", preview_error()), 1;
+    sleep(2);
+    preview_stop(), pthread_join(card, 0);
+    FILE *file = fopen(out, "rb");
+    size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 10, file) : 0, from = 0, to;
+    if (file) fclose(file);
+    while (from < frames && !pcm[2 * from]) ++from;
+    for (to = from; to < frames && to < from + PREVIEW_RATE * SLOW_S; ++to) {} /* the song, less its last fade */
+    while (to > from && !pcm[2 * to - 2]) --to;
+    int first = 0, last = 0, peak = 0;
+    for (size_t i = from; i < from + 48 && i < to; ++i) first = abs(pcm[2 * i]) > first ? abs(pcm[2 * i]) : first;
+    for (size_t i = to > from + 24 ? to - 24 : from; i < to; ++i) last = abs(pcm[2 * i]) > last ? abs(pcm[2 * i]) : last;
+    for (size_t i = from; i < to; ++i) peak = abs(pcm[2 * i]) > peak ? abs(pcm[2 * i]) : peak;
+    int ok = peak > 8000 && first < peak / 8 && last < peak / 8 && from >= 2048;
+    printf("%s slow card: silence for %zu frames, then the first ms up to %d of %d, the last half up to %d\n", ok ? "ok  " : "FAIL", from, first, peak, last);
+    int bad = !ok;
+
+    /* left while it still opens */
+    card = slow_begin(pipe, 0, 16, 20);
+    if (!preview_start(pipe, (place_t){ 0 })) return printf("FAIL slow: didn't start: %s\n", preview_error()), 1;
+    usleep(300000);
+    long long start = mono_ms();
+    preview_stop();
+    int took = (int)(mono_ms() - start);
+    pthread_join(card, 0);
+    ok = took < 600 && !*preview_error();
+    printf("%s slow card: left while the song opens, in %d ms%s\n", ok ? "ok  " : "FAIL", took, preview_error()), bad |= !ok;
+
+    pthread_t leaver;
+    unsigned seed = 1;
+    excerpt_t ex;
+    card = slow_begin(pipe, 0, 16, 20);
+    pthread_create(&leaver, 0, leave, 0);
+    start = mono_ms();
+    ok = !excerpt_load(pipe, 0, 0, &seed, &ex, &gone, why, sizeof why);
+    took = (int)(mono_ms() - start);
+    pthread_join(card, 0), pthread_join(leaver, 0), unlink(pipe);
+    ok &= took < 700;
+    printf("%s slow card: left while a clip loads, in %d ms (%s)\n", ok ? "ok  " : "FAIL", took, why);
+    return bad | !ok;
+}
+
 /* the seconds of sound, or of silence, from frame *at on; *at moved past them */
 static double stretch(const short *pcm, size_t frames, size_t *at, int sound) {
     size_t from = *at;
@@ -163,8 +262,7 @@ static int loops(const char *out, const char *song) {
         if (file) fclose(file);
         double left = stretch(pcm, frames, &at, 1), silent = stretch(pcm, frames, &at, 0);
         double tone = stretch(pcm, frames, &at, 1);
-        /* a track's end falls at the end of the decoder's frame it is in: 4608 of FLAC's at 44.1 kHz */
-        double late = CASE[i].at.end_s > 0 ? 0.11 : 0.02;
+        double late = 0.02; /* a track's end isn't at the end of the decoder's frame it is in, 0.1 s of FLAC */
         int ok = left > CASE[i].left - 0.02 && left < CASE[i].left + late && fabs(silent - CASE[i].silent) < 0.05 &&
                  ((tone > CASE[i].tone - 0.02 && tone < CASE[i].tone + late) ||
                   (at + 2 * 4800 > frames && tone > 0.1 && tone < CASE[i].tone));
@@ -182,6 +280,13 @@ int main(int argc, char **argv) {
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
         taken = 1, gain_level = -1;
         return loops(argv[1], argv[2]);
+    }
+    if (argc == 3 && !strcmp(argv[2], "slow")) {
+        paths_init("build");
+        snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
+        taken = 1, gain_level = -1;
+        setvbuf(stdout, 0, _IOLBF, 0); /* what is known already, should one hang */
+        return slow_checks(argv[1]);
     }
     if (argc == 3 && !strcmp(argv[2], "tones")) {
         paths_init("build");

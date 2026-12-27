@@ -105,7 +105,7 @@ static void play(int kind) {
         tones.band = pair->test, tones.against = pair->against + 1, tones.level = (float)cs.s.c[cs.s.cur].level;
     }
     tones.kind = kind, tones.quiet = 0;
-    ++tones.req; /* last: the output thread takes the ask with what it needs set */
+    __atomic_fetch_add(&tones.req, 1, __ATOMIC_RELEASE); /* last: the output thread takes the ask with what it needs set */
     cs.kind = kind, cs.asked = mono_ms(), cs.dirty = 1;
 }
 

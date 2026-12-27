@@ -43,7 +43,7 @@ static out_fill_fn fill_next;
 static volatile int running;
 static volatile unsigned underruns, clips;
 static volatile float gain = 1;
-static char error[96];
+static const char *volatile error = ""; /* fixed texts, so that neither thread sees half of one */
 static volatile unsigned beat; /* the thread's last block, in mono_ms */
 #define STALL_MS 4000 /* no block for so long: the output takes no more sound (a block is 21 ms) */
 static int stuck; /* a thread never ended: the PCM is its own till the run's end closes both */
@@ -117,7 +117,7 @@ static void *out_thread(void *arg) {
         int err = pcm_write_all(pcm, s16, OUT_PERIOD, alsa_writei, alsa_recover, &missed);
         underruns += missed;
         if (err) {
-            snprintf(error, sizeof error, "The output stopped");
+            error = "The output stopped";
             LOG("output: ALSA: %s", snd_strerror(err));
             break;
         }
@@ -174,14 +174,13 @@ static int pcm_open(void) {
 
 int out_start(out_fill_fn fill) {
     if (running || stuck || !taken) return 0;
-    *error = 0, underruns = clips = 0, fill_next = fill;
+    error = "", underruns = clips = 0, fill_next = fill;
     gain = gain_level < 0 ? 1 : bt_gain(gain_level);
     /* busy: Q2 Pod's player still holds it, as after a queue played to its end; playing and pausing
      * a song lets it go (q2-pod's take stops a finished queue without freeing the output) */
     if (!pcm_open())
-        return snprintf(error, sizeof error, "%s",
-                        open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
-                                           : "Can't open the output"),
+        return error = open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
+                                          : "Can't open the output",
                0;
     running = 1, beat = (unsigned)mono_ms();
     if (pthread_create(&out_th, 0, out_thread, 0)) return running = 0, out_stop(), 0;
@@ -223,7 +222,7 @@ void out_gain(int volume, int level) {
 const char *out_error(void) {
     /* signed: the thread can set beat after the time is read here, and it is then a little ahead */
     if (running && !*error && (int)((unsigned)mono_ms() - beat) > STALL_MS)
-        snprintf(error, sizeof error, "The output stopped"), LOG("output: no block taken for %d ms", STALL_MS);
+        error = "The output stopped", LOG("output: no block taken for %d ms", STALL_MS);
     return error;
 }
 unsigned out_underruns(void) { return underruns; }

@@ -68,14 +68,17 @@ static float tone_next(tones_t *tones, float ref) {
 
 void tones_fill(tones_t *tones, float *lr, int frames) {
     const float ref = (float)pow(10, REF_DBFS / 20);
-    int quiet = tones->quiet, ask = tones->req != tones->seen, i = 0;
+    /* the ask first, once: one made between the reads would be dropped with the quiet before it, and what
+     * it needs is set before it is raised */
+    unsigned req = __atomic_load_n(&tones->req, __ATOMIC_ACQUIRE);
+    int quiet = tones->quiet, ask = req != tones->seen, i = 0;
     /* what still plays fades out first: cut off, it would tick */
     if ((quiet || ask) && tones->playing != T_NONE)
         for (int fade = frames < CUT ? frames : CUT; i < fade; ++i)
             lr[2 * i] = lr[2 * i + 1] = tone_next(tones, ref) * (float)(fade - 1 - i) / (float)fade;
-    if (quiet) tones->seen = tones->req, tones->playing = T_NONE;
+    if (quiet) tones->seen = req, tones->playing = T_NONE;
     else if (ask) { /* from the start */
-        tones->seen = tones->req, tones->playing = tones->kind, tones->at = 0, tones->cur = tones->band;
+        tones->seen = req, tones->playing = tones->kind, tones->at = 0, tones->cur = tones->band;
         tones->vs = tones->kind == T_PAIR ? tones->against : 0;
         tones->g = ref * powf(10, tones->level / 20);
     }

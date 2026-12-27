@@ -27,6 +27,9 @@ static void put(excerpt_t *e, int want, const float *x, int n) {
         }
 }
 
+/* FFmpeg asks between its reads, so that leaving doesn't wait for a slow card */
+static int given_up(void *stop) { return *(volatile sig_atomic_t *)stop; }
+
 int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, excerpt_t *e, volatile sig_atomic_t *stop,
                  char *why, size_t wn) {
     AVFormatContext *ic = 0;
@@ -45,7 +48,12 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
     av_log_set_level(AV_LOG_ERROR); /* its warnings go to a stderr nobody reads */
     snprintf(url, sizeof url, "file:%s", path);
     av_dict_set(&opts, "protocol_whitelist", "file", 0); /* a playlist on the card opens nothing */
-    if (!pkt || !fr || avformat_open_input(&ic, url, 0, &opts) < 0 || avformat_find_stream_info(ic, 0) < 0 ||
+    if (!pkt || !fr || !(ic = avformat_alloc_context())) {
+        snprintf(why, wn, "no memory");
+        goto done;
+    }
+    ic->interrupt_callback = (AVIOInterruptCB){ given_up, (void *)stop };
+    if (avformat_open_input(&ic, url, 0, &opts) < 0 || avformat_find_stream_info(ic, 0) < 0 ||
         (si = av_find_best_stream(ic, AVMEDIA_TYPE_AUDIO, -1, -1, 0, 0)) < 0) {
         snprintf(why, wn, "can't read it");
         goto done;
@@ -60,7 +68,10 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
     double tb = av_q2d(st->time_base);
     e->song_s = ic->duration != AV_NOPTS_VALUE ? (double)ic->duration / AV_TIME_BASE
                 : st->duration != AV_NOPTS_VALUE ? (double)st->duration * tb : 0;
-    e->song_s = (to_s > from_s && to_s < e->song_s ? to_s : e->song_s) - from_s; /* the track's own */
+    /* the track's own: to the file's end at most, unless the length the file gives is missing or wrong, not
+     * even reaching the track. A last track then has at least what an excerpt needs, or its decoding tells. */
+    if (to_s > from_s && (to_s < e->song_s || e->song_s <= from_s)) e->song_s = to_s - from_s;
+    else e->song_s = e->song_s > from_s ? e->song_s - from_s : EXCERPT_MIN_SONG_S;
     if (e->song_s < EXCERPT_MIN_SONG_S) {
         snprintf(why, wn, "too short (%.0f s)", e->song_s);
         goto done;
@@ -77,6 +88,7 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
     avcodec_flush_buffers(dc);
     int64_t in_layout = 0; /* what swr was made for: a song can change layout, format or rate */
     int in_fmt = -1, in_rate = 0;
+    double next = e->start_s; /* where the frame after this one starts */
     while (e->frames < want && !*stop && av_read_frame(ic, pkt) >= 0) {
         if (pkt->stream_index != si) {
             av_packet_unref(pkt);
@@ -86,8 +98,10 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
         av_packet_unref(pkt);
         while (r >= 0 && e->frames < want && avcodec_receive_frame(dc, fr) >= 0) {
             int64_t ts = fr->best_effort_timestamp;
-            double t = ts == AV_NOPTS_VALUE ? e->start_s : (double)ts * tb;
-            if (t + (double)fr->nb_samples / fr->sample_rate < e->start_s) continue; /* before the start */
+            /* only the first of a packet's frames has a time in some formats, as APE */
+            double t = ts == AV_NOPTS_VALUE ? next : (double)ts * tb;
+            next = t + (double)fr->nb_samples / fr->sample_rate;
+            if (next < e->start_s) continue; /* before the start */
             int64_t layout = (int64_t)fr->channel_layout;
             if (!layout || av_get_channel_layout_nb_channels((uint64_t)layout) != fr->channels)
                 layout = av_get_default_channel_layout(fr->channels);

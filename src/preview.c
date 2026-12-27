@@ -11,6 +11,7 @@
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libswresample/swresample.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +20,7 @@
 _Static_assert(PREVIEW_RATE == OUT_RATE && TONE_RATE == OUT_RATE, "both play at the output's rate");
 
 #define SWR_ROOM 16384              /* samples one swr_convert() call may give */
+#define UNREAD_MAX 10               /* seconds of a song passed over as unreadable, before it starts again */
 #define RING (PREVIEW_RATE / 2)     /* frames the ring holds: half a second decoded ahead */
 
 /* ---- The ring --------------------------------------------------------------------------------- */
@@ -29,7 +31,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t room = PTHREAD_COND_INITIALIZER, filled = PTHREAD_COND_INITIALIZER;
 static volatile int decoding; /* the decoder is on its song: a short ring is waited for */
 static volatile int streaming; /* a song plays: the decoder goes on */
-static char error[96]; /* the song's; the output has its own */
+static const char *volatile error; /* the song's, 0 none; the output has its own */
 
 /* frames pushed, waiting for room; 0 when the preview stops */
 static int ring_push(const float *lr, int frames) {
@@ -48,10 +50,10 @@ static int ring_push(const float *lr, int frames) {
     return 1;
 }
 
-/* frames read; silence for what the decoder hasn't given within PULL_MS (it stopped, or is that
+/* how many frames were read; silence for what the decoder hasn't given within PULL_MS (it stopped, or is that
  * far behind: on the Q2 the output then runs late, which ALSA's recovery takes care of) */
 #define PULL_MS 200
-static void ring_pull(float *lr, int frames) {
+static int ring_pull(float *lr, int frames) {
     struct timespec until;
     clock_gettime(CLOCK_REALTIME, &until);
     until.tv_nsec += PULL_MS * 1000000l;
@@ -71,12 +73,19 @@ static void ring_pull(float *lr, int frames) {
     pthread_cond_signal(&room);
     pthread_mutex_unlock(&lock);
     memset(lr + 2 * got, 0, sizeof(float) * 2 * (size_t)(frames - got));
+    return got;
 }
 
 /* ---- The decoder ------------------------------------------------------------------------------ */
 
 static char song[PATH_N];
 static place_t song_at;
+
+/* FFmpeg asks between its reads: opening a song can take many on a slow card, and closing waits for it */
+static int given_up(void *arg) {
+    (void)arg;
+    return !streaming;
+}
 
 static void *decode_thread(void *arg) {
     (void)arg;
@@ -91,31 +100,37 @@ static void *decode_thread(void *arg) {
     uint8_t *room = (uint8_t *)out;
     char url[PATH_N + 8];
     int si = -1, err = 0, empty = 0; /* empty: passes in a row that gave no sound */
+    int unread = 0, damaged = 0;     /* reads failed since the last sound; damaged: said in the log */
     double end = song_at.end_s, from = song_at.at_s; /* from: this pass's start */
     if (from < song_at.start_s || (end > 0 && from >= end)) from = song_at.start_s;
     snprintf(url, sizeof url, "file:%s", song);
     av_dict_set(&opts, "protocol_whitelist", "file", 0); /* a playlist on the card opens nothing */
+    if (!pkt || !fr || !(ic = avformat_alloc_context())) {
+        error = "Out of memory";
+        goto done;
+    }
+    ic->interrupt_callback = (AVIOInterruptCB){ given_up, 0 };
     if ((err = avformat_open_input(&ic, url, 0, &opts)) < 0 || avformat_find_stream_info(ic, 0) < 0 ||
         (si = av_find_best_stream(ic, AVMEDIA_TYPE_AUDIO, -1, -1, 0, 0)) < 0) {
-        snprintf(error, sizeof error, "Can't read this song");
+        error = "Can't read this song";
         goto done;
     }
     AVStream *st = ic->streams[si];
     const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!codec || !(dc = avcodec_alloc_context3(codec)) ||
         avcodec_parameters_to_context(dc, st->codecpar) < 0 || avcodec_open2(dc, codec, 0) < 0) {
-        snprintf(error, sizeof error, "Can't decode this song's format");
+        error = "Can't decode this song's format";
         goto done;
     }
     LOG("preview: %s, %s, %d Hz, %d ch, from %.1f s to %s", song, codec->name, dc->sample_rate,
         dc->channels, from, end > 0 ? "the cue's end" : "the end");
-    double tb = av_q2d(st->time_base);
+    double tb = av_q2d(st->time_base), next = from; /* next: where the frame after this one starts */
     int64_t in_layout = 0; /* what swr was made for: a song can change layout, format or rate */
     int in_fmt = -1, in_rate = 0;
     for (int seek = 1, ended = 0; streaming;) {
         if (ended) { /* again from the song's start, unless the start gives nothing either */
             if (++empty > 1) {
-                snprintf(error, sizeof error, "Can't play this song from its place");
+                error = "Can't play this song from its place";
                 break;
             }
             from = song_at.start_s, seek = 1, ended = 0;
@@ -123,11 +138,13 @@ static void *decode_thread(void *arg) {
         if (seek) {
             av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
             avcodec_flush_buffers(dc);
-            seek = 0;
+            seek = 0, next = from;
         }
         int got = av_read_frame(ic, pkt);
-        if (got < 0) {
-            ended = 1;
+        if (got < 0) { /* the end; or a place the card can't read, passed over a second further each time */
+            if (got == AVERROR_EOF || ++unread > UNREAD_MAX) ended = 1, unread = 0;
+            else from = (from > next ? from : next) + 1, seek = 1;
+            if (seek && !damaged++) LOG("preview: a part of %s can't be read (%d)", song, got);
             continue;
         }
         if (pkt->stream_index != si) {
@@ -138,8 +155,10 @@ static void *decode_thread(void *arg) {
         av_packet_unref(pkt);
         while (streaming && got >= 0 && avcodec_receive_frame(dc, fr) >= 0) {
             int64_t ts = fr->best_effort_timestamp;
-            double at = ts == AV_NOPTS_VALUE ? from : (double)ts * tb;
+            /* only the first of a packet's frames has a time in some formats, as APE */
+            double at = ts == AV_NOPTS_VALUE ? next : (double)ts * tb;
             double len = (double)fr->nb_samples / fr->sample_rate;
+            next = at + len;
             if (at + len < from) continue; /* before the start, past the seek's key frame */
             if (end > 0 && at >= end) {
                 ended = 1;
@@ -154,22 +173,26 @@ static void *decode_thread(void *arg) {
                 swr = swr_alloc_set_opts(0, AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLT, PREVIEW_RATE,
                                          layout, fr->format, fr->sample_rate, 0, 0);
                 if (!swr || swr_init(swr) < 0) {
-                    snprintf(error, sizeof error, "Can't resample this song");
+                    error = "Can't resample this song";
                     goto done;
                 }
                 in_layout = layout, in_fmt = fr->format, in_rate = fr->sample_rate;
             }
             /* the frame the seek landed in: from the start on, not from the frame's own start */
             int skip = at < from ? (int)((from - at) * PREVIEW_RATE) : 0;
+            /* and the one the track ends in: up to there */
+            int keep = INT_MAX;
+            if (end > 0 && next > end) keep = (int)((end - (at < from ? from : at)) * PREVIEW_RATE), ended = 1;
             /* a frame can give more than one room's worth, and swr keeps the rest until it is asked:
              * so ask again, with no new input, before the next frame is read */
             int frames = swr_convert(swr, &room, SWR_ROOM, (const uint8_t **)fr->extended_data, fr->nb_samples);
             for (;;) {
                 int drop = skip < frames ? skip : frames;
-                skip -= drop;
-                if (frames > drop) {
-                    empty = 0;
-                    if (!ring_push(out + 2 * drop, frames - drop)) goto done;
+                int give = frames - drop < keep ? frames - drop : keep;
+                skip -= drop, keep -= give;
+                if (give > 0) {
+                    empty = 0, unread = 0;
+                    if (!ring_push(out + 2 * drop, give)) goto done;
                 }
                 if (frames < SWR_ROOM) break;
                 frames = swr_convert(swr, &room, SWR_ROOM, (const uint8_t **)fr->extended_data, 0);
@@ -178,7 +201,8 @@ static void *decode_thread(void *arg) {
     }
 done:
     decoding = 0;
-    if (*error) LOG("preview: %s: %s (%d)", song, error, err);
+    if (!streaming) error = 0; /* stopped while it opened: nothing went wrong */
+    if (error) LOG("preview: %s: %s (%d)", song, error, err);
     av_frame_free(&fr), av_packet_free(&pkt), swr_free(&swr), avcodec_free_context(&dc);
     avformat_close_input(&ic), av_dict_free(&opts);
     return 0;
@@ -207,12 +231,16 @@ static void fill(float *lr, int frames) {
         memset(lr, 0, sizeof(float) * 2 * (size_t)frames);
         return;
     }
+    int got = frames;
     if (tones) tones_fill(tones, lr, frames);
-    else ring_pull(lr, frames);
+    else got = ring_pull(lr, frames);
+    /* the decoder is late: out with what there is, and in again with the next sound, not cut */
+    int ramp = got ? got : frames;
+    if (got < frames) to = 0;
     if (fresh) chain_fade(&chain_now, &next, &mem, lr, frames), chain_now = next;
     else chain_run(&chain_now, &mem, lr, frames);
-    for (int i = 0; level != to && i < frames; ++i) {
-        float gain = level + (to - level) * (float)(i + 1) / (float)frames;
+    for (int i = 0; (level != to || got < frames) && i < frames; ++i) {
+        float gain = i < ramp ? level + (to - level) * (float)(i + 1) / (float)ramp : to;
         lr[2 * i] *= gain, lr[2 * i + 1] *= gain;
     }
     level = to;
@@ -221,7 +249,7 @@ static void fill(float *lr, int frames) {
 /* ---- The player ------------------------------------------------------------------------------- */
 
 static void begin(void) {
-    *error = 0, paused = 0, level = 0, decoding = 0; /* faded in */
+    error = 0, paused = 0, level = 0, decoding = 0; /* faded in */
     memset(&mem, 0, sizeof mem);
 }
 
@@ -267,4 +295,4 @@ void preview_chain(const chain_t *chain) {
 }
 
 void preview_pause(int on) { paused = on; }
-const char *preview_error(void) { return *error ? error : out_error(); }
+const char *preview_error(void) { return error ? error : out_error(); }
