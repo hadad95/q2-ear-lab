@@ -189,9 +189,8 @@ static void draw(void) {
         header(FIXIT_TITLE, "", 0);
         note_draw(150, fs.note);
         footer("Return: leave");
-    } else if (fs.menu && !fs.playing) {
-        header(FIXIT_TITLE, fs.song_name, 0);
-        lost_draw(fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
+    } else if (fs.menu) {
+        menu_draw(FIXIT_TITLE, !fs.playing, fs.playing ? fs.song_name : fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
     } else {
         header(FIXIT_TITLE, fs.song_name, 0); /* the song where every run shows it */
         double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
@@ -206,7 +205,7 @@ static void draw(void) {
         pill(VIEW_W / 2 - 96, 126, 90, !fs.b, "A  Flat");
         pill(VIEW_W / 2 + 6, 126, 90, fs.b, "B  EQ");
         hz_text(cf, f, sizeof f), db_text(cg, g, sizeof g);
-        int w = 104, x0 = (VIEW_W - 3 * w - 8) / 2, adj = fs.state == F_ADJUST && !fs.menu;
+        int w = 104, x0 = (VIEW_W - 3 * w - 8) / 2, adj = fs.state == F_ADJUST;
         field(x0, w, adj && fs.ctl.focus == FOCUS_FREQ, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_FREQ, "Frequency", f);
         field(x0 + w + 4, w, adj && fs.ctl.focus == FOCUS_GAIN, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_GAIN, "Gain", g);
         field(x0 + 2 * (w + 4), w, adj && fs.ctl.focus == FOCUS_CHECK, 0, fs.state == F_SCORED ? "Score" : "When it's right",
@@ -221,14 +220,12 @@ static void draw(void) {
             snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before,
                      fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
             if (*fs.unsaved) snprintf(line, sizeof line, "%s", fs.unsaved);
-            if (!fs.menu) centred(238, line, 15, DIM, 330);
-        } else if (!fs.menu) {
+            centred(238, line, 15, DIM, 330);
+        } else {
             snprintf(line, sizeof line, "Attempt %d \xc2\xb7 make B sound like A", fs.tries + 1);
             centred(238, line, 15, DIM, 330);
         }
-        if (fs.menu) menu_draw(MENU_ROW, MENU, fs.msel, &fs.vol);
-        footer(fs.menu                     ? "Centre: choose \xc2\xb7 Return: resume"
-               : fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
+        footer(fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
                : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: choose"
                : !fs.ctl.editing               ? "Centre: change it \xc2\xb7 Wheel: choose"
                : fs.ctl.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: done"

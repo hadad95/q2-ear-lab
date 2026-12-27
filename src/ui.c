@@ -122,14 +122,6 @@ void db_text(double v, char *out, size_t n) {
         snprintf(out, n, "%s%.1f dB", v > 0 ? "+" : "\xe2\x88\x92", fabs(v));
 }
 
-void list_row(int y, int sel, const char *name) {
-    /* one margin for every row, the corners' at the last row's foot */
-    int left = 10 + inset(ROW_Y + VISIBLE * ROW_H - 4), right = VIEW_W - left;
-    char fit[128];
-    if (sel) fill(left - 6, y + 1, right - left + 12, ROW_H - 2, SEL);
-    text_at(left, y + 6, text_fit(name, 15, right - left, fit, sizeof fit), 15, TEXT);
-}
-
 /* ---- Cards ---------------------------------------------------------------------------------- */
 
 void text_mid(int x, int cy, int align, const char *s, int px, pix rgb) {

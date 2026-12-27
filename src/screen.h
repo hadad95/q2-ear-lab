@@ -41,8 +41,6 @@ int screen_input_ok(void);
 
 void fill(int x, int y, int w, int h, pix rgb);
 void blend_px(int x, int y, pix rgb, int alpha); /* alpha 0-255 */
-/* The glass's rounded corners: how far in row y's content starts (q2-pod docs/ipod.md). */
-int inset(int y);
 
 int font_open(void); /* 1 when the font could be read; the bold one beside it too, else the same */
 #define BOLD 0x100   /* or'd to a size below: that size in bold */
@@ -104,7 +102,6 @@ void curve(const preset_t *p, double rate, int grey, const double *f, const doub
 void curve_over(const preset_t *p, int grey);
 /* "+1.5 dB", "-2.0 dB" (a real minus), "0 dB" */
 void db_text(double v, char *out, size_t n);
-void list_row(int y, int sel, const char *name); /* a menu's */
 
 /* The screens made of cards (tuning.c, calibrate.c) */
 typedef struct {

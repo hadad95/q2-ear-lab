@@ -245,14 +245,6 @@ void blend_px(int x, int y, pix rgb, int a) {
     canvas[y][x] = o;
 }
 
-#define GLASS 80 /* the radius of the glass's corners */
-int inset(int y) {
-    int d = y < VIEW_H - 1 - y ? y : VIEW_H - 1 - y;
-    if (d < 0) d = 0;
-    if (d >= GLASS) return 0;
-    return (int)ceilf(GLASS - sqrtf((float)(GLASS * GLASS - (GLASS - d) * (GLASS - d))));
-}
-
 /* ---- Text ----------------------------------------------------------------------------------- */
 
 #define FONTS "/release/assets/default/raw/fonts/"

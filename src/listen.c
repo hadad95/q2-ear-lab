@@ -91,9 +91,9 @@ static int curve_box(int y) {
 static void draw(void) {
     char line[200], a[24], b[24];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    header(title, ls.playing || ls.menu ? ls.src.name : "", 0);
-    if (ls.menu && !ls.playing) {
-        lost_draw(ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
+    if (!ls.menu) header(title, ls.playing ? ls.src.name : "", 0);
+    if (ls.menu) {
+        menu_draw(title, !ls.playing, ls.playing ? ls.src.name : ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
     } else if (!ls.playing) {
         note_draw(150, ls.note);
         footer("Return: leave");
@@ -105,8 +105,7 @@ static void draw(void) {
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
         centred(below + 12, line, 15, DIM, 320);
-        if (ls.menu) menu_draw(MENU_ROW, MENU, ls.sel, &ls.vol);
-        footer(ls.menu ? "Centre: choose \xc2\xb7 Return: resume" : wheel);
+        footer(wheel);
     }
     if (ls.rest) break_draw();
     vol_draw(&ls.vol);

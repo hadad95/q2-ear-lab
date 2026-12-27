@@ -28,11 +28,8 @@ void run_drain(vol_t *vol);
 void vol_back(vol_t *vol, const char *name); /* to start, while the sound is still held */
 int vol_boxed(const vol_t *vol);           /* the box is up, or just went: draw again */
 void vol_draw(const vol_t *vol);
-/* A run's Return menu over the screen, count rows with sel chosen, and the volume's keys under it when
- * Q2 Pod gives the volume */
-void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol);
-/* The same menu while there is no sound: over it why, instead of what plays, and its footer. */
-void lost_draw(const char *why, const char *const *rows, int count, int sel, const vol_t *vol);
+/* A training run's menu, over the whole screen. what: the song, or why there is no sound when lost */
+void menu_draw(const char *title, int lost, const char *what, const char *const *rows, int count, int sel, const vol_t *vol);
 /* The excerpt played again, on side b, after its output was lost: 0, with why, when it can't be. */
 int play_again(const short *lr, int loop, const ab_cfg_t *cfg, int b, vol_t *vol, char *why, size_t room);
 

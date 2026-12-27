@@ -355,9 +355,8 @@ static void draw(void) {
         header(ts.m->title, ts.m->level, 0);
         note_draw(150, ts.note);
         footer("Return: leave");
-    } else if (ts.menu && !ts.playing) {
-        header(ts.m->title, ts.song_name, 0);
-        lost_draw(ts.note, MENU_ROW, MENU, ts.msel, &ts.vol);
+    } else if (ts.menu) {
+        menu_draw(ts.m->title, !ts.playing, ts.playing ? ts.song_name : ts.note, MENU_ROW, MENU, ts.msel, &ts.vol);
     } else {
         header(ts.m->title, ts.song_name, 0); /* the song where every run shows it */
         double f = ts.fc, db = ts.gain;
@@ -368,7 +367,7 @@ static void draw(void) {
         pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
         int below = ts.m->kind == MODE_BAND ? dial(168) : chips(ts.m->kind == MODE_WORD ? 160 : 164);
         int status = below + 4; /* under the feedback, when there's room above the footer */
-        if (ts.state == T_FEEDBACK && !ts.menu) {
+        if (ts.state == T_FEEDBACK) {
             char what[96];
             change_text(what, sizeof what);
             if (ts.nochange) snprintf(line, sizeof line, ts.right ? "Right: no change" : "It was no change: B was the same as A");
@@ -379,11 +378,8 @@ static void draw(void) {
         snprintf(line, sizeof line, "Trial %d \xc2\xb7 Progress %d of %d", ts.st.trials + ts.catches + (ts.state == T_QUESTION),
                  ts.st.reversals, STAIR_REV_END);
         if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
-        if (!ts.menu && status >= 0) centred(status, line, 15, DIM, 330);
-        if (ts.menu) menu_draw(MENU_ROW, MENU, ts.msel, &ts.vol);
-        footer(ts.menu                   ? "Centre: choose \xc2\xb7 Return: resume"
-               : ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B"
-                                        : "Centre: next \xc2\xb7 Play/Pause: A or B");
+        if (status >= 0) centred(status, line, 15, DIM, 330);
+        footer(ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B" : "Centre: next \xc2\xb7 Play/Pause: A or B");
     }
     if (ts.rest) break_draw();
     vol_draw(&ts.vol);
