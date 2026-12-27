@@ -11,7 +11,7 @@
   - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.
   - The last song played: from an album in one file with a CUE sheet, the excerpt now stays in the track you played.
   - Fixed from Attune: leaving right after Apply could make the next Apply save Ear Lab's own EQ over the copy of yours.
-  - Fixed from Attune: Apply now also keeps a copy of an EQ that has only a preamp or a balance, and no bands. Pod imports it with the preamp on Auto, so pick yours again.
+  - Fixed from Attune: Apply now also keeps a copy of an EQ that has only a preamp or a balance, and no bands. **Put the old EQ back** returns it with its preamp.
   - Fixed from Attune: deleting a profile whose folder holds other files failed, but still erased its calibration and sliders.
   - Fixed from Attune: discarding a new calibration no longer brings back one you had reset.
   - Fixed from Attune: with no preview song chosen, Sliders goes on from the song's start after its end, instead of repeating only what was left of it.
