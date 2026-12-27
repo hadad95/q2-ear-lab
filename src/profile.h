@@ -59,6 +59,12 @@ int calib_save(calib_t *c, int fresh);
 /* calib.txt.1 back as calib.txt, or none. A calibration never saved (c->saved 0) touches no file. */
 int calib_discard(const calib_t *c);
 int calib_reset(void);                         /* none from now: calib.txt moved to calib.txt.1 */
+/* What the sliders' screen plays: the preset above through the chain, or with bypass (EQ preview off)
+ * flat, in both cases with the preset's own Auto preamp: the comparison is then the EQ's alone. */
+void profile_chain(const calib_t *c, const double v[SLIDERS], int bypass, int rate, chain_t *out);
+/* 1 when leaving the sliders should put the Q2's volume back from now to start (-1 unknown): it was
+ * turned up, perhaps against the preview's preamp, and no Apply put that preamp on the music. */
+int volume_too_high(int start, int now, int applied);
 /* The preset: the calibration at its strength (c may be 0), then Tuning's sliders. keep as
  * tuning_bands'. */
 void profile_bands(const calib_t *c, const double v[SLIDERS], preset_t *p, int keep);

@@ -99,7 +99,8 @@ After each answer, show whether it was right, the true answer, and the curve.
 
 The first row of the main page, moved in from q2-attune v1.2.1. It changes Pod's EQ, and only through **Apply**; training never does. It needs Pod's `eq` cap; without it, only this list says so, and training works as before.
 
-- **Tuning** and **Calibrate** are runs like the others: the same start, end, volume and break-reminder count (`run_begin`, `run_end`), and the same sound output (`output.c`, with the A/B player and the preview player on top). Calibrate puts the volume back.
+- **Sliders** (`tuning.c`) and **Calibrate** are runs like the others: the same start, end, volume and break-reminder count (`run_begin`, `run_end`), and the same sound output (`output.c`, with the A/B player and the preview player on top). Calibrate puts the volume back.
+- **A fair preview.** With EQ preview off, Sliders plays the song flat but keeps the EQ's Auto preamp, so only the EQ's effect changes. Leaving without an Apply that Pod confirmed puts the volume back if it was turned up; it is never raised.
 - **Words and sliders share filters.** A Name the change word that has a slider uses that slider's filter, and a host check keeps it so.
 - **Profiles** are folders in `profiles/`, one per IEM. Opening the list makes a Default when there is none; the main page alone doesn't.
 - **Apply** saves the EQ it replaces to `EQ/before_ear_lab.txt`, unless it is one Ear Lab applied: `applied.txt` records each before it is sent, so an answer that comes after the run has left can't cost the user's copy.

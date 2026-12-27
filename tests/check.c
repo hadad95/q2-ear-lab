@@ -1809,11 +1809,11 @@ static void check_page_tuning(void) {
     double v[SLIDERS] = { 0 };
     tuning_save(v);
     ask("Q2SPOT/1\n1\ttune\n");
-    CHECK(strstr(reply, "screen\ttuning\tTuning\tFlat\t"));
+    CHECK(strstr(reply, "screen\ttuning\tSliders\tFlat\t"));
     CHECK(strstr(reply, "action\tapply\tApply\t") && strstr(reply, "action\tsave\tSave to EQ folder\t"));
     v[1] = 2, v[4] = -1, tuning_save(v);
     ask("Q2SPOT/1\n2\ttune\n");
-    CHECK(strstr(reply, "screen\ttuning\tTuning\t2 sliders set\t"));
+    CHECK(strstr(reply, "screen\ttuning\tSliders\t2 sliders set\t"));
 
     /* Q2 Pod: each new request answered; it keeps its PEQ, the user's at first, which a preset
      * replaces and a get gives back */
@@ -1974,7 +1974,7 @@ static void check_calib_store(void) {
     ask("Q2SPOT/1\n1\ttune\n");
     char want[96];
     snprintf(want, sizeof want, "screen\tcalibrate\tCalibrate\t%.10s, strength 50%%25\t", c.date); /* %25: %, escaped */
-    CHECK(strstr(reply, want) && strstr(reply, "Send calibration and Tuning to Pod's EQ"));
+    CHECK(strstr(reply, want) && strstr(reply, "Send calibration and sliders to Pod's EQ"));
     double v[SLIDERS] = { 0 };
     char text[4096];
     calib_fit(&c);
@@ -1985,7 +1985,7 @@ static void check_calib_store(void) {
     calib_t gone;
     CHECK(!calib_load(&gone) && calib_load_prev(&gone) && !memcmp(gone.match, M, sizeof M));
     ask("Q2SPOT/1\n3\ttune\n");
-    CHECK(!strstr(reply, "uncal") && strstr(reply, "Calibrate\tNot yet") && strstr(reply, "Send Tuning to Pod's EQ"));
+    CHECK(!strstr(reply, "uncal") && strstr(reply, "Calibrate\tNot yet") && strstr(reply, "Send your sliders to Pod's EQ"));
     CHECK(strstr(ask("Q2SPOT/1\n4\tuncal\n"), "\terror\tThere's no calibration"));
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt", app), unlink(path);
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt.1", app), unlink(path);
@@ -2022,7 +2022,7 @@ static void check_preview_song(const char *folder) {
     unlink(strcat(strcpy(p, dir), "/q2-player"));
 
     ask("Q2SPOT/1\n1\ttune\n");
-    CHECK(strstr(reply, "list\tsong\tPreview song\tNone: Tuning plays the song that's on\t"));
+    CHECK(strstr(reply, "list\tsong\tPreview song\tNone: plays the song that's on\t"));
     /* the card's root: folders, then songs, no hidden folder, no other file, nothing playing */
     ask("Q2SPOT/1\n2\tsong\n");
     char *a = strstr(reply, "\ta folder\t"), *b = strstr(reply, "\tB Folder\t"), *c = strstr(reply, "\tA\t"),
@@ -2963,6 +2963,36 @@ static void check_import(void) {
     paths_init(dir);
 }
 
+/* EQ preview off: flat, at the gain the EQ has, whatever makes it; and when the volume goes back */
+static void check_fair_preview(void) {
+    double boost[SLIDERS] = { 0, 0, 6 }, cut[SLIDERS] = { 0 }, both[SLIDERS] = { 1.5, 0, -2, 0, 3 };
+    cut[6] = -9;
+    calib_t none = { 0 }, cal;
+    make_cal(&cal, NEW_M, 100);
+    const struct { const calib_t *c; const double *v; } CASE[] = { { &none, boost }, { &none, cut }, { &cal, cut }, { &cal, both } };
+    for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
+        chain_t on, off;
+        preset_t p = { 0 };
+        profile_chain(CASE[i].c, CASE[i].v, 0, 48000, &on), profile_chain(CASE[i].c, CASE[i].v, 1, 48000, &off);
+        profile_bands(CASE[i].c, CASE[i].v, &p, 1);
+        CHECK(on.n == p.n && off.n == p.n && off.g == on.g); /* the bands in the same places, for the fade */
+        CHECK(NEAR(on.g, pow(10, preset_auto_preamp(&p, 48000) / 20), 1e-6));
+        CHECK(CASE[i].v == boost ? on.g < 0.51 : 1);
+        CHECK(CASE[i].c == &none && CASE[i].v == cut ? on.g == 1 : 1); /* only cuts: none needed */
+        /* flat: a click comes out as it went in, but for the gain */
+        chain_mem_t mem;
+        memset(&mem, 0, sizeof mem);
+        float x[512] = { 0.5f, 0.5f };
+        chain_run(&off, &mem, x, 256);
+        int flat = NEAR(x[0], 0.5 * off.g, 1e-6) && NEAR(x[1], 0.5 * off.g, 1e-6);
+        for (int k = 2; k < 512; ++k) flat &= NEAR(x[k], 0, 1e-6);
+        CHECK(flat);
+    }
+    CHECK(volume_too_high(40, 50, 0) && !volume_too_high(40, 50, 1)); /* turned up: back, unless applied */
+    CHECK(!volume_too_high(40, 30, 0) && !volume_too_high(40, 40, 0)); /* never raised */
+    CHECK(!volume_too_high(-1, 50, 0) && !volume_too_high(40, -1, 0)); /* unknown */
+}
+
 int main(void) {
     snprintf(dir, sizeof dir, "/tmp/ear-lab-check.XXXXXX");
     if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
@@ -3007,6 +3037,7 @@ int main(void) {
     check_fix_ctl();
     check_theme();
     check_words_sliders();
+    check_fair_preview();
     check_tune_page();
     check_answers();
     check_store();

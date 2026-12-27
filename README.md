@@ -17,7 +17,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
-    <td><img src="assets/screenshots/tuning.png" width="375" alt="Tuning with Tilt at -3 dB and Body at +3 dB: the curve, and the sliders from Tilt to Edge"></td>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders, with Tilt at -3 dB and Body at +3 dB: the curve, and the sliders from Tilt to Edge"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 10 kHz against 1 kHz, 21% done, with the Quieter, Same and Louder answers"></td>
@@ -104,9 +104,9 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Profile** | The profile in use: one per IEM, each with its own calibration and sliders. Opens the list to switch, add, rename or delete. |
 | **Calibrate** | The listening test for the profile in use, with the date and strength of its calibration. |
 | **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
-| **Preview song** | The song Tuning plays: browse the card, or use the song playing now. |
-| **Tuning** | [The sliders](#the-sliders). |
-| **Apply** | Sends your calibration and Tuning to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. |
+| **Preview song** | The song the sliders play on: browse the card, or use the song playing now. |
+| **Sliders** | Eight sliders named for what you hear: see [Sliders](#sliders). |
+| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 
@@ -130,11 +130,13 @@ About 5 minutes. Sit somewhere quiet, with your IEMs seated as usual. It's a lou
 
 How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there because many people can barely hear 16 kHz, and a tone that faint always seems quieter. Most pairs are neighbouring bands, which are easy to judge; 2, 4, 8 and 10 kHz are also compared with a 1 kHz reference, so errors can't add up along the chain. Each pair runs its own adaptive staircase, and all 12 results are solved together by least squares, so one misjudged pair is outvoted. The tones are sines with a gentle warble and a trace of narrow-band noise: steady and easy to judge, yet no single narrow dip in your IEMs decides a band. The correction is fitted with at most 8 peaking filters, boosts halved and capped at ±6 dB.
 
-#### The sliders
+#### Sliders
 
-The **Tuning** row pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
+The **Sliders** row pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
 
 The wheel moves between sliders. Centre takes one, the wheel steps it by 0.5 dB, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
+
+**EQ preview** switches your EQ off to compare. Both sides play at the same level, so you hear only what the EQ does. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
 
 | Slider | Filter | Range |
 |---|---|---|
@@ -159,7 +161,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `seen.txt` | Which help pages have been shown, so each shows by itself only once |
 | `material.txt` | The material chosen on the Sound source row |
-| `profiles/<name>/tuning.txt` | A profile's Tuning sliders; its folder is named after it |
+| `profiles/<name>/tuning.txt` | A profile's sliders; its folder is named after it |
 | `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
 | `profile.txt` | Which profile is in use |
 | `preview.txt` | The path of your preview song (shared by all profiles) |

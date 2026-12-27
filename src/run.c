@@ -48,7 +48,7 @@ void run_end(const char *name) {
 }
 
 void vol_init(vol_t *v) {
-    v->level = -1, v->until = 0;
+    v->level = v->start = -1, v->until = 0;
     if (has_cap("volume") && screen_input_ok()) volume_ask("?\n");
 }
 
@@ -66,8 +66,23 @@ int vol_event(vol_t *v, const event_t *e) {
     if (e->kind != 'v') return 0;
     if (v->level >= 0 && e->a != v->level) v->until = mono_ms() + VOLUME_MS;
     v->level = e->a;
+    if (v->start < 0) v->start = v->level;
     out_gain(e->b);
     return 1;
+}
+
+/* Q2 Pod takes a volume request only while Ear Lab has the sound, so its answer is awaited, half a
+ * second at most. */
+void vol_back(vol_t *v, const char *name) {
+    char t[8];
+    if (v->start < 0 || v->level < 0 || v->level == v->start) return;
+    LOG("%s: the volume back from %d to %d", name, v->level, v->start);
+    snprintf(t, sizeof t, "%d\n", v->start);
+    volume_ask(t);
+    for (long long end = mono_ms() + 500; v->level != v->start && mono_ms() < end;) {
+        event_t e;
+        if (screen_wait((int)(end - mono_ms()), &e)) vol_event(v, &e);
+    }
 }
 
 int vol_boxed(const vol_t *v) { return mono_ms() < v->until + 100; }

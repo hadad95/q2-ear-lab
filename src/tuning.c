@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.1 (src/tuning.c). */
-/* Tuning: the full-screen slider editor Q2 Pod runs for the page's Tuning row ($Q2_URI "tuning").
+/* Tuning: the full-screen slider editor Q2 Pod runs for the page's Sliders row ($Q2_URI "tuning").
  * The wheel moves between rows; Centre takes a slider, the wheel then steps it 0.5 dB, and Centre
  * or Return lets it go. Return on a row leaves. While it runs it has the sound and plays the
  * preview song chosen on the page, from its start and round again, through the sliders' filters
@@ -30,6 +30,7 @@ static struct {
     double v[SLIDERS];
     int sel, top, taken, bypass, dirty, changed, cal_changed;
     int base, rows; /* base: 1 when the Calibration row comes first */
+    int applied; /* an Apply went through in this run */
     int previewing, paused, no_song; /* no_song: none to play (it is chosen on the page) */
     vol_t vol;
     char song[300], note[128], toast[128];
@@ -44,15 +45,11 @@ static void toast(const char *msg) {
 
 /* ---- The filters ------------------------------------------------------------------------------- */
 
+/* EQ preview off keeps the preamp, though Pod's EQ off has none: without it everything the EQ leaves
+ * alone would jump up, and the plain song seem better for being louder. */
 static void chain_update(void) {
-    double zero[SLIDERS] = { 0 };
-    preset_t p = { 0 };
     chain_t c;
-    calib_t off = cal;
-    off.strength = 0;
-    profile_bands(vs.bypass ? &off : &cal, vs.bypass ? zero : vs.v, &p, 1);
-    chain_make(&p, PREVIEW_RATE, preset_auto_preamp(&p, PREVIEW_RATE), &c);
-    if (vs.bypass) c.g = 1; /* off is Pod's EQ off: no preamp either */
+    profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &c);
     preview_chain(&c);
 }
 
@@ -96,7 +93,7 @@ static void draw(void) {
                       : vs.previewing   ? (snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "",
                                                     vs.song), line)
                                         : vs.note;
-    header("Tuning", sub, 0);
+    header("Sliders", sub, 0);
     profile_bands(&cal, vs.v, &p, 0);
     curve(&p, vs.bypass, 0, 0, 0);
     for (int i = 0; i < VISIBLE && vs.top + i < vs.rows; ++i) draw_row(vs.top + i, ROW_Y + i * ROW_H);
@@ -186,7 +183,7 @@ static void input(const event_t *e) {
             break;
         case KEY_PLAY:
             if (vs.previewing) vs.paused = !vs.paused, preview_pause(vs.paused), vs.dirty = 1;
-            else if (vs.no_song) toast("No preview song yet\nLeave Tuning, then choose one in Preview song");
+            else if (vs.no_song) toast("No preview song yet\nGo back, then choose one in Preview song");
             break;
         case KEY_PREV:
         case KEY_NEXT:
@@ -237,7 +234,7 @@ static void preview_begin(void) {
         return;
     }
     vs.previewing = 1;
-    if (song.current) toast("Tuning with the song that was playing\nNo preview song is chosen");
+    if (song.current) toast("Playing the song that was on\nNo preview song is chosen");
     vol_init(&vs.vol);
 }
 
@@ -246,6 +243,7 @@ static void applied(void) {
     prof_t prof;
     switch (eq_poll(&vs.apply)) {
     case EQ_OK:
+        vs.applied = 1;
         profile_active(&prof);
         snprintf(t, sizeof t, "Applied %s%s", prof.name,
                  vs.apply.backed_up ? "\nOld EQ saved: EQ/before_ear_lab.txt" : " to Pod's EQ");
@@ -259,7 +257,7 @@ static void applied(void) {
 int tuning_main(int argc, char **argv) {
     int sound;
     memset(&vs, 0, sizeof vs);
-    vs.vol.level = -1;
+    vs.vol.level = vs.vol.start = -1;
     tuning_load(vs.v);
     calib_load(&cal);
     vs.base = cal.have, vs.rows = vs.base + SLIDERS + ACTIONS;
@@ -288,6 +286,8 @@ int tuning_main(int argc, char **argv) {
     }
     save_changes();
     preview_stop(), eq_finish(&vs.apply);
+    if (vs.apply.state == EQ_OK) vs.applied = 1; /* answered as the run ended */
+    if (volume_too_high(vs.vol.start, vs.vol.level, vs.applied)) vol_back(&vs.vol, "tuning");
     free(vs.apply.text), free(vs.apply.pending);
     run_end("tuning");
     return 0;

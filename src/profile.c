@@ -558,6 +558,20 @@ void profile_bands(const calib_t *c, const double v[SLIDERS], preset_t *p, int k
     tuning_bands(v, p, keep);
 }
 
+void profile_chain(const calib_t *c, const double v[SLIDERS], int bypass, int rate, chain_t *out) {
+    static const double ZERO[SLIDERS];
+    preset_t p = { 0 };
+    calib_t off = *c;
+    off.strength = 0;
+    profile_bands(c, v, &p, 1);
+    double pre = preset_auto_preamp(&p, rate);
+    /* the bands at 0 dB in their places: the player fades from one chain to the next band by band */
+    if (bypass) p.n = 0, profile_bands(&off, ZERO, &p, 1);
+    chain_make(&p, rate, pre, out);
+}
+
+int volume_too_high(int start, int now, int applied) { return !applied && start >= 0 && now > start; }
+
 int profile_text(const calib_t *c, const double v[SLIDERS], char *out, size_t n) {
     preset_t p = { 0 };
     profile_bands(c, v, &p, 0);

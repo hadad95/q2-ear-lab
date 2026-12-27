@@ -40,7 +40,6 @@ static struct {
     vol_t vol;
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
-    int volume0; /* the Q2's volume when the sound was taken, -1 unknown: put back at the end */
     session_t s;
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
@@ -68,24 +67,9 @@ static const char *unsaved_msg(void) {
 
 static void input(const event_t *e);
 
-/* The Q2's volume as it was when Calibrate took the sound, put back while Ear Lab still has the
- * sound (Q2 Pod takes a volume request only then), so the music doesn't come back at the level
- * set for the tones. Q2 Pod's answer is awaited, half a second at most. */
-static void volume_back(void) {
-    char t[8];
-    if (cs.volume0 < 0 || cs.vol.level < 0 || cs.vol.level == cs.volume0) return;
-    LOG("calibrate: the volume back from %d to %d", cs.vol.level, cs.volume0);
-    snprintf(t, sizeof t, "%d\n", cs.volume0);
-    volume_ask(t);
-    for (long long end = mono_ms() + 500; cs.vol.level != cs.volume0 && mono_ms() < end;) {
-        event_t e;
-        if (screen_wait((int)(end - mono_ms()), &e) && e.kind == 'v') input(&e);
-    }
-}
-
 static void sound_end(void) {
     if (!cs.sounding) return;
-    volume_back();
+    vol_back(&cs.vol, "calibrate"); /* so the music doesn't come back at the level set for the tones */
     preview_stop(), sound_give();
     cs.sounding = 0;
 }
@@ -273,8 +257,8 @@ static void draw_result(void) {
              cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : 0, 0);
     list_row(ROW_Y + R_DONE * ROW_H, cs.sel == R_DONE, 0, "Done", 0, 0);
     list_row(ROW_Y + R_DISCARD * ROW_H, cs.sel == R_DISCARD, 0, "Discard this calibration", 0, 0);
-    static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your Tuning sliders." };
-    static const char *const ON[] = { "On Pod's EQ now,", "with your Tuning sliders." };
+    static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
+    static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
     const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
     para(ROW_Y + RESULT * ROW_H + 8, cs.applied ? ON : cs.res.saved ? SAVED : UNSAVED, 2, 15, HINT);
     footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
@@ -410,7 +394,6 @@ static void wheel(int n) {
 }
 
 static void input(const event_t *e) {
-    if (e->kind == 'v' && cs.volume0 < 0) cs.volume0 = e->a; /* the answer to the first ask: the level before */
     if (vol_event(&cs.vol, e)) {
         cs.dirty = 1;
     } else if (e->kind == 'w') {
@@ -455,7 +438,7 @@ static void applied(void) {
 int calibrate_main(int argc, char **argv) {
     int sound;
     memset(&cs, 0, sizeof cs);
-    cs.vol.level = cs.volume0 = -1, tones.band = -1;
+    cs.vol.level = cs.vol.start = -1, tones.band = -1;
     if (!run_begin("calibrate", argc, argv, &sound)) return 1;
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);

@@ -450,9 +450,9 @@ static void tune(rep_t *r) {
     if (preview_song(song, sizeof song)) song_name(song, name, sizeof name);
     row(r, "screen", "calibrate", "Calibrate", cal_sub, "");
     if (cal.have) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
-    row(r, "list", "song", "Preview song", preview_song(song, sizeof song) ? name : "None: Tuning plays the song that's on", "");
-    row(r, "screen", "tuning", "Tuning", set ? sub : "Flat", "");
-    row(r, "action", "apply", "Apply", cal.have ? "Send calibration and Tuning to Pod's EQ" : "Send Tuning to Pod's EQ", "");
+    row(r, "list", "song", "Preview song", preview_song(song, sizeof song) ? name : "None: plays the song that's on", "");
+    row(r, "screen", "tuning", "Sliders", set ? sub : "Flat", "");
+    row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
 }
