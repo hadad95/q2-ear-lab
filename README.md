@@ -51,7 +51,7 @@ Ear Lab replaces [Attune](https://github.com/hadad95/q2-attune). Its sliders, Ca
 2. Check that your profiles are in **Tuning → Profile**.
 3. Only then remove Attune: that deletes its folder, with its profiles.
 
-Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**.
+Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**, which first saves that EQ too, as `before_ear_lab.txt`.
 
 The copy is made only while Ear Lab has no profiles of its own, so changes you make in Attune afterwards don't reach Ear Lab.
 
@@ -169,7 +169,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `material.txt` | The material chosen on the Sound source row |
 | `profiles/<name>/sliders.txt` | A profile's sliders, in steps; its folder is named after it |
 | `profiles/<name>/tuning.txt` | Its sliders in Attune, if it came from there. Kept, but no longer used. |
-| `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
+| `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it; `calib_old.txt` is there only while your old Attune sound isn't in the EQ folder yet. |
 | `profile.txt` | Which profile is in use |
 | `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
 | `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't save one of its own as if it were yours |

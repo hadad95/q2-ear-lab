@@ -63,11 +63,11 @@ static int save_one(const char *name) {
     snprintf(path, sizeof path, "%s/profiles/%s/" OLD_FILE, app_dir, name);
     if (access(path, F_OK)) return 1; /* never had any */
     char *old = file_get(path, 0);
-    if (!old) return LOG("old sliders: can't read %s", path), 0;
+    if (!old) return LOG("old sliders: can't read %s: left", path), 1; /* tried again at the next start */
     LOG("old sliders: %s had %.200s", name, old);
     preset_t preset = { 0 };
     calib_t cal;
-    if (calib_load_of(name, &cal)) calib_fit(&cal), calib_bands(&cal, cal.strength, &preset, 0);
+    if (calib_load_old(name, &cal)) calib_fit(&cal), calib_bands(&cal, cal.strength, &preset, 0);
     int set = old_bands(old, &preset), ok = 1;
     free(old);
     if (set) {
@@ -80,6 +80,8 @@ static int save_one(const char *name) {
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
     snprintf(text, sizeof text, "%s", *used ? used : set ? SLIDERS_NEW "\n" : "\n");
     if (ok && !file_put(path, text, strlen(text), 1)) ok = 0, LOG("old sliders: can't write %s", path);
+    snprintf(path, sizeof path, "%s/profiles/%s/" CALIB_OLD_FILE, app_dir, name);
+    if (ok) unlink(path);
     return ok;
 }
 

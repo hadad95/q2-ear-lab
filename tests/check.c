@@ -3410,6 +3410,22 @@ static void check_old_sliders(void) {
         CHECK(!old_sliders_save() && strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders not backed up yet\t"));
         CHECK(!chmod(eq, 0755) && old_sliders_save() == 1 && holds(card_dir, "EQ/Ear Lab old - Aria.txt", OLD_E1));
         CHECK((tuning_load(v), v[1] == 7) && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders"));
+        /* the calibration changed meanwhile, or made or reset: the copy has the one the old sound had */
+        old_card(app, sizeof app);
+        CHECK(!mkdir(eq, 0555) && !old_sliders_save());
+        calib_t cal;
+        CHECK(calib_load(&cal) && (cal.strength = 10, calib_save(&cal, 0)) && calib_reset() == 1 && !calib_load(&cal));
+        make_cal(&cal, NEW_M, NEW_STRENGTH);
+        CHECK(profile_use("Aria (old)") == 1 && calib_save(&cal, 1) && !old_sliders_save());
+        CHECK(!chmod(eq, 0755) && old_sliders_save() == 1 && holds(card_dir, "EQ/Ear Lab old - Aria.txt", OLD_E1));
+        CHECK(holds(card_dir, "EQ/Ear Lab old - Aria (old).txt", OLD_E2) && calib_load(&cal) && cal.strength == NEW_STRENGTH);
+        CHECK(!there(app, "profiles/Aria/calib_old.txt") && !there(app, "profiles/Aria (old)/calib_old.txt"));
+        /* what can't be kept isn't changed; and the file goes with its profile */
+        old_card(app, sizeof app);
+        CHECK(!mkdir(eq, 0555) && !old_sliders_save());
+        rename_fails = 1;
+        CHECK(calib_reset() == -1 && !rename_fails && calib_load(&cal));
+        CHECK(calib_reset() == 1 && there(app, "profiles/Aria/calib_old.txt") && profile_delete("Aria") == 1);
         old_card(app, sizeof app);
         CHECK(!mkdir(eq, 0555) && !old_sliders_save());
     }
@@ -3418,6 +3434,12 @@ static void check_old_sliders(void) {
     old_card(app, sizeof app);
     put_in(app, "profiles/Aria (old)/tuning.txt", "junk\ntilt=-99\n=3\nsibilance=-4.6\nbody");
     CHECK(old_sliders_save() == 1 && all_kept(app));
+
+    /* one that can't be read: nothing to copy, and the page doesn't go on about it */
+    old_card(app, sizeof app);
+    snprintf(cmd, sizeof cmd, "chmod 0 '%s/profiles/Aria/tuning.txt'", app);
+    CHECK(!system(cmd));
+    if (getuid()) CHECK(old_sliders_save() == 1 && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders"));
 
     /* the power cut at each rename: the next start does the rest */
     int cuts = 0, done = 0;

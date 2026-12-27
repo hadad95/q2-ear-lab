@@ -14,6 +14,7 @@
 #define SLIDERS_OWED "old=1" /* its first line while the old sliders still have no copy in the EQ folder */
 #define TUNING_FILE "tuning.txt"   /* the sliders before those, in dB: old_sliders.c */
 #define CALIB_FILE "calib.txt"
+#define CALIB_OLD_FILE "calib_old.txt" /* the one the old sliders had, changed while they are still owed a copy */
 /* in app_dir: the profile in use, the preview song, and the EQs Ear Lab's Applies left, newest first */
 #define ACTIVE_FILE "profile.txt"
 #define PREVIEW_FILE "preview.txt"
@@ -55,6 +56,7 @@ int tuning_new(void); /* 1 while the profile in use has new sliders its user has
  * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when
  * the card couldn't take one: that profile is left for the next call. */
 int old_sliders_save(void);
+int calib_load_old(const char *name, calib_t *cal); /* for it: as calib_load_of, the one the old sliders had */
 /* "START END" in seconds into at; 0, and at all 0s, when it isn't one */
 int place_read(const char *text, place_t *at);
 /* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. A CUE track has its title and its

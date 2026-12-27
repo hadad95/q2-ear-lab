@@ -244,7 +244,7 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t room
 }
 
 /* what a profile's folder holds, and the endings of one half written */
-static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
+static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1", CALIB_OLD_FILE };
 static const char *const ENDING[] = { "", ".new", ".next", ".next.new" };
 
 /* a file that goes with its profile: Ear Lab's own, or one a Mac leaves in each folder it opens */
@@ -543,6 +543,26 @@ int calib_load_of(const char *name, calib_t *cal) {
     return calib_read_at(cal, path, 0);
 }
 
+int calib_load_old(const char *name, calib_t *cal) {
+    char path[PATH_N];
+    prof_path(name, CALIB_OLD_FILE, path, sizeof path);
+    return access(path, F_OK) ? calib_load_of(name, cal) : calib_read_at(cal, path, 0);
+}
+
+/* Before the calibration's first change while the old sliders have no copy yet: the one they had, for that
+ * copy (empty: none). 0 when the card won't take it. */
+static int calib_keep_old(void) {
+    char path[PATH_N], kept[PATH_N];
+    size_t len = 0;
+    if (!old_owed()) return 1;
+    file_path(CALIB_OLD_FILE, kept, sizeof kept), file_path(CALIB_FILE, path, sizeof path);
+    if (!access(kept, F_OK)) return 1;
+    char *text = file_get(path, &len);
+    int ok = (text || access(path, F_OK)) && file_put(kept, text ? text : "", len, 1);
+    free(text);
+    return ok;
+}
+
 int calib_load(calib_t *cal) { return calib_read(cal, CALIB_FILE); }
 int calib_load_prev(calib_t *cal) { return calib_read(cal, CALIB_FILE ".1"); }
 
@@ -563,6 +583,7 @@ int calib_save(calib_t *cal, int fresh) {
         if (cal->unheard >> i & 1)
             len += (size_t)snprintf(text + len, sizeof text - len, "%s%.0f", first ? "unheard=" : ",", round(CAL_FC[i])), first = 0;
     if (cal->unheard) len += (size_t)snprintf(text + len, sizeof text - len, "\n");
+    if (!calib_keep_old()) return LOG("profile: can't write %s: the old sliders' calibration can't be kept", path), 0;
     /* a fresh one written whole first, and only then the one before moved to .1 (for comparing
      * and Discard): a full card leaves the calibration in use as it was. One not on the card yet
      * is a fresh one too, so the one in use is kept as .1 */
@@ -590,6 +611,7 @@ int calib_reset(void) {
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
     snprintf(next, sizeof next, "%s.next", path);
+    if (!access(path, F_OK) && !calib_keep_old()) return LOG("profile: calibration not reset: can't write"), -1;
     if (!access(path, F_OK)) unlink(next); /* a save cut short: store_recover would put it in the place left */
     /* kept, though nothing brings it back: Discard only undoes its own session */
     int done = !rename(path, old) ? 1 : errno == ENOENT ? 0 : -1;
