@@ -123,12 +123,23 @@ static int stalled(const char *out) {
     snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", pipe);
     if (reader < 0 || !out_start(sides)) return printf("FAIL stall: didn't start: %s\n", out_error()), 1;
     long long from = mono_ms();
-    while (!*out_error() && mono_ms() - from < 8000) usleep(50000);
+    while (!*out_error() && mono_ms() - from < 12000) usleep(50000);
     int told = *out_error() != 0;
     from = mono_ms(), out_stop();
     int ms = (int)(mono_ms() - from), ok = told && ms < 3000 && !out_start(sides);
     printf("%s output that takes no more: %s, stopped in %d ms\n", ok ? "ok  " : "FAIL", told ? "said" : "not said", ms);
-    return !ok;
+    /* it takes sound again: so does the next start */
+    static char drained[1 << 16];
+    int again = 0;
+    for (int i = 0; i < 100 && !again; ++i) {
+        while (read(reader, drained, sizeof drained) > 0) {
+        }
+        usleep(20000), again = out_start(sides);
+    }
+    for (int i = 0; again && i < 20; ++i) read(reader, drained, sizeof drained), usleep(20000);
+    again = again && !*out_error();
+    printf("%s output back after that: %s\n", again ? "ok  " : "FAIL", again ? "plays" : "doesn't play");
+    return !ok || !again;
 }
 
 static int output(const char *out) {

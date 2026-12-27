@@ -45,8 +45,10 @@ static volatile unsigned underruns, clips;
 static volatile float gain = 1;
 static const char *volatile error = ""; /* fixed texts, so that neither thread sees half of one */
 static volatile unsigned beat; /* the thread's last block, in mono_ms */
-#define STALL_MS 4000 /* no block for so long: the output takes no more sound (a block is 21 ms) */
-static int stuck; /* a thread never ended: the PCM is its own till the run's end closes both */
+#define STALL_MS 8000 /* no block for so long: the output takes no more sound (a block is 21 ms). Bluetooth
+                       * losing touch for a few seconds goes on after it. */
+#define STUCK_MS 2000 /* and how long a stop waits for the last one */
+static int stuck; /* the thread hasn't ended: the PCM is still its own */
 static int open_err; /* pcm_open's last failure, so the screen can say what to do about a busy output */
 
 static void dac_set(unsigned long req, int value) {
@@ -173,6 +175,7 @@ static int pcm_open(void) {
 }
 
 int out_start(out_fill_fn fill) {
+    if (stuck && !pthread_tryjoin_np(out_th, 0)) stuck = 0, out_stop(); /* it came back: closed now */
     if (running || stuck || !taken) return 0;
     error = "", underruns = clips = 0, fill_next = fill;
     gain = gain_level < 0 ? 1 : bt_gain(gain_level);
@@ -200,9 +203,9 @@ void out_stop(void) {
     if (running) {
         running = 0;
         /* a write can wait for ever on an output that is gone without an error, as Bluetooth out of reach */
-        long long end = mono_ms() + STALL_MS / 2;
+        long long end = mono_ms() + STUCK_MS;
         while ((stuck = pthread_tryjoin_np(out_th, 0) != 0) && mono_ms() < end) usleep(5000);
-        if (stuck) LOG("output: its last block never ended: left to the run's end");
+        if (stuck) LOG("output: its last block hasn't ended: left till it does, or the run's end");
     }
     if (pcm && !stuck) {
         snd_pcm_drop(pcm), snd_pcm_close(pcm), pcm = 0;
