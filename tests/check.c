@@ -2684,6 +2684,34 @@ static void check_eq_keep(void) {
     CHECK(!*q.backed_up);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
 
+    /* (h) dropped before its preset goes: Pod's EQ as it was, nothing recorded, and the next one goes through;
+     * too late once it has gone */
+    unlink(bak), unlink(applied);
+    snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", USER_PEQ);
+    eq_t drop = { 0 };
+    CHECK(!eq_cancel(&drop) && eq_apply(&drop, P1) && eq_cancel(&drop) && drop.state != EQ_WAITING);
+    pod_answer();
+    CHECK(eq_poll(&drop) != EQ_WAITING && !strcmp(pod_eq[JACK], USER_PEQ) && access(applied, F_OK) && access(bak, F_OK));
+    CHECK(eq_apply(&drop, P1));
+    pod_answer();
+    CHECK(eq_poll(&drop) == EQ_WAITING && !eq_cancel(&drop));
+    pod_answer();
+    CHECK(eq_poll(&drop) == EQ_OK && !strcmp(pod_eq[JACK], P1));
+
+    /* (i) what is said of it, in the three lines there are */
+    char said[200];
+    eq_outcome(&drop, "Aria", 0, said, sizeof said);
+    CHECK(!strcmp(said, "Applied Aria\nOld EQ saved: EQ/before_ear_lab.txt"));
+    eq_outcome(&drop, "Aria", "Not saved: the card is full", said, sizeof said);
+    CHECK(!strcmp(said, "Applied\nOld EQ saved: EQ/before_ear_lab.txt\nNot saved: the card is full"));
+    drop.backed_up[0] = 0, eq_outcome(&drop, "Aria", 0, said, sizeof said);
+    CHECK(!strcmp(said, "Applied Aria to Pod's EQ"));
+    eq_outcome(&drop, "Aria", "Not saved: the card is full", said, sizeof said);
+    CHECK(!strcmp(said, "Applied it to Pod's EQ\nNot saved: the card is full"));
+    drop.state = EQ_ERROR, strcpy(drop.why, "bad line 3"), eq_outcome(&drop, "Aria", 0, said, sizeof said);
+    CHECK(!strcmp(said, "Pod's EQ: bad line 3"));
+    free(drop.text), free(drop.pending);
+
     /* very many Applies on Bluetooth: applied.txt stays within 64 KB, holds only whole entries, the
      * newest first, and still recognises the newest */
     enum { MANY = 800 };

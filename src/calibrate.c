@@ -37,6 +37,7 @@ enum { R_STRENGTH, R_APPLY, R_DONE, R_DISCARD, RESULT };
 static tones_t tones;
 static struct {
     int st, dirty, sel, taken, sounding, strength_changed;
+    prof_t profile;        /* the one it is for */
     vol_t vol;
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
@@ -48,8 +49,11 @@ static struct {
     calib_t res, prev;
     int have_prev;
     eq_t apply;            /* the result's Apply to Pod's EQ */
-    int sent, on_pod;      /* the strengths in the Apply out, and in the one Pod took last; -1 none */
-    char note[160], toast[128];
+    int sent, on_pod;      /* the strengths in the Apply out, and in the one Pod took last; -1 none, or unknown */
+    int maybe_on_pod;      /* an Apply of this calibration reached Pod, or may have */
+    int leaving;           /* Done or Return with an Apply out: its answer first, which then leaves or says what
+                            * went wrong */
+    char note[160], toast[200];
     long long toast_until;
 } cs;
 
@@ -181,9 +185,7 @@ static void draw_intro(void) {
         "volume with < and >. Not a hearing test.",
     };
     char forwho[PROFILE_NAME + 16];
-    prof_t prof;
-    profile_active(&prof);
-    snprintf(forwho, sizeof forwho, "For %s", prof.name);
+    snprintf(forwho, sizeof forwho, "For %s", cs.profile.name);
     header("Calibrate", cs.sounding ? forwho : cs.note, 0);
     para(48, WHAT, 3, 16, TEXT);
     para(118, HOW, 3, 16, HINT);
@@ -260,10 +262,11 @@ static void draw_result(void) {
     list_row(ROW_Y + R_DONE * ROW_H, cs.sel == R_DONE, 0, "Done", 0, 0);
     list_row(ROW_Y + R_DISCARD * ROW_H, cs.sel == R_DISCARD, 0, "Discard this calibration", 0, 0);
     static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
+    static const char *const MAYBE[] = { "Saved. Q2 Pod didn't answer Apply:", "apply again to be sure." };
     static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
     const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
     if (cs.discarded) return footer("Return: leave");
-    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.on_pod == cs.res.strength ? ON : SAVED, 2, 15, HINT);
+    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.on_pod == cs.res.strength ? ON : cs.maybe_on_pod && cs.on_pod < 0 ? MAYBE : SAVED, 2, 15, HINT);
     footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
 }
 
@@ -296,20 +299,23 @@ static void strength_save(void) {
  * press tries again, then leaves whatever the outcome */
 static void leave_result(void) {
     strength_save();
-    if ((cs.res.saved && !cs.strength_changed) || cs.warned) run_quit = 1;
-    else {
+    if ((cs.res.saved && !cs.strength_changed) || cs.warned) {
+        if (cs.apply.state == EQ_WAITING && !cs.leaving) cs.leaving = 1, toast("Applying\xe2\x80\xa6");
+        else run_quit = 1;
+    } else {
         char message[160];
         snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
         toast(message), cs.warned = 1;
     }
 }
 
-/* The one before back in use. Pod's EQ isn't touched: when it has, or may have, the one discarded, that is
- * said first, and any key then leaves. */
+/* The one before back in use. An Apply not sent yet isn't sent. Pod's EQ isn't touched: when it has, or may
+ * have, the one discarded, that is said first, and any key then leaves. */
 static void discard(void) {
     if (!calib_discard(&cs.res)) return toast(write_error());
     cs.discarded = 1;
-    if (cs.on_pod >= 0 || cs.apply.state == EQ_WAITING || cs.apply.state == EQ_TIMEOUT)
+    eq_cancel(&cs.apply);
+    if (cs.maybe_on_pod || cs.apply.state == EQ_WAITING)
         toast("Discarded, but still on Pod's EQ\nUse Apply in Tuning to change that");
     else run_quit = 1;
 }
@@ -413,7 +419,11 @@ static void wheel(int steps) {
 static void input(const event_t *event) {
     if (vol_event(&cs.vol, event)) {
         cs.dirty = 1;
-    } else if (cs.discarded) {
+        return;
+    }
+    if (event->kind == 'w' || (event->kind == 'k' && event->act == 'u' && event->a != KEY_RETURN && event->a != KEY_CENTRE))
+        cs.leaving = 0;
+    if (cs.discarded) {
         if (event->kind == 'k' && event->act == 'u') run_quit = 1;
     } else if (event->kind == 'w') {
         int steps = wheel_steps(event->a);
@@ -438,22 +448,15 @@ static void input(const event_t *event) {
 /* ---- The run ------------------------------------------------------------------------------- */
 
 static void applied(void) {
-    char message[160];
-    prof_t prof;
+    char message[200];
     int st = eq_poll(&cs.apply);
-    if (cs.discarded) return; /* its own message is up, the last one */
-    if (st == EQ_OK) {
-        profile_active(&prof);
-        if (*cs.apply.backed_up)
-            snprintf(message, sizeof message, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
-        else snprintf(message, sizeof message, "Applied %s to Pod's EQ", prof.name);
-        cs.on_pod = cs.sent, toast(message); /* the Strength may have moved on since */
-    } else if (st == EQ_ERROR) {
-        snprintf(message, sizeof message, "Pod's EQ: %s", cs.apply.why);
-        toast(message);
-    } else if (st == EQ_TIMEOUT)
-        cs.on_pod = -1, toast("Q2 Pod didn't answer"); /* it may have it all the same */
-    if (st != EQ_WAITING) cs.dirty = 1;
+    if (cs.discarded || st == EQ_WAITING) return; /* discarded: its own message is up, the last one */
+    if (st == EQ_OK) cs.on_pod = cs.sent, cs.maybe_on_pod = 1; /* the Strength may have moved on since */
+    if (st == EQ_TIMEOUT && !cs.apply.get) cs.on_pod = -1, cs.maybe_on_pod = 1; /* it may have it all the same */
+    if (cs.leaving && st == EQ_OK) run_quit = 1;
+    cs.leaving = 0;
+    eq_outcome(&cs.apply, cs.profile.name, cs.res.saved && !cs.strength_changed ? 0 : unsaved_msg(), message, sizeof message);
+    toast(message);
 }
 
 int calibrate_main(int argc, char **argv) {
@@ -461,6 +464,7 @@ int calibrate_main(int argc, char **argv) {
     memset(&cs, 0, sizeof cs);
     cs.vol.level = cs.vol.start = -1, cs.on_pod = -1, tones.band = -1;
     if (!run_begin("calibrate", argc, argv, &sound)) return 1;
+    profile_active(&cs.profile);
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);
     run_drain(&cs.vol);

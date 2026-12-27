@@ -109,6 +109,24 @@ int eq_apply(eq_t *eq, const char *preset) {
     return 1;
 }
 
+int eq_cancel(eq_t *eq) {
+    if (eq->state != EQ_WAITING || !eq->apply || !eq->get) return 0;
+    free(eq->pending), eq->pending = 0, eq->apply = 0, eq->state = EQ_IDLE;
+    LOG("eq: the Apply dropped before it went");
+    return 1;
+}
+
+void eq_outcome(const eq_t *eq, const char *profile, const char *unsaved, char *out, size_t room) {
+    int len;
+    if (eq->state == EQ_ERROR) len = snprintf(out, room, "Pod's EQ: %s", eq->why);
+    else if (eq->state == EQ_TIMEOUT) len = snprintf(out, room, "Q2 Pod didn't answer");
+    /* three lines at most: the profile's name, which can take two, gives way to why it isn't saved */
+    else if (*eq->backed_up)
+        len = snprintf(out, room, "Applied%s%s\nOld EQ saved: EQ/%s", unsaved ? "" : " ", unsaved ? "" : profile, eq->backed_up);
+    else len = snprintf(out, room, "Applied %s to Pod's EQ", unsaved ? "it" : profile);
+    if (unsaved && len > 0 && (size_t)len < room) snprintf(out + len, room - (size_t)len, "\n%s", unsaved);
+}
+
 int eq_poll(eq_t *eq) {
     char path[PATH_N];
     if (eq->state != EQ_WAITING) return eq->state;

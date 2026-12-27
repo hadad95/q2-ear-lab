@@ -32,10 +32,12 @@ static struct {
     int base, rows; /* base: 1 when the Calibration row comes first */
     int applied; /* Pod's EQ is what the rows say: an Apply went through and nothing has moved since */
     int as_sent, sent_level; /* the same for the Apply still out, and the volume when it went */
+    int leaving; /* Return with an Apply out: its answer first, which then leaves or says what went wrong */
+    int unmark;  /* new sliders, seen now (tuning_new): saved without their mark, nothing lost when they can't be */
     int warned;  /* Return said that something isn't saved: the next one leaves */
     int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
-    char song[300], note[128], toast[128];
+    char song[300], note[128], toast[200];
     long long toast_until;
     eq_t apply;
 } vs;
@@ -136,10 +138,9 @@ static const char *unsaved_msg(void) {
 }
 
 static void save_changes(void) {
-    int failed = 0;
-    if (vs.changed) tuning_save(vs.v) ? (void)(vs.changed = 0) : (void)(failed = 1);
-    if (vs.cal_changed) calib_save(&cal, 0) ? (void)(vs.cal_changed = 0) : (void)(failed = 1);
-    if (failed) toast(unsaved_msg());
+    if ((vs.changed || vs.unmark) && tuning_save(vs.v)) vs.changed = vs.unmark = 0;
+    if (vs.cal_changed && calib_save(&cal, 0)) vs.cal_changed = 0;
+    if (vs.changed || vs.cal_changed) toast(unsaved_msg());
     else vs.warned = 0;
 }
 
@@ -148,14 +149,17 @@ static void let_go(void) {
     save_changes();
 }
 
-/* Return: what the card wouldn't take is said first; the next press tries again, then leaves */
+/* Return: what the card wouldn't take is said first; the next press tries again, then leaves. An Apply still
+ * out is waited for, so that one that fails is said too; another press doesn't wait. */
 static void leave(void) {
     save_changes();
     if ((vs.changed || vs.cal_changed) && !vs.warned) {
         char message[128];
         snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
         toast(message), vs.warned = 1;
-    } else
+    } else if (vs.apply.state == EQ_WAITING && !vs.leaving)
+        vs.leaving = 1, toast("Applying\xe2\x80\xa6");
+    else
         run_quit = 1;
 }
 
@@ -173,9 +177,9 @@ static void press(void) {
         break;
     case A_APPLY:
         if (vs.apply.state == EQ_WAITING) break;
+        save_changes(); /* first: whatever goes wrong with the Apply is said over it, and it is said with that */
         if (!profile_text(&cal, vs.v, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't ask Q2 Pod");
         else vs.as_sent = 1, vs.sent_level = vs.vol.level;
-        save_changes();
         break;
     case A_SAVE:
         if (profile_export(&cal, vs.v))
@@ -194,7 +198,10 @@ static void press(void) {
 static void input(const event_t *event) {
     if (vol_event(&vs.vol, event)) {
         vs.dirty = 1;
-    } else if (event->kind == 'w') {
+        return;
+    }
+    if (event->kind == 'w' || (event->kind == 'k' && event->act == 'u' && event->a != KEY_RETURN)) vs.leaving = 0;
+    if (event->kind == 'w') {
         int steps = wheel_steps(event->a);
         if (!steps) return;
         int k = slider_of(vs.sel);
@@ -273,20 +280,16 @@ static void preview_begin(void) {
 }
 
 static void applied(void) {
-    char message[160];
+    char message[200];
     prof_t prof;
-    switch (eq_poll(&vs.apply)) {
-    case EQ_OK:
-        apply_taken();
-        profile_active(&prof);
-        if (*vs.apply.backed_up)
-            snprintf(message, sizeof message, "Applied %s\nOld EQ saved: EQ/%s", prof.name, vs.apply.backed_up);
-        else snprintf(message, sizeof message, "Applied %s to Pod's EQ", prof.name);
-        toast(message);
-        break;
-    case EQ_ERROR: snprintf(message, sizeof message, "Pod's EQ: %s", vs.apply.why), toast(message); break;
-    case EQ_TIMEOUT: toast("Q2 Pod didn't answer"); break;
-    }
+    int st = eq_poll(&vs.apply);
+    if (st == EQ_WAITING) return;
+    if (st == EQ_OK) apply_taken();
+    if (vs.leaving && st == EQ_OK) run_quit = 1;
+    vs.leaving = 0;
+    profile_active(&prof);
+    eq_outcome(&vs.apply, prof.name, vs.changed || vs.cal_changed ? unsaved_msg() : 0, message, sizeof message);
+    toast(message);
 }
 
 int tuning_main(int argc, char **argv) {
@@ -294,7 +297,7 @@ int tuning_main(int argc, char **argv) {
     memset(&vs, 0, sizeof vs);
     vs.vol.level = vs.vol.start = -1;
     tuning_load(vs.v);
-    vs.changed = tuning_new(); /* seen now: saved without its mark */
+    vs.unmark = tuning_new();
     calib_load(&cal);
     vs.base = cal.have, vs.rows = vs.base + SLIDERS + ACTIONS;
     int found = song_find();

@@ -36,6 +36,12 @@ int eq_poll(eq_t *eq);
  * (eq->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
  * can't be saved leaves Pod's EQ as it was: EQ_ERROR. 0 when it can't be asked. */
 int eq_apply(eq_t *eq, const char *preset);
+/* An Apply whose preset hasn't gone out yet is dropped: 1, and Pod's EQ stays as it was. 0 when there is
+ * none, or it has gone. */
+int eq_cancel(eq_t *eq);
+/* What a screen says of an Apply's outcome (EQ_OK, EQ_ERROR or EQ_TIMEOUT), the profile being the one
+ * applied; unsaved: why its sliders or calibration aren't on the card, 0 when they are. */
+void eq_outcome(const eq_t *eq, const char *profile, const char *unsaved, char *out, size_t room);
 /* Before a run exits: polls until the answer (an Apply's preset too) is in, or EQ_FINISH_MS has
  * passed, so the preset isn't left unsent. */
 void eq_finish(eq_t *eq);
