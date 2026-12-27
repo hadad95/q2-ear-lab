@@ -27,6 +27,8 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
     if (!font_open()) LOG("%s: no font: the screen has no text", name);
     theme_init();
     if (!sound) return 1; /* a silent screen: the music plays on */
+    /* the sound's handover and opening the output can take seconds: till then the page would still show */
+    fill(0, 0, VIEW_W, VIEW_H, BG), centred(VIEW_H / 2 - 9, "Starting\xe2\x80\xa6", 18, HINT, 300), screen_show();
     player_pause(); /* so the music waits, paused, when the sound goes back */
     *sound = has_cap("audio2") && sound_take();
     if (*sound) break_begin();
