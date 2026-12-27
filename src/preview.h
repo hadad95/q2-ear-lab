@@ -5,12 +5,13 @@
 #define PREVIEW_H
 #include "calib.h"
 #include "dsp.h"
+#include "earlab.h"
 
 #define PREVIEW_RATE 48000
 
-/* The song at path played from start_s (seconds into the file), and again from there at end_s
- * (0: its end), through the chain. 1 when it plays. */
-int preview_start(const char *path, double start_s, double end_s);
+/* The song at path through the chain, from at.at_s to its end, then round and round from its start
+ * (at: earlab.h, a CUE track's part of its file); a place outside the song is its start. 1 when it plays. */
+int preview_start(const char *path, place_t at);
 /* Calibrate's signals (calib.h's tones_t, filled on the output thread), no filters. 1 when it
  * plays. preview_stop stops it. */
 int tones_start(tones_t *t);

@@ -5,6 +5,9 @@
  * tone's own plus the sliders' response and Auto preamp there, as Q2 Pod's EQ plays it, and
  * its pitch 1 kHz, and its heap stays under 8 MB while it plays (a leaking decoder grows past that).
  *   q2_preview OUT.raw SONG START_S TONE_DB [SLIDER=STEP ...]
+ * Where it goes round: from the player's place to the end, then the whole song (or CUE track) from
+ * its start; a place at or past the end is the start. SONG is silent for 3 s, then a tone.
+ *   q2_preview OUT.raw SONG loop
  * And Calibrate's signals through the same output: the reference at REF_DBFS, the gaps silent,
  * the test band at its level.
  *   q2_preview OUT.raw tones */
@@ -53,8 +56,54 @@ static int tones(const char *out) {
     return !ok;
 }
 
+/* the seconds of sound, or of silence, from frame *at on; *at moved past them */
+static double stretch(const short *pcm, size_t n, size_t *at, int sound) {
+    size_t from = *at;
+    for (; *at + 480 <= n; *at += 480) {
+        int loud = 0;
+        for (size_t i = *at; i < *at + 480; ++i) loud |= abs(pcm[2 * i]) > 1000;
+        if (loud != sound) break;
+    }
+    return (double)(*at - from) / PREVIEW_RATE;
+}
+
+static int loops(const char *out, const char *song) {
+    /* the tone lasts from 3 s to 9 s, or to end_s: first what is left of it, then silence, then all of it */
+    static const struct { place_t at; double left, silent, tone; } CASE[] = {
+        { { 0, 5, 4.5 }, 0.5, 3, 2 }, { { 2, 4, 3.8 }, 0.2, 1, 1 }, { { 0, 0, 8.5 }, 0.5, 3, 6 },
+        { { 0, 4, 4 }, 0, 3, 1 },     { { 1, 4, 6 }, 0, 2, 1 },     { { 0, 0, 9 }, 0, 3, 6 } };
+    static short pcm[2 * PREVIEW_RATE * 60];
+    int bad = 0;
+    for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
+        chain_t c = { .n = 0, .g = 1 };
+        unlink(out);
+        preview_chain(&c);
+        if (!preview_start(song, CASE[i].at)) return printf("FAIL loop: didn't start: %s\n", preview_error()), 1;
+        sleep(1);
+        preview_stop();
+        FILE *f = fopen(out, "rb");
+        size_t n = f ? fread(pcm, 4, PREVIEW_RATE * 60, f) : 0, at = 0;
+        if (f) fclose(f);
+        double left = stretch(pcm, n, &at, 1), silent = stretch(pcm, n, &at, 0), tone = stretch(pcm, n, &at, 1);
+        /* a track's end falls at the end of the decoder's frame it is in: 4608 of FLAC's at 44.1 kHz */
+        double late = CASE[i].at.end_s > 0 ? 0.11 : 0.02;
+        int ok = left > CASE[i].left - 0.02 && left < CASE[i].left + late && fabs(silent - CASE[i].silent) < 0.05 &&
+                 ((tone > CASE[i].tone - 0.02 && tone < CASE[i].tone + late) || (at + 2 * 4800 > n && tone > 0.1 && tone < CASE[i].tone));
+        printf("%s loop %g to %g s from %g: tone %.2f s, silence %.2f, tone %.2f (want %g, %g, %g)%s\n", ok ? "ok  " : "FAIL",
+               CASE[i].at.start_s, CASE[i].at.end_s, CASE[i].at.at_s, left, silent, tone, CASE[i].left, CASE[i].silent, CASE[i].tone, preview_error());
+        bad |= !ok;
+    }
+    return bad;
+}
+
 int main(int argc, char **argv) {
     double v[SLIDERS] = { 0 };
+    if (argc == 4 && !strcmp(argv[3], "loop")) {
+        paths_init("build");
+        snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
+        taken = 1, gain_level = -1;
+        return loops(argv[1], argv[2]);
+    }
     if (argc == 3 && !strcmp(argv[2], "tones")) {
         paths_init("build");
         unlink(argv[1]);
@@ -77,7 +126,7 @@ int main(int argc, char **argv) {
     tuning_bands(v, &kept, 1), tuning_bands(v, &plain, 0);
     chain_make(&kept, PREVIEW_RATE, preset_auto_preamp(&kept, PREVIEW_RATE), &c);
     preview_chain(&c);
-    if (!preview_start(argv[2], atof(argv[3]), 0)) return printf("FAIL %s: didn't start: %s\n", argv[2], preview_error()), 1;
+    if (!preview_start(argv[2], (place_t){ atof(argv[3]), 0, atof(argv[3]) })) return printf("FAIL %s: didn't start: %s\n", argv[2], preview_error()), 1;
     sleep(2);
     struct mallinfo mi = mallinfo(); /* the heap while the song plays: a leak grows it per frame */
     double heap_mb = ((double)mi.uordblks + mi.hblkhd) / (1 << 20);

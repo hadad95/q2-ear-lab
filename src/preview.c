@@ -76,7 +76,7 @@ static void ring_pull(float *lr, int frames) {
 /* ---- The decoder ------------------------------------------------------------------------------ */
 
 static char song[PATH_N];
-static double song_start, song_end;
+static place_t song_at;
 
 static void *decode_thread(void *arg) {
     (void)arg;
@@ -90,7 +90,9 @@ static void *decode_thread(void *arg) {
     static float out[2 * SWR_ROOM];
     uint8_t *o = (uint8_t *)out;
     char url[PATH_N + 8];
-    int si = -1, err = 0, empty = 0; /* empty: reads since a seek that gave no sound */
+    int si = -1, err = 0, empty = 0; /* empty: passes in a row that gave no sound */
+    double end = song_at.end_s, from = song_at.at_s; /* from: this pass's start */
+    if (from < song_at.start_s || (end > 0 && from >= end)) from = song_at.start_s;
     snprintf(url, sizeof url, "file:%s", song);
     av_dict_set(&opts, "protocol_whitelist", "file", 0); /* a playlist on the card opens nothing */
     if ((err = avformat_open_input(&ic, url, 0, &opts)) < 0 || avformat_find_stream_info(ic, 0) < 0 ||
@@ -106,23 +108,26 @@ static void *decode_thread(void *arg) {
         goto done;
     }
     LOG("preview: %s, %s, %d Hz, %d ch, from %.1f s to %s", song, codec->name, dc->sample_rate,
-        dc->channels, song_start, song_end > 0 ? "the cue's end" : "the end");
+        dc->channels, from, end > 0 ? "the cue's end" : "the end");
     double tb = av_q2d(st->time_base);
     int64_t in_layout = 0; /* what swr was made for: a song can change layout, format or rate */
     int in_fmt = -1, in_rate = 0;
-    for (int seek = 1; streaming;) {
-        if (seek) {
-            av_seek_frame(ic, -1, (int64_t)(song_start * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
-            avcodec_flush_buffers(dc);
-            seek = 0;
-        }
-        int r = av_read_frame(ic, pkt);
-        if (r < 0) { /* the end: again from the start, unless the start gives nothing either */
+    for (int seek = 1, ended = 0; streaming;) {
+        if (ended) { /* again from the song's start, unless the start gives nothing either */
             if (++empty > 1) {
                 snprintf(error, sizeof error, "Can't play this song from its place");
                 break;
             }
-            seek = 1;
+            from = song_at.start_s, seek = 1, ended = 0;
+        }
+        if (seek) {
+            av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+            avcodec_flush_buffers(dc);
+            seek = 0;
+        }
+        int r = av_read_frame(ic, pkt);
+        if (r < 0) {
+            ended = 1;
             continue;
         }
         if (pkt->stream_index != si) {
@@ -133,11 +138,11 @@ static void *decode_thread(void *arg) {
         av_packet_unref(pkt);
         while (streaming && r >= 0 && avcodec_receive_frame(dc, fr) >= 0) {
             int64_t ts = fr->best_effort_timestamp;
-            double t = ts == AV_NOPTS_VALUE ? song_start : (double)ts * tb;
+            double t = ts == AV_NOPTS_VALUE ? from : (double)ts * tb;
             double len = (double)fr->nb_samples / fr->sample_rate;
-            if (t + len < song_start) continue; /* before the start, past the seek's key frame */
-            if (song_end > 0 && t >= song_end) {
-                seek = 1;
+            if (t + len < from) continue; /* before the start, past the seek's key frame */
+            if (end > 0 && t >= end) {
+                ended = 1;
                 break;
             }
             int64_t layout = (int64_t)fr->channel_layout;
@@ -155,7 +160,7 @@ static void *decode_thread(void *arg) {
                 in_layout = layout, in_fmt = fr->format, in_rate = fr->sample_rate;
             }
             /* the frame the seek landed in: from the start on, not from the frame's own start */
-            int skip = t < song_start ? (int)((song_start - t) * PREVIEW_RATE) : 0;
+            int skip = t < from ? (int)((from - t) * PREVIEW_RATE) : 0;
             /* a frame can give more than one room's worth, and swr keeps the rest until it is asked:
              * so ask again, with no new input, before the next frame is read */
             int n = swr_convert(swr, &o, SWR_ROOM, (const uint8_t **)fr->extended_data, fr->nb_samples);
@@ -228,11 +233,11 @@ int tones_start(tones_t *t) {
     return out_start(fill) || (tones = 0, 0);
 }
 
-int preview_start(const char *path, double start_s, double end_s) {
+int preview_start(const char *path, place_t at) {
     if (out_running() || streaming) return 0;
     begin();
     snprintf(song, sizeof song, "%s", path);
-    song_start = start_s, song_end = end_s;
+    song_at = at;
     ring_head = ring_len = 0;
     av_log_set_level(AV_LOG_ERROR); /* its warnings go to a stderr nobody reads */
     streaming = decoding = 1;

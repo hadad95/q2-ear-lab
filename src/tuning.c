@@ -230,7 +230,7 @@ static void preview_begin(void) {
     snprintf(vs.song, sizeof vs.song, "%s", song.current && *song.title ? song.title : name);
     snprintf(vs.note, sizeof vs.note, "Starting the preview\xe2\x80\xa6");
     draw();
-    if (!preview_start(song.path, song.at.at_s, song.at.end_s)) {
+    if (!preview_start(song.path, song.at)) {
         snprintf(vs.note, sizeof vs.note, "No preview: %s", *preview_error() ? preview_error() : "it couldn't start");
         preview_stop();
         return;
