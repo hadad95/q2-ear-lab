@@ -92,10 +92,8 @@ static void draw(void) {
     char line[300];
     preset_t p = { 0 };
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    const char *sub = *preview_error() ? preview_error()
-                      : vs.previewing   ? (snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "",
-                                                    vs.song), line)
-                                        : vs.note;
+    const char *sub = vs.note; /* why there is no preview */
+    if (vs.previewing) sub = line, snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "", vs.song);
     header("Sliders", sub, 0);
     profile_bands(&cal, vs.v, &p, 0);
     curve(&p, vs.bypass, 0, 0, 0);
@@ -301,6 +299,11 @@ int tuning_main(int argc, char **argv) {
         if (vs.apply.state == EQ_WAITING) applied();
         if (vs.previewing) out_watch("tuning");
         if (vs.previewing && !vs.paused) break_tick();
+        if (vs.previewing && *preview_error()) { /* the output or the song failed on its own thread */
+            snprintf(vs.note, sizeof vs.note, "No preview: %s", preview_error());
+            LOG("tuning: %s", vs.note);
+            preview_stop(), vs.previewing = 0, vs.dirty = 1;
+        }
         if (vs.toast[0] && mono_ms() > vs.toast_until) vs.toast[0] = 0, vs.dirty = 1;
         if (mono_ms() - last > IDLE_MS) LOG("tuning: idle, leaving"), run_quit = 1;
     }
