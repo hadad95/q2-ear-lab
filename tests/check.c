@@ -2285,7 +2285,7 @@ static void check_preview_song(const char *folder) {
     unlink(strcat(strcpy(p, dir), "/q2-player"));
 
     ask("Q2SPOT/1\n1\ttune\n");
-    CHECK(strstr(reply, "list\tsong\tSound source\tThe song that's on\t"));
+    CHECK(strstr(reply, "list\tsong\tSound source\tThe song that's on, or a random one\t"));
     /* the card's root: folders, then songs, no hidden folder, no other file, nothing playing */
     ask("Q2SPOT/1\n2\tsong\n");
     char *a = strstr(reply, "\ta folder\t"), *b = strstr(reply, "\tB Folder\t"), *c = strstr(reply, "\tA\t"),
@@ -2377,7 +2377,7 @@ static void check_preview_song(const char *folder) {
     CHECK(!strstr(ask(want), "unpick"));
     CHECK(strstr(ask("Q2SPOT/1\n42\tunpick\n"), "\n42\tok\tTuning sliders play the song that's on\t") && !preview_song(song, sizeof song, 0, 0, 0));
     CHECK(!strstr(ask("Q2SPOT/1\n43\tsong\n"), "unpick") && strstr(ask("Q2SPOT/1\n44\tunpick\n"), "\n44\tok\t"));
-    CHECK(strstr(ask("Q2SPOT/1\n45\ttune\n"), "Sound source\tThe song that's on\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n45\ttune\n"), "Sound source\tThe song that's on, or a random one\t"));
     reset_eq();
     /* what is too long for Q2 Pod to send back with the row (398 bytes, escaped) comes back whole all the same:
      * a title, and folders deep in others, their songs and the song playing among them */

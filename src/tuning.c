@@ -3,8 +3,8 @@
  * The sliders are cards in two columns under the curve, with Apply and Reset all sliders wide ones after them; the
  * wheel moves between them. Centre opens a slider's own page, where the wheel steps it, and Centre or Return goes back. Return on the
  * cards leaves. Holding Play/Pause opens the options over either. While it runs it has the sound and plays the
- * preview song chosen on the page, from its start and round again, through the sliders' filters
- * (preview.c); Pod's music is paused first, and stays paused where it was after Tuning. Nothing
+ * preview song chosen on the page (or the one that was on, or any), from its start and round again, through the sliders'
+ * filters (preview.c); Pod's music is paused first, and stays paused where it was after Tuning. Nothing
  * reaches Pod's EQ until Apply. Play/Pause pauses the preview, the side buttons set the volume. With a calibration, its Strength is the
  * first card and the filters are the calibration's and the sliders' together. */
 #include "earlab.h"
@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define IDLE_MS (10 * 60000) /* untouched this long, Tuning leaves (it has the sound, so Q2 Pod's
@@ -53,7 +54,7 @@ static struct {
     unsigned clips;                /* out_clips as last counted, and when */
     long long clips_at, cut_until;
     int cut;                       /* the song's peaks are being cut: said till cut_until */
-    int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
+    int previewing, paused;
     vol_t vol;
     char note[128], toast[200];
     long long toast_until;
@@ -377,7 +378,7 @@ static void input(const event_t *event) {
             break;
         case KEY_PLAY:
             if (vs.previewing) vs.paused = !vs.paused, preview_pause(vs.paused), vs.dirty = 1;
-            else toast(vs.no_song ? "No song to play\nGo back to choose a Sound source" : vs.note);
+            else toast(vs.note);
             break;
         case KEY_PREV:
         case KEY_NEXT:
@@ -389,22 +390,27 @@ static void input(const event_t *event) {
 
 /* ---- The run ------------------------------------------------------------------------------------ */
 
+#define SONGS_TRIED 6 /* of the card's, at random, when one can't be played */
+
 static struct {
     char path[PATH_N], title[256];
     place_t at;
     int current; /* the song that was playing, no preview song being chosen */
+    int random;  /* none was playing either: one of these */
+    char paths[SONGS_TRIED][PATH_N];
+    int count, tried;
 } song;
 
 /* The song to preview, found before the sound is taken: taking it stops Pod's queue, and the song that
- * was playing is read from the player's state. 0 when there is none, the note saying why. */
+ * was playing is read from the player's state. 1 with song.random when it is for song_random to find one; 0 when
+ * there is none, the note saying why. */
 static int song_find(void) {
     memset(&song, 0, sizeof song);
     if (!preview_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
         /* none chosen: the song that was playing, from where it was, within its track */
         if (!has_cap("player") || !playing_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
-            snprintf(vs.note, sizeof vs.note, "No song: choose one in Sound source");
-            vs.no_song = 1;
-            return 0;
+            LOG("tuning: no preview song, and none on: one of the card's");
+            return song.random = 1;
         }
         song.current = 1;
         LOG("tuning: no preview song: the one playing, %s, from %.0f s", song.path, song.at.at_s);
@@ -414,6 +420,25 @@ static int song_find(void) {
         LOG("tuning: no preview: %s is gone", song.path);
         return 0;
     }
+    return 1;
+}
+
+/* The next of the card's songs, picked at random the first time, which can take a few seconds. 0 when there is no other,
+ * the note saying so. */
+static int song_random(void) {
+    if (!song.tried) {
+        unsigned seed = (unsigned)time(0) ^ (unsigned)getpid() << 16;
+        snprintf(vs.note, sizeof vs.note, "Finding music on the card\xe2\x80\xa6");
+        draw();
+        song.count = songs_pick(card_dir, song.paths, SONGS_TRIED, &seed);
+    }
+    if (song.tried >= song.count) {
+        snprintf(vs.note, sizeof vs.note, song.count ? "None of the songs tried could be played" : "No songs on the card");
+        return 0;
+    }
+    memcpy(song.path, song.paths[song.tried++], sizeof song.path);
+    song.at = (place_t){ 0 }; /* not the place in what the player had */
+    LOG("tuning: a random song: %s", song.path);
     return 1;
 }
 
@@ -445,7 +470,9 @@ static void preview_begin(void) {
         return;
     }
     vs.previewing = 1;
+    if (song.tried > 1) return preview_pause(vs.paused || vs.rest); /* in place of one that failed, all else as it was */
     if (song.current) toast("Playing the song that was on\nNone is chosen in Sound source");
+    if (song.random) toast("Playing a random song\nNone is chosen in Sound source");
     vol_init(&vs.vol);
 }
 
@@ -490,8 +517,8 @@ int tuning_main(int argc, char **argv) {
      * to Pod's player, which would start the music unfiltered; Pod's music waits, paused */
     if (!run_begin("tuning", argc, argv, &sound)) return 1;
     chain_update();
-    if (found && sound) preview_begin();
-    else if (found) snprintf(vs.note, sizeof vs.note, "No preview: Q2 Pod kept the sound");
+    if (found && !sound) snprintf(vs.note, sizeof vs.note, "No preview: Q2 Pod kept the sound");
+    else if (found && (!song.random || song_random())) preview_begin();
     chain_update();
     run_drain(&vs.vol);
     vs.dirty = 1, vs.hint_until = mono_ms() + HINT_MS;
@@ -514,7 +541,10 @@ int tuning_main(int argc, char **argv) {
         if (vs.previewing && *preview_error()) { /* the output or the song failed on its own thread */
             snprintf(vs.note, sizeof vs.note, "No preview: %s", preview_error());
             LOG("tuning: %s", vs.note);
-            preview_stop(), vs.previewing = 0, vs.dirty = 1;
+            int another = song.random && !*out_error(); /* the song's fault: the output would fail the next as well */
+            preview_stop(), vs.previewing = 0;
+            if (another && song_random()) preview_begin(), chain_update();
+            vs.dirty = 1;
         }
         if (vs.hint_until && mono_ms() > vs.hint_until) vs.hint_until = 0, vs.dirty = 1;
         if (vs.toast[0] && mono_ms() > vs.toast_until) vs.toast[0] = vs.resetting = 0, vs.dirty = 1;

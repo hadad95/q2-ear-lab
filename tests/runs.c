@@ -159,11 +159,13 @@ enum { RESUME, FROM_START, ANOTHER_CLIP, END };
 
 static const char *output_error = ""; /* why nothing plays */
 
-int sound_take(void) { return 1; }
+static int sound_kept; /* Q2 Pod doesn't let go of it */
+int sound_take(void) { return !sound_kept; }
 void sound_give(void) {}
 int sound_where(void) { return 0; }
 int player_pause(void) { return 1; }
-void volume_ask(const char *text) {}
+static int volume_asked;
+void volume_ask(const char *text) { ++volume_asked; }
 int play_start(const short *lr, int loop, const ab_cfg_t *cfg) { return !*output_error; }
 void play_stop(void) {}
 void play_config(const ab_cfg_t *cfg) {}
@@ -174,7 +176,9 @@ const char *play_error(void) { return output_error; }
 static tones_t *tones_asked;
 int tones_start(tones_t *signals) { return tones_asked = signals, !*output_error; }
 void preview_stop(void) {}
-const char *preview_error(void) { return output_error; }
+static const char *song_error = ""; /* the preview song's own */
+const char *preview_error(void) { return *song_error ? song_error : output_error; }
+const char *out_error(void) { return output_error; }
 int out_latency(void) { return 0; }
 
 /* Pod's output changes: the run opens the new one, and finds then what was pressed meanwhile */
@@ -193,10 +197,18 @@ static void change_output(int count, const event_t *pressed) {
 }
 #define CHANGE_OUTPUT(...) change_output((int)(sizeof((event_t[]){ __VA_ARGS__ }) / sizeof(event_t)), (event_t[]){ __VA_ARGS__ })
 
-int preview_start(const char *path, place_t at) { return 1; }
+static char previewed[8][PATH_N]; /* the songs Tuning has started */
+static place_t previewed_at;
+static int previews, bad_songs, preview_paused; /* bad_songs: the next so many can't be read */
+int preview_start(const char *path, place_t at) {
+    if (previews < 8) snprintf(previewed[previews], PATH_N, "%s", path);
+    ++previews, previewed_at = at, preview_paused = 0;
+    song_error = bad_songs ? --bad_songs, "Can't read this song" : "";
+    return 1;
+}
 void preview_chain(const chain_t *chain, double louder) {}
 void preview_bypass(int on) {}
-void preview_pause(int on) {}
+void preview_pause(int on) { preview_paused = on; }
 int preview_rate(void) { return 0; }
 void out_gain(int volume, int level) {}
 unsigned out_underruns(void) { return 0; }
@@ -718,6 +730,106 @@ static void check_reset_all(void) {
     CHECK(calib_reset() == 1);
 }
 
+/* What Tuning sliders play: the song chosen, else the one that was on, else any of the card's */
+static void card_song(const char *name, int there) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/%s", card_dir, name);
+    CHECK(there ? file_put(path, "x", 1, 0) : !unlink(path));
+}
+static void player_says(const char *status, const char *name) {
+    char path[PATH_N], text[2 * PATH_N];
+    snprintf(path, sizeof path, "%s/q2-player", tmp_dir);
+    snprintf(text, sizeof text, "status=%s\npath=%s/%s\ntitle=Zed\nsec=31\n", status, card_dir, name);
+    CHECK(file_put(path, text, strlen(text), 0));
+}
+static void sliders_open(void) {
+    previews = volume_asked = 0, song_error = "";
+    memset(previewed, 0, sizeof previewed);
+    start(tuning_main, "");
+}
+#define ANY "Playing a random song"
+static void check_preview_song(void) {
+    char path[PATH_N], song[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-addon.caps", tmp_dir);
+    CHECK(file_put(path, "screen audio2 volume eq player\n", 31, 0));
+    snprintf(song, sizeof song, "%s/song.flac", card_dir);
+    sliders_open(); /* the one chosen, with nothing said */
+    CHECK(previews == 1 && !strcmp(previewed[0], song) && !shown("None is chosen") && volume_asked == 1);
+    finish();
+
+    /* none chosen: the one on, playing or paused, from where it was */
+    CHECK(preview_song_clear());
+    static const char *const ON[] = { "playing", "paused" };
+    for (int i = 0; i < 2; ++i) {
+        player_says(ON[i], "song.flac");
+        sliders_open();
+        CHECK(previews == 1 && !strcmp(previewed[0], song) && previewed_at.at_s == 31);
+        CHECK(shown("Playing the song that was on") && !shown(ANY));
+        finish();
+    }
+    /* that one unreadable: said, and no other put in its place */
+    bad_songs = 1, sliders_open(), later(3000), later(3000);
+    CHECK(previews == 1 && shown("No preview: Can't read this song"));
+    finish();
+
+    /* none on, or one that isn't on the card: any, from its start */
+    static const char *const OFF[][2] = { { "stopped", "song.flac" }, { "playing", "../elsewhere.flac" }, { "playing", "" } };
+    for (int i = 0; i < 3; ++i) {
+        player_says(OFF[i][0], OFF[i][1]);
+        sliders_open();
+        CHECK(previews == 1 && !strcmp(previewed[0], song) && !previewed_at.at_s && shown(ANY) && volume_asked == 1);
+        later(10000);
+        CHECK(!shown(ANY) && !shown("No ") && previews == 1);
+        press(KEY_PLAY);
+        CHECK(shown("Paused") && preview_paused);
+        finish();
+    }
+
+    /* one that can't be played: another, once each, and all else as it was */
+    static const char *const MORE[] = { "a.flac", "b.mp3", "c.wav", "d.ogg", "e.flac", "f.flac", "g.flac" };
+    for (int i = 0; i < 7; ++i) card_song(MORE[i], 1);
+    bad_songs = 2, sliders_open();
+    press(KEY_CENTRE), wheel(3), later(10000), later(1000);
+    CHECK(previews == 3 && !shown("No preview") && !shown("None of") && shown("Temperature 1/10") && volume_asked == 1);
+    CHECK(strcmp(previewed[0], previewed[1]) && strcmp(previewed[1], previewed[2]) && strcmp(previewed[0], previewed[2]));
+    press(KEY_PLAY);
+    CHECK(shown("Paused"));
+    song_error = "Can't read this song", nothing_pressed(); /* fails while paused: the next waits, paused */
+    CHECK(previews == 4 && shown("Paused") && preview_paused);
+    finish();
+
+    /* none of them can: said once six have been tried, and Tuning goes on */
+    bad_songs = 100, sliders_open();
+    for (int i = 0; i < 12; ++i) later(3000);
+    CHECK(previews == 6 && !ended && shown("None of the songs tried could be played"));
+    press(KEY_PLAY);
+    CHECK(previews == 6 && !shown("Paused") && shown("None of the songs tried could be played"));
+    finish(), bad_songs = 0;
+
+    /* the output's fault, not the song's: the next would do no better */
+    sliders_open(), output_error = BUSY, later(3000), later(3000);
+    CHECK(previews == 1 && shown("No preview: The output is busy"));
+    finish(), output_error = "";
+
+    /* the sound not given: no song is looked for */
+    sound_kept = 1, sliders_open();
+    CHECK(!previews && shown("No preview: Q2 Pod kept the sound") && !shown(ANY));
+    finish(), sound_kept = 0;
+
+    /* no song at all: said, the sliders still there, and gone when there is one again */
+    for (int i = 0; i < 7; ++i) card_song(MORE[i], 0);
+    card_song("song.flac", 0), sliders_open();
+    CHECK(!previews && shown("No songs on the card") && shown("Temperature"));
+    press(KEY_PLAY);
+    CHECK(!shown("Paused") && shown("No songs on the card"));
+    press(KEY_RETURN);
+    CHECK(ended);
+    finish();
+    card_song("song.flac", 1), sliders_open();
+    CHECK(previews == 1 && shown(ANY));
+    finish();
+}
+
 /* An Apply's message, at its longest, is all in the box */
 static void check_popup(void) {
     eq_t applied = { .state = EQ_OK, .was_3eq = 1 };
@@ -753,6 +865,7 @@ int main(void) {
     check_score_of_what_is_set();
     check_discard_asks();
     check_reset_all();
+    check_preview_song();
     check_popup();
     snprintf(command, sizeof command, "rm -rf '%s'", dir);
     if (system(command)) fprintf(stderr, "%s is left\n", dir);

@@ -560,7 +560,7 @@ static void tune(rep_t *r) {
     snprintf(apply_sub, sizeof apply_sub, "Pod's EQ: %s", eq_line(r, eq, sizeof eq));
     row(r, "action", "apply", "Apply", apply_sub, "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
-    row(r, "list", "song", "Sound source", chosen ? name : "The song that's on", "");
+    row(r, "list", "song", "Sound source", chosen ? name : "The song that's on, or a random one", "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
     char file_name[BEFORE_NAME], mode[8], *before = peq_before(file_name, mode);
     /* only over an EQ of Ear Lab's: another output can have the user's own. Last, as it comes with Pod's answer,
