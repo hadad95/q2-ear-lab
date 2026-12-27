@@ -20,6 +20,9 @@ typedef struct {
 void vol_init(vol_t *v);                 /* and asks Q2 Pod for the level */
 void vol_step(vol_t *v, int d);          /* < and >: d steps of VOL_STEP */
 int vol_event(vol_t *v, const event_t *e); /* a 'v' datagram's level and gain; 1 when it was one */
+/* Drops the keys and the wheel's travel from while a run was loading, which its user couldn't see the effect
+ * of; the volume's answers are kept */
+void run_drain(vol_t *v);
 void vol_back(vol_t *v, const char *name); /* to start, while the sound is still held */
 int vol_boxed(const vol_t *v);           /* the box is up, or just went: draw again */
 void vol_draw(const vol_t *v);

@@ -71,6 +71,10 @@ int vol_event(vol_t *v, const event_t *e) {
     return 1;
 }
 
+void run_drain(vol_t *v) {
+    for (event_t e; screen_wait(0, &e);) vol_event(v, &e);
+}
+
 /* Q2 Pod takes a volume request only while Ear Lab has the sound, so its answer is awaited, half a
  * second at most. */
 void vol_back(vol_t *v, const char *name) {

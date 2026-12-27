@@ -288,6 +288,7 @@ int tuning_main(int argc, char **argv) {
     if (found && sound) preview_begin();
     else if (found) snprintf(vs.note, sizeof vs.note, "No preview: Q2 Pod kept the sound");
     chain_update();
+    run_drain(&vs.vol);
     vs.dirty = 1;
     long long last = mono_ms();
     while (!run_quit) {

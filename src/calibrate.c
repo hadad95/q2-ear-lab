@@ -153,6 +153,7 @@ static void finish(void) {
         cs.res.err);
     if (cs.have_prev) LOG("calibrate: within %.1f dB of the one before", calib_diff(&cs.res, &cs.prev));
     if (!calib_save(&cs.res, 1)) toast(unsaved_msg());
+    run_drain(&cs.vol); /* another press of the last answer isn't one for the result */
     cs.st = ST_RESULT, cs.sel = R_STRENGTH, cs.taken = 0, cs.dirty = 1;
 }
 
@@ -447,6 +448,7 @@ int calibrate_main(int argc, char **argv) {
     if (!run_begin("calibrate", argc, argv, &sound)) return 1;
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);
+    run_drain(&cs.vol);
     cs.dirty = 1;
     long long last = mono_ms();
     int drawn = P_OVER, boxed = 0; /* the phase and the volume box as last drawn */

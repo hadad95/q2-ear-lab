@@ -466,8 +466,7 @@ int train_main(int argc, char **argv) {
     LOG("train: %s, %s", ts.m->title, ts.m->level);
     if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
     else if (help_first(help_key(ts.m)) && next_excerpt()) run_start(), vol_init(&ts.vol);
-    for (event_t e; screen_wait(0, &e);) /* keys pressed while it loaded */
-        if (e.kind == 'v') input(&e);
+    run_drain(&ts.vol);
     ts.dirty = 1;
     long long last = mono_ms();
     while (!run_quit) {

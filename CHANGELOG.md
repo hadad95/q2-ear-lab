@@ -24,6 +24,7 @@
   - Fixed from Attune: Calibrate says so before you leave when the card couldn't save a new Strength.
   - Fixed from Attune: Calibrate no longer says **On Pod's EQ now** for a Strength you changed while Apply was still going through.
   - Fixed from Attune: when the preview stops by itself, such as when Bluetooth drops, Sliders says why at once instead of still showing the song.
+  - Fixed from Attune: keys pressed while Sliders or Calibrate opens are ignored, instead of changing a slider or closing it afterwards.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
