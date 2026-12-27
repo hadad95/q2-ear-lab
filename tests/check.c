@@ -1747,7 +1747,7 @@ static void check_help(void) {
     int pages = 1;
     for (int i = 0; i < HELP_COUNT; ++i) {
         pages &= HELP[i].n >= 1 && HELP[i].n <= HELP_PAGES && *HELP[i].title && *HELP[i].sub;
-        for (int k = 0; k < HELP[i].n; ++k) /* eight lines of about 30 characters on the screen */
+        for (int k = 0; k < HELP[i].n; ++k) /* six lines of about 40 characters on the screen */
             pages &= *HELP[i].page[k].head && strlen(HELP[i].page[k].body) <= 220;
     }
     CHECK(pages && help_find(HELP_INTRO) && help_find(HELP_INTRO)->n == 4);

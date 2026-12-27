@@ -229,7 +229,7 @@ void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
 
 void page_title(const char *title, const char *corner) {
     text_mid(VIEW_W / 2, 17, MIDDLE, title, 19 | BOLD, TEXT);
-    if (corner) text_mid(338, 17, RIGHT, corner, 13, TEXT);
+    if (corner) text_mid(318, 17, RIGHT, corner, 13, TEXT); /* clear of the glass's corner */
 }
 
 void option_card(int y, int h, int sel, const char *name, const char *val) {
