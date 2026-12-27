@@ -12,7 +12,7 @@
 #include <stdlib.h>
 
 theme_t theme = { 0x000000, 0xffffff, 0xbdbdbd, 0xdcdcdc, 0x262626, 0x4a4a4a, 0x2a2a2a, 0x161616,
-                  0x2670d2, 0xffffff, 0x2a2a2a, 0x3b3b3b, 0x2670d2, 0x4c4c4c };
+                  0x2670d2, 0xffffff, 0x2a2a2a, 0x3b3b3b, 0x2670d2, 0x4c4c4c, 0x141414 };
 
 static pix mix(pix a, pix b, double t) { /* a toward b by t */
     pix o = 0;
@@ -73,6 +73,7 @@ void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     theme.card = mix(bg, text, light ? 0.06 : theme_contrast(bg, 0) < 1.1 ? 0.165 : 0.10);
     theme.card_accent = stand_out(theme.accent, text, theme.card);
     theme.track = mix(theme.card, text, 0.16);
+    theme.veil = mix(bg, text, light ? 0.5 : 0.08);
     theme.card_sel = light ? mix(theme.card, theme.accent, 0.14) : mix(theme.card, text, 0.08);
 }
 

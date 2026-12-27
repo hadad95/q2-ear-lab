@@ -217,9 +217,9 @@ static void draw(void) {
     if (vs.options) draw_options();
     else if (vs.taken) draw_one();
     else draw_cards();
-    vol_draw(&vs.vol);
     if (vs.rest) break_draw();
-    else if (vs.toast[0]) popup(vs.toast);
+    if (vs.toast[0] && !vs.rest) popup(vs.toast);
+    else vol_draw(&vs.vol);
     screen_show();
     vs.dirty = 0;
 }
@@ -447,10 +447,12 @@ static void applied(void) {
  * change would be saved over them. */
 static int unread_main(int argc, char **argv) {
     if (!run_begin("tuning", argc, argv, 0)) return 1;
-    fill(0, 0, VIEW_W, VIEW_H, BG), header("Sliders", 0, 0);
-    note_draw(140, UNREAD_MSG " from the card. They are left as they are.");
-    footer("Return: leave"), screen_show();
-    for (long long end = mono_ms() + IDLE_MS; !run_quit && mono_ms() < end;) run_quit |= screen_returned(1000);
+    fill(0, 0, VIEW_W, VIEW_H, BG);
+    fail_page("Sliders", "Can't be opened", UNREAD_MSG " from the card. They are left as they are."), screen_show();
+    for (long long end = mono_ms() + IDLE_MS; !run_quit && mono_ms() < end;) {
+        event_t event;
+        if (screen_wait(1000, &event) && event.kind == 'k' && event.act == 'u') run_quit |= event.a == KEY_RETURN || event.a == KEY_CENTRE;
+    }
     run_end("tuning");
     return 0;
 }

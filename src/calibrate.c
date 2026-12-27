@@ -198,14 +198,6 @@ static void draw_busy(const char *what) {
     text_mid(VIEW_W / 2, VIEW_H / 2, MIDDLE, what, 17, TEXT), screen_show();
 }
 
-/* msg wrapped on a card from line y, a line each 19; where the next would go */
-static int para(int y, const char *msg) {
-    char lines[4][160];
-    int count = wrap(msg, 15, WIDE - 32, lines, 4);
-    for (int i = 0; i < count; ++i) text_mid(32, y + i * 19, LEFT, lines[i], 15, TEXT);
-    return y + count * 19;
-}
-
 static const char *done_text(char *out, size_t room) {
     snprintf(out, room, "%d%% done", (int)(session_progress(&cs.session) * 100));
     return out;
@@ -248,13 +240,8 @@ static void draw_test(void) {
     }
     progress_bar(159);
     text_mid(VIEW_W / 2, 193, MIDDLE, "How was the test?", 17, TEXT);
-    for (int i = 0; i < 3; ++i) { /* not yet: grey, still readable */
-        int x = EDGE + i * (ANSWER_W + GAP_W);
-        pix color = cs.heard ? TEXT : DIM;
-        card(x, 208, ANSWER_W, 60, 14, 0);
-        text_mid(x + ANSWER_W / 2, 229, MIDDLE, ANSWER[i], 18 | BOLD, color);
-        text_mid(x + ANSWER_W / 2, 251, MIDDLE, KEY[i], 15, color);
-    }
+    for (int i = 0; i < 3; ++i) /* not yet: grey, still readable */
+        key_card(EDGE + i * (ANSWER_W + GAP_W), 208, ANSWER_W, 60, ANSWER[i], KEY[i], cs.heard ? TEXT : DIM);
     text_mid(VIEW_W / 2, 284, MIDDLE,
              cs.heard || cs.auto_at || playing() ? "Play/Pause: hear again" : "Play/Pause: hear them", 15, TEXT);
 }
@@ -326,14 +313,6 @@ static void draw_result(void) {
     }
 }
 
-static void draw_fail(void) {
-    page_title("Calibrate", 0);
-    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
-    text_mid(32, 55, LEFT, "Couldn't start", 18 | BOLD, TEXT);
-    para(81, cs.note);
-    option_card(139, 47, 1, "Leave", 0);
-}
-
 static void draw(void) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     switch (cs.st) {
@@ -341,11 +320,11 @@ static void draw(void) {
     case ST_TEST: draw_test(); break;
     case ST_MENU: draw_menu(); break;
     case ST_RESULT: draw_result(); break;
-    default: draw_fail();
+    default: fail_page("Calibrate", "Couldn't start", cs.note);
     }
-    vol_draw(&cs.vol);
     if (cs.rest) break_draw();
-    else if (cs.toast[0]) popup(cs.toast);
+    if (cs.toast[0] && !cs.rest) popup(cs.toast);
+    else vol_draw(&cs.vol);
     screen_show();
     cs.dirty = 0;
 }

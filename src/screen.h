@@ -56,7 +56,7 @@ const char *text_fit(const char *s, int px, int w, char *out, int n);
 #include "dsp.h"
 /* The colours, from the theme's pop-ups (Q2_POPUP) when Q2 Pod gives them, else these: black,
  * white text, light greys (small grey text must stay readable on the Q2's screen), a blue accent. theme_init sets them; the rest are mixes of the background and text. */
-typedef struct { pix bg, text, dim, hint, grid, axis, sel, box, accent, on_accent, card, card_sel, card_accent, track; } theme_t;
+typedef struct { pix bg, text, dim, hint, grid, axis, sel, box, accent, on_accent, card, card_sel, card_accent, track, veil; } theme_t;
 extern theme_t theme;
 void theme_init(void); /* from Q2_POPUP; logs what it took */
 void theme_set(pix bg, pix text, pix pick, pix pick_text); /* the rest mixed from these, readable */
@@ -71,7 +71,7 @@ double theme_contrast(pix a, pix b); /* WCAG's contrast ratio, 1 to 21 */
 #define BOX (theme.box) /* a box over the screen, such as the volume's */
 #define ACCENT (theme.accent)
 #define ON_ACCENT (theme.on_accent) /* text and marks over ACCENT */
-#define CARD (theme.card)           /* a card, the selected one, and the accent on one (track: a bar's) */
+#define CARD (theme.card)           /* a card, the selected one, and the accent on one (track: a bar's; veil: what a screen is greyed with under a box) */
 #define CARD_SEL (theme.card_sel)
 #define CARD_ACCENT (theme.card_accent)
 
@@ -93,7 +93,7 @@ int wrap(const char *msg, int px, int w, char (*lines)[160], int max);
 void spin_arrows(int cx, int cy, int w, pix c);
 /* A run's note (why nothing plays), wrapped to three lines from y. */
 void note_draw(int y, const char *msg);
-/* A message in a box over the middle, framed in the accent, wrapped to three lines (\n breaks one). */
+/* A message in a box over the middle, framed in the accent, wrapped to three lines; what is before a \n in bold. */
 void popup(const char *msg);
 /* The volume, 0-100, in a box over the middle, while it changes. */
 void volume_box(int level);
@@ -126,6 +126,9 @@ void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
 #define CARDS_TOP 34
 void page_title(const char *title, const char *corner); /* corner: small, on its right; 0 none */
 void option_card(int y, int h, int sel, const char *name, const char *val); /* a wide one; val 0: none */
+void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb); /* what a key does, and the key */
+int para(int y, const char *msg); /* msg wrapped on a wide card from line y, a line each 19: where the next would go */
+void fail_page(const char *title, const char *what, const char *why); /* nothing to do but leave */
 /* The page of one value, under a graph's card 142 high: the value large, its bar, and what its ends are */
 void value_card(const char *val, const bar_t *bar, const char *low, const char *high);
 

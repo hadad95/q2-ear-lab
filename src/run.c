@@ -29,18 +29,26 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
     theme_init();
     if (!sound) return 1; /* a silent screen: the music plays on */
     /* the sound's handover and opening the output can take seconds: till then the page would still show */
-    fill(0, 0, VIEW_W, VIEW_H, BG), centred(VIEW_H / 2 - 9, "Starting\xe2\x80\xa6", 18, HINT, 300), screen_show();
+    fill(0, 0, VIEW_W, VIEW_H, BG);
+    text_mid(VIEW_W / 2, VIEW_H / 2, MIDDLE, "Starting\xe2\x80\xa6", 17, TEXT), screen_show();
     player_pause(); /* so the music waits, paused, when the sound goes back */
     *sound = has_cap("audio2") && sound_take();
     if (*sound) break_begin();
     return 1;
 }
 
-/* the break reminder's box (rest.c counts) */
+/* the break reminder (rest.c counts), over the whole screen */
 void break_draw(void) {
-    popup("20 minutes of listening.\nA few minutes' rest keeps your ears fair: tired ears score lower.");
-    fill(0, HINT_Y - 2, VIEW_W, VIEW_H - HINT_Y + 2, BG);
-    footer("Centre: go on \xc2\xb7 Return: leave");
+    char lines[2][160];
+    int half = (WIDE - 7) / 2, count = wrap("A few minutes' rest keeps your ears fair: tired ears score lower.", 15, WIDE - 48, lines, 2);
+    fill(0, 0, VIEW_W, VIEW_H, BG);
+    page_title("Time for a break", 0);
+    card(EDGE, CARDS_TOP, WIDE, 170, 14, 0);
+    text_mid(VIEW_W / 2, 78, MIDDLE, "20 minutes", 31 | BOLD, TEXT);
+    text_mid(VIEW_W / 2, 106, MIDDLE, "of listening", 17, TEXT);
+    for (int i = 0; i < count; ++i) text_mid(VIEW_W / 2, 148 + i * 20, MIDDLE, lines[i], 15, TEXT);
+    key_card(EDGE, 211, half, 78, "Go on", "Centre", TEXT);
+    key_card(EDGE + half + 7, 211, half, 78, "Leave", "Return", TEXT);
 }
 
 void run_end(const char *name) {

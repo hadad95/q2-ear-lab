@@ -59,30 +59,6 @@ void note_draw(int y, const char *msg) {
     for (int i = 0; i < n; ++i) centred(y + i * 22, lines[i], 15, HINT, 330);
 }
 
-void popup(const char *msg) {
-    /* msg's words wrapped to the box (a \n breaks a line too), three lines at most */
-    enum { PX = 17, LINE = PX + 7, W = 290, PAD = 16 };
-    char lines[3][160];
-    int n = wrap(msg, PX, W - 2 * PAD, lines, 3);
-    int h = n * LINE + 2 * PAD - 7, x = (VIEW_W - W) / 2, y = (VIEW_H - h) / 2 - 10;
-    fill(x - 2, y - 2, W + 4, h + 4, ACCENT);
-    fill(x, y, W, h, BOX);
-    for (int i = 0; i < n; ++i) centred(y + PAD + i * LINE - 2, lines[i], PX, TEXT, W - 2 * PAD + 10);
-}
-
-void volume_box(int level) {
-    char n[8];
-    int w = 250, h = 74, x = (VIEW_W - w) / 2, y = 112, bw = w - 40;
-    level = level < 0 ? 0 : level > 100 ? 100 : level;
-    fill(x - 1, y - 1, w + 2, h + 2, AXIS);
-    fill(x, y, w, h, BOX);
-    snprintf(n, sizeof n, "%d", level);
-    text_at(x + 20, y + 12, "Volume", 17, TEXT);
-    text_at(x + w - 20 - text_w(n, 20), y + 10, n, 20, TEXT);
-    fill(x + 20, y + 48, bw, 8, SEL);
-    fill(x + 20, y + 48, bw * level / 100, 8, ACCENT);
-}
-
 static int db_y(double db) {
     if (fabs(db) < 1e-3) db = 0; /* 0 dB is half a pixel: a rounding error would flip a flat line between two rows */
     db = fmax(-top_db, fmin(top_db, db));
@@ -268,4 +244,60 @@ void value_card(const char *val, const bar_t *bar, const char *low, const char *
     value_bar(44, 244, VIEW_W - 88, 6, 10, bar);
     text_mid(44, 273, LEFT, low, 16, TEXT);
     text_mid(VIEW_W - 44, 273, RIGHT, high, 16, TEXT);
+}
+
+void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb) {
+    card(x, y, w, h, 14, 0);
+    text_mid(x + w / 2, y + h / 2 - 9, MIDDLE, name, 18 | BOLD, rgb);
+    text_mid(x + w / 2, y + h / 2 + 13, MIDDLE, key, 15, rgb);
+}
+
+int para(int y, const char *msg) {
+    char lines[4][160];
+    int count = wrap(msg, 15, WIDE - 32, lines, 4);
+    for (int i = 0; i < count; ++i) text_mid(32, y + i * 19, LEFT, lines[i], 15, TEXT);
+    return y + count * 19;
+}
+
+void fail_page(const char *title, const char *what, const char *why) {
+    page_title(title, 0);
+    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
+    text_mid(32, 55, LEFT, what, 18 | BOLD, TEXT);
+    para(81, why);
+    option_card(139, 47, 1, "Leave", 0);
+}
+
+/* a box over the screen, what is under it greyed */
+static void over(int x, int y, int w, int h) {
+    for (int py = 0; py < VIEW_H; ++py)
+        for (int px = 0; px < VIEW_W; ++px) blend_px(px, py, theme.veil, 165);
+    card(x, y, w, h, 18, 1);
+}
+
+void popup(const char *msg) {
+    enum { PX = 17, LINE = 24, W = 300, PAD = 16, MAX = 3 };
+    char lines[MAX][160], head[160];
+    size_t first = strcspn(msg, "\n");
+    int bold = 0;
+    if (msg[first]) snprintf(head, sizeof head, "%.*s", (int)first, msg), bold = wrap(head, PX | BOLD, W - 2 * PAD, lines, MAX - 1);
+    int n = bold + wrap(bold ? msg + first + 1 : msg, PX, W - 2 * PAD, lines + bold, MAX - bold);
+    int h = n * LINE + 2 * PAD - 4, y = (VIEW_H - h) / 2 - 10;
+    over((VIEW_W - W) / 2, y, W, h);
+    for (int i = 0; i < n; ++i) {
+        char fit[164];
+        int px = i < bold ? PX | BOLD : PX;
+        text_mid(VIEW_W / 2, y + h / 2 + (2 * i - n + 1) * LINE / 2, MIDDLE, text_fit(lines[i], px, W - 2 * PAD + 10, fit, sizeof fit), px, TEXT);
+    }
+}
+
+void volume_box(int level) {
+    enum { W = 250, H = 74, X = (VIEW_W - W) / 2, Y = 112 };
+    char number[8];
+    level = level < 0 ? 0 : level > 100 ? 100 : level;
+    bar_t bar = { 0, 100, 0, level };
+    snprintf(number, sizeof number, "%d", level);
+    over(X, Y, W, H);
+    text_mid(X + 20, Y + 26, LEFT, "Volume", 17, TEXT);
+    text_mid(X + W - 20, Y + 26, RIGHT, number, 22 | BOLD, TEXT);
+    value_bar(X + 20, Y + 52, W - 40, 6, 0, &bar);
 }
