@@ -16,7 +16,9 @@ int out_start(out_fill_fn fill);
 void out_fade_wait(void); /* once a player has set its fade out: until it has been heard */
 void out_stop(void);      /* the thread ended and the PCM closed; nothing when it isn't open */
 int out_running(void);    /* started and not stopped yet, an output that failed included */
-void out_gain(int level); /* a 'v' datagram's: the level to apply from now on, -1 none */
+/* A 'v' datagram's: the volume, and the level to apply from now on (-1 none), unless it is for another output
+ * than the one playing */
+void out_gain(int volume, int level);
 const char *out_error(void); /* not empty once the output failed */
 /* Counts since out_start: ALSA underruns, and samples clipped at the output (a player's headroom
  * should leave none: a safety net, logged). */

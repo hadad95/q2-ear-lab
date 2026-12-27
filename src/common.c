@@ -3,6 +3,7 @@
 #include "earlab.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@
 
 #define FILE_MAX (1u << 20)
 
+volatile sig_atomic_t run_quit;
 char app_dir[256] = "/mnt/mmc/.ear-lab", tmp_dir[256] = "/tmp", card_dir[256] = "/mnt/mmc";
 
 void paths_init(const char *dir) {

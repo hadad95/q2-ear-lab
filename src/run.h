@@ -5,7 +5,7 @@
 #include "screen.h"
 #include <signal.h>
 
-extern volatile sig_atomic_t run_quit; /* a TERM (Return held) or the run's own end */
+extern volatile sig_atomic_t run_quit; /* a TERM (Return held) or the run's own end (common.c) */
 
 /* 1 when the screen is up; *sound 1 when the sound was taken too. sound 0: a silent screen, which
  * neither pauses the music nor takes the sound. */

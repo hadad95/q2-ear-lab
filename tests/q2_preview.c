@@ -10,16 +10,21 @@
  *   q2_preview OUT.raw SONG loop
  * And Calibrate's signals through the same output: the reference at REF_DBFS, the gaps silent,
  * the test band at its level; and on Bluetooth, the volume from one sound to the next.
- *   q2_preview OUT.raw tones */
+ *   q2_preview OUT.raw tones
+ * And the output itself: Mono Audio and Swap L/R as Pod has them, a switch file still empty, and an output
+ * that takes no more sound without saying so (a pipe nobody reads).
+ *   q2_preview OUT.raw output */
 #include "earlab.h"
 #include "output.h"
 #include "preview.h"
 #include "sound.h"
+#include <fcntl.h>
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 extern char device[64];
@@ -66,7 +71,8 @@ static int volume_kept(const char *out) {
     tones.ref = tone_burst(CAL_REF_HZ);
     gain_level = 60;
     if (!tones_start(&tones)) return printf("FAIL volume: didn't start: %s\n", preview_error()), 1;
-    out_gain(30);
+    out_gain(30, 30);
+    out_gain(30, -1); /* Pod went over to the jack: no level for this output, which goes on as it was */
     preview_stop();
     unlink(out);
     if (!tones_start(&tones)) return printf("FAIL volume: didn't start again: %s\n", preview_error()), 1;
@@ -82,6 +88,49 @@ static int volume_kept(const char *out) {
     int ok = fabs(got - want) < 0.3;
     printf("%s volume turned down on Bluetooth: the next sound at %.2f dB (want %.2f)\n", ok ? "ok  " : "FAIL", got, want);
     return !ok;
+}
+
+static void sides(float *lr, int frames) {
+    for (int i = 0; i < frames; ++i) lr[2 * i] = 0.25f, lr[2 * i + 1] = 0.5f;
+}
+
+static int switched(const char *out, const char *flag, int value, int size, double left, double right) {
+    char path[PATH_N];
+    short pcm[2] = { 0 };
+    snprintf(path, sizeof path, "%s/%s", tmp_dir, flag);
+    file_put(path, &value, (size_t)size, 0), unlink(out);
+    if (!out_start(sides)) return printf("FAIL output: didn't start: %s\n", out_error()), 1;
+    usleep(300000);
+    out_stop(), unlink(path);
+    FILE *file = fopen(out, "rb");
+    if (file) fseek(file, 4 * 4096, SEEK_SET), fread(pcm, 2, 2, file), fclose(file);
+    int ok = fabs(pcm[0] / 32767.0 - left) < 1e-3 && fabs(pcm[1] / 32767.0 - right) < 1e-3;
+    printf("%s output: %s %d (%d bytes): left %.3f, right %.3f (want %.3f, %.3f)\n", ok ? "ok  " : "FAIL", flag, value, size,
+           pcm[0] / 32767.0, pcm[1] / 32767.0, left, right);
+    return !ok;
+}
+
+static int stalled(const char *out) {
+    char pipe[PATH_N];
+    snprintf(pipe, sizeof pipe, "%s.pipe", out);
+    unlink(pipe), mkfifo(pipe, 0600);
+    int reader = open(pipe, O_RDONLY | O_NONBLOCK);
+    snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", pipe);
+    if (reader < 0 || !out_start(sides)) return printf("FAIL stall: didn't start: %s\n", out_error()), 1;
+    long long from = mono_ms();
+    while (!*out_error() && mono_ms() - from < 8000) usleep(50000);
+    int told = *out_error() != 0;
+    from = mono_ms(), out_stop();
+    int ms = (int)(mono_ms() - from), ok = told && ms < 3000 && !out_start(sides);
+    printf("%s output that takes no more: %s, stopped in %d ms\n", ok ? "ok  " : "FAIL", told ? "said" : "not said", ms);
+    return !ok;
+}
+
+static int output(const char *out) {
+    int bad = switched(out, "q2mono", 0, 4, 0.25, 0.5) | switched(out, "q2mono", 1, 4, 0.375, 0.375);
+    bad |= switched(out, "q2mono", 2, 4, 0.25, 0.25) | switched(out, "q2mono", 3, 4, 0.5, 0.5);
+    bad |= switched(out, "q2swap", 1, 4, 0.5, 0.25) | switched(out, "q2mono", 1, 0, 0.25, 0.5);
+    return bad | stalled(out);
 }
 
 /* the seconds of sound, or of silence, from frame *at on; *at moved past them */
@@ -139,7 +188,18 @@ int main(int argc, char **argv) {
         unlink(argv[1]);
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
         taken = 1, gain_level = -1;
-        return tones(argv[1]) | volume_kept(argv[1]);
+        int bad = tones(argv[1]); /* first: the other leaves a volume set */
+        return volume_kept(argv[1]) | bad;
+    }
+    if (argc == 3 && !strcmp(argv[2], "output")) {
+        char tmp[] = "build/output.XXXXXX"; /* the switch files' folder */
+        if (!mkdtemp(tmp)) return perror("mkdtemp"), 1;
+        paths_init("build"), snprintf(tmp_dir, sizeof tmp_dir, "%s", tmp);
+        setvbuf(stdout, 0, _IOLBF, 0); /* what is known already, should it crash */
+        snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
+        taken = 1, gain_level = -1;
+        int bad = output(argv[1]);
+        rmdir(tmp), fflush(stdout), _exit(bad); /* the stalled output's thread never ends */
     }
     if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=step ...]\n"), 2;
     for (int arg = 5; arg < argc; ++arg)

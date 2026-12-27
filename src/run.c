@@ -10,7 +10,6 @@
 #define VOL_STEP 2
 #define VOLUME_MS 1500
 
-volatile sig_atomic_t run_quit;
 static void on_term(int sig) {
     (void)sig;
     run_quit = 1;
@@ -69,7 +68,7 @@ int vol_event(vol_t *v, const event_t *e) {
     if (v->level >= 0 && e->a != v->level) v->until = mono_ms() + VOLUME_MS;
     v->level = e->a;
     if (v->start < 0) v->start = v->level;
-    out_gain(e->b);
+    out_gain(e->a, e->b);
     return 1;
 }
 

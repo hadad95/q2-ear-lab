@@ -8,6 +8,7 @@
 #include "earlab.h"
 #include "fpu.h"
 #include "pcmwrite.h"
+#include "run.h"
 #include "sound.h"
 #include <alsa/asoundlib.h>
 #include <errno.h>
@@ -20,6 +21,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define DAC "/dev/shanling_dac"
@@ -42,6 +44,9 @@ static volatile int running;
 static volatile unsigned underruns, clips;
 static volatile float gain = 1;
 static char error[96];
+static volatile unsigned beat; /* the thread's last block, in mono_ms */
+#define STALL_MS 4000 /* no block for so long: the output takes no more sound (a block is 21 ms) */
+static int stuck; /* a thread never ended: the PCM is its own till the run's end closes both */
 static int open_err; /* pcm_open's last failure, so the screen can say what to do about a busy output */
 
 static void dac_set(unsigned long req, int value) {
@@ -65,7 +70,9 @@ static volatile int *flag_map(const char *name) {
     char path[PATH_N];
     snprintf(path, sizeof path, "%s/%s", tmp_dir, name);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
+    struct stat st;
     if (fd < 0) return 0;
+    if (fstat(fd, &st) || st.st_size < (off_t)sizeof(int)) return close(fd), (volatile int *)0; /* being made */
     void *map = mmap(0, sizeof(int), PROT_READ, MAP_SHARED, fd, 0);
     close(fd);
     return map == MAP_FAILED ? 0 : map;
@@ -88,13 +95,15 @@ static void *out_thread(void *arg) {
             if (!mono) mono = flag_map("q2mono");
             if (!swap) swap = flag_map("q2swap");
         }
+        beat = (unsigned)mono_ms();
         if (block < lead) memset(lr, 0, sizeof lr);
         else fill_next(lr, OUT_PERIOD);
         float scale = gain * 32767;
         unsigned clipped = 0;
         for (int i = 0; i < OUT_PERIOD; ++i) {
             float left = lr[2 * i] * scale, rr = lr[2 * i + 1] * scale;
-            if (mono && *mono > 0) left = rr = (left + rr) / 2;
+            int mix = mono ? *mono : 0; /* Q2 Pod's Mono Audio: 1 both channels, 2 the left alone, 3 the right */
+            if (mix > 0) left = rr = mix == 2 ? left : mix == 3 ? rr : (left + rr) / 2;
             if (swap && *swap > 0) {
                 float swapped = left;
                 left = rr, rr = swapped;
@@ -113,6 +122,8 @@ static void *out_thread(void *arg) {
             break;
         }
     }
+    if (mono) munmap((void *)mono, sizeof *mono);
+    if (swap) munmap((void *)swap, sizeof *swap);
     return 0;
 }
 
@@ -144,14 +155,15 @@ static int pcm_open(void) {
     int err = 0;
     jack = !strcmp(dev, "plughw:0,0");
     setenv("LIBASOUND_THREAD_SAFE", "0", 1);
-    for (int i = 0; i < (jack ? 20 : 50) && (err = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, 0)); ++i)
+    for (int i = 0; i < (jack ? 20 : 50) && !run_quit && (err = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, 0)); ++i)
         pcm = 0, usleep(100000);
+    if (!pcm && !err) err = -EINTR; /* the run is ending */
     open_err = err;
     if (err) return LOG("output: can't open %s: %s", dev, snd_strerror(err)), err == -EBUSY ? pcm_holder(dev) : (void)0, 0;
     for (int i = 0; (err = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
                                               2, OUT_RATE, 1, 4 * OUT_PERIOD * 1000000ll / OUT_RATE)) ==
                         -EBUSY &&
-                    !jack && i < 50;
+                    !jack && !run_quit && i < 50;
          ++i)
         usleep(100000);
     if (err) return LOG("output: can't set up %s: %s", dev, snd_strerror(err)), snd_pcm_close(pcm), pcm = 0, 0;
@@ -161,9 +173,9 @@ static int pcm_open(void) {
 }
 
 int out_start(out_fill_fn fill) {
-    if (running || !taken) return 0;
+    if (running || stuck || !taken) return 0;
     *error = 0, underruns = clips = 0, fill_next = fill;
-    out_gain(gain_level);
+    gain = gain_level < 0 ? 1 : bt_gain(gain_level);
     /* busy: Q2 Pod's player still holds it, as after a queue played to its end; playing and pausing
      * a song lets it go (q2-pod's take stops a finished queue without freeing the output) */
     if (!pcm_open())
@@ -171,7 +183,7 @@ int out_start(out_fill_fn fill) {
                         open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
                                            : "Can't open the output"),
                0;
-    running = 1;
+    running = 1, beat = (unsigned)mono_ms();
     if (pthread_create(&out_th, 0, out_thread, 0)) return running = 0, out_stop(), 0;
     return 1;
 }
@@ -186,18 +198,33 @@ void out_fade_wait(void) {
 }
 
 void out_stop(void) {
-    if (running) running = 0, pthread_join(out_th, 0);
-    if (pcm) {
+    if (running) {
+        running = 0;
+        /* a write can wait for ever on an output that is gone without an error, as Bluetooth out of reach */
+        long long end = mono_ms() + STALL_MS / 2;
+        while ((stuck = pthread_tryjoin_np(out_th, 0) != 0) && mono_ms() < end) usleep(5000);
+        if (stuck) LOG("output: its last block never ended: left to the run's end");
+    }
+    if (pcm && !stuck) {
         snd_pcm_drop(pcm), snd_pcm_close(pcm), pcm = 0;
         if (jack) dac_set(DAC_MUTE, 1); /* as q2video's end: quiet till Q2 Pod takes it */
     }
 }
 
 int out_running(void) { return running; }
-void out_gain(int level) {
+/* Pod's output can change under a run, whose sound stays on the device it was given. A level for another
+ * kind of output isn't this one's: a soft volume would jump to full. (Bluetooth's own is 100 while the
+ * headset keeps the volume; a USB DAC's is always the volume shown.) */
+void out_gain(int volume, int level) {
+    if ((level < 0) != (gain_level < 0) || (!strcmp(device, "usb") && level != volume)) return;
     gain_level = level; /* the next out_start's too: Q2 Pod says a level only when it changes */
     gain = level < 0 ? 1 : bt_gain(level);
 }
-const char *out_error(void) { return error; }
+const char *out_error(void) {
+    /* signed: the thread can set beat after the time is read here, and it is then a little ahead */
+    if (running && !*error && (int)((unsigned)mono_ms() - beat) > STALL_MS)
+        snprintf(error, sizeof error, "The output stopped"), LOG("output: no block taken for %d ms", STALL_MS);
+    return error;
+}
 unsigned out_underruns(void) { return underruns; }
 unsigned out_clips(void) { return clips; }
