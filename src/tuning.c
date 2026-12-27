@@ -99,14 +99,11 @@ static int action_of(int option) { return option + (slider_of(vs.sel) < 0 && opt
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-#define EDGE 16 /* the cards' left, which the glass's corners leave free from GRAPH_Y to 296 */
-#define WIDE (VIEW_W - 2 * EDGE)
-#define GRAPH_Y 34
 #define GRAPH_H 82
 #define CARD_GAP 7
 #define CARD_W ((WIDE - CARD_GAP) / 2)
 #define CARD_H 52
-#define CARDS_Y (GRAPH_Y + GRAPH_H + CARD_GAP)
+#define CARDS_Y (CARDS_TOP + GRAPH_H + CARD_GAP)
 #define ROWS 3 /* of cards shown */
 
 /* a card's bar and value, "+1.5" or "80%"; unit: with " dB" */
@@ -154,12 +151,12 @@ static void draw_graph(int h, int which) {
     if (which == -2) weak.strength = 0;
     else if (which >= 0) values[which] = 0;
     profile_bands(&weak, values, &without, 0);
-    card(EDGE, GRAPH_Y, WIDE, h, 14, 0);
-    graph(EDGE + 10, GRAPH_Y + 8, WIDE - 20, h - 16, &preset, which == -1 ? 0 : &without, rate, vs.bypass);
+    card(EDGE, CARDS_TOP, WIDE, h, 14, 0);
+    graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, h - 16, &preset, which == -1 ? 0 : &without, rate, vs.bypass, 0, 0, 0);
     if (!*status()) return;
     text_fit(status(), 15, WIDE - 24, line, sizeof line);
-    fill(EDGE + 10, GRAPH_Y + 5, text_w(line, 15) + 6, 17, CARD);
-    text_mid(EDGE + 12, GRAPH_Y + 13, LEFT, line, 15, TEXT);
+    fill(EDGE + 10, CARDS_TOP + 5, text_w(line, 15) + 6, 17, CARD);
+    text_mid(EDGE + 12, CARDS_TOP + 13, LEFT, line, 15, TEXT);
 }
 
 /* the row of cards that card is in: two a row, and Apply in one of its own */
@@ -167,7 +164,7 @@ static int row_of(int which) { return which < vs.cards ? which / 2 : (vs.cards +
 
 static void draw_cards(void) {
     char val[32];
-    text_mid(VIEW_W / 2, 17, MIDDLE, "Sliders", 19 | BOLD, TEXT);
+    page_title("Sliders", 0);
     draw_graph(GRAPH_H, -1);
     for (int i = 0; i <= vs.cards; ++i) {
         int row = row_of(i) - vs.top, y = CARDS_Y + row * (CARD_H + CARD_GAP), which = slider_of(i);
@@ -195,30 +192,23 @@ static void draw_one(void) {
     int which = slider_of(vs.sel);
     char val[32], place[16];
     bar_t bar = card_value(which, 1, val, sizeof val);
-    text_mid(VIEW_W / 2, 17, MIDDLE, name_of(which), 19 | BOLD, TEXT);
     snprintf(place, sizeof place, "%d/%d", vs.sel + 1, vs.cards);
-    text_mid(338, 17, RIGHT, place, 13, TEXT);
+    page_title(name_of(which), place);
     draw_graph(142, which);
-    card(EDGE, 183, WIDE, 113, 18, 0);
-    text_mid(VIEW_W / 2, 208, MIDDLE, val, 31 | BOLD, TEXT);
-    value_bar(44, 244, VIEW_W - 88, 6, 10, &bar);
-    text_mid(44, 273, LEFT, which == -2 ? "None" : SLIDER[which].low, 16, TEXT);
-    text_mid(VIEW_W - 44, 273, RIGHT, which == -2 ? "Full" : SLIDER[which].high, 16, TEXT);
+    value_card(val, &bar, which == -2 ? "None" : SLIDER[which].low, which == -2 ? "Full" : SLIDER[which].high);
 }
 
 static void draw_options(void) {
     static const char *const NAME[] = { "Apply to Pod's EQ", "EQ preview", 0, "Reset all sliders", "Save to EQ folder" };
-    text_mid(VIEW_W / 2, 17, MIDDLE, "Options", 19 | BOLD, TEXT);
+    page_title("Options", 0);
     for (int i = 0; i < options_count(); ++i) {
-        int action = action_of(i), y = 35 + i * 52;
+        int action = action_of(i);
         char name[64];
         if (NAME[action]) snprintf(name, sizeof name, "%s", NAME[action]);
         else snprintf(name, sizeof name, "Reset %s", name_of(slider_of(vs.sel)));
-        card(EDGE, y, WIDE, 47, 14, i == vs.option);
-        text_mid(32, y + 23, LEFT, name, 18 | BOLD, TEXT);
-        if (action == A_COMPARE) text_mid(VIEW_W - 32, y + 23, RIGHT, vs.bypass ? "Off" : "On", 17, TEXT);
-        if (action == A_APPLY && vs.apply.state == EQ_WAITING)
-            text_mid(VIEW_W - 32, y + 23, RIGHT, "Applying\xe2\x80\xa6", 17, TEXT);
+        option_card(35 + i * 52, 47, i == vs.option, name,
+                    action == A_COMPARE ? vs.bypass ? "Off" : "On"
+                    : action == A_APPLY && vs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : 0);
     }
 }
 

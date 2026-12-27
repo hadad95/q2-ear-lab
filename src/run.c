@@ -108,7 +108,7 @@ void vol_draw(const vol_t *vol) {
 
 void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol) {
     fill(0, ROW_Y - 4, VIEW_W, HINT_Y - ROW_Y + 2, BG);
-    for (int i = 0; i < count; ++i) list_row(ROW_Y + i * ROW_H, i == sel, 0, rows[i], 0, 0);
+    for (int i = 0; i < count; ++i) list_row(ROW_Y + i * ROW_H, i == sel, rows[i]);
     if (vol->level >= 0) centred(ROW_Y + count * ROW_H + 12, "< and >: volume", 15, HINT, 290);
 }
 

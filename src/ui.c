@@ -146,24 +146,12 @@ void db_text(double v, char *out, size_t n) {
         snprintf(out, n, "%s%.1f dB", v > 0 ? "+" : "\xe2\x88\x92", fabs(v));
 }
 
-void list_row(int y, int sel, int taken, const char *name, const char *val, const bar_t *b) {
+void list_row(int y, int sel, const char *name) {
     /* one margin for every row, the corners' at the last row's foot */
-    int mid = y + ROW_H / 2, left = 10 + inset(ROW_Y + VISIBLE * ROW_H - 4), right = VIEW_W - left;
+    int left = 10 + inset(ROW_Y + VISIBLE * ROW_H - 4), right = VIEW_W - left;
     char fit[128];
-    pix fg = taken ? ON_ACCENT : TEXT;
-    if (sel) fill(left - 6, y + 1, right - left + 12, ROW_H - 2, taken ? ACCENT : SEL);
-    if (b) {
-        int bx = 180, bw = right - 72 - bx; /* the bar, then the value */
-        int zx = bx + (int)lround((b->zero - b->lo) / (b->hi - b->lo) * bw);
-        int vx = bx + (int)lround((b->v - b->lo) / (b->hi - b->lo) * bw);
-        fill(bx, mid, bw, 1, taken ? ON_ACCENT : AXIS);
-        fill(zx, mid - 4, 1, 9, taken ? ON_ACCENT : DIM);
-        fill(vx < zx ? vx : zx, mid - 2, abs(vx - zx) + 1, 4, taken ? ON_ACCENT : ACCENT);
-        fill(vx - 1, mid - 6, 3, 13, fg);
-        text_at(left, y + 6, text_fit(name, 15, bx - 10 - left, fit, sizeof fit), 15, fg);
-    } else
-        text_at(left, y + 6, text_fit(name, 15, right - left - 90, fit, sizeof fit), 15, fg);
-    if (val) text_at(right - text_w(val, 15), y + 6, val, 15, taken ? ON_ACCENT : HINT);
+    if (sel) fill(left - 6, y + 1, right - left + 12, ROW_H - 2, SEL);
+    text_at(left, y + 6, text_fit(name, 15, right - left, fit, sizeof fit), 15, TEXT);
 }
 
 /* ---- Cards ---------------------------------------------------------------------------------- */
@@ -216,7 +204,8 @@ static void trace(int x, const float *y, int w, float half, pix rgb, int strengt
 }
 
 #define GRAPH_DB 9.0
-void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey) {
+void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey,
+           const double *f, const double *db_at, int n) {
     static const double F[] = { 100, 1000, 10000 };
     static const char *const L[] = { "100", "1k", "10k" };
     double hz[VIEW_W], db[2][VIEW_W], peak = 0;
@@ -226,6 +215,7 @@ void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *withou
     preset_response(p, rate, hz, db[0], w);
     if (without) preset_response(without, rate, hz, db[1], w);
     for (int i = 0; i < w; ++i) peak = fmax(peak, fmax(fabs(db[0][i]), without ? fabs(db[1][i]) : 0));
+    for (int i = 0; i < n; ++i) peak = fmax(peak, fabs(db_at[i]));
     double top = GRAPH_DB * fmax(1, ceil(peak / GRAPH_DB - 0.01)), mid = y + h / 2.0, scale = h / 2.0 / top;
     for (int k = -1; k <= 1; ++k) line_over(x, (int)lround(mid - k * top * 2 / 3 * scale), w, 1, k ? CARD_LINE : CARD_MID);
     for (int i = 0; i < 3; ++i) {
@@ -248,6 +238,8 @@ void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *withou
         for (int py = from; py <= to && !grey; ++py) blend_px(x + i, py, CARD_ACCENT, 70);
     }
     trace(x, line, w, 1.25f, grey ? DIM : CARD_ACCENT, 255);
+    for (int i = 0; i < n; ++i)
+        round_rect((float)(x + log10(f[i] / 20) / 3 * (w - 1)) - 2.5f, (float)(mid - db_at[i] * scale) - 2.5f, 6, 6, 3, TEXT);
 }
 
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
@@ -257,4 +249,23 @@ void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
     if (fabsf(at - zero) > 1) round_rect(fminf(at, zero), top, fabsf(at - zero), (float)thick, (float)thick / 2, CARD_ACCENT);
     if (b->zero > b->lo) line_over((int)zero, cy - thick / 2 - 3, 2, thick + 6, 128);
     if (knob) round_rect(at - (float)knob, (float)(cy - knob), 2 * (float)knob, 2 * (float)knob, (float)knob, TEXT);
+}
+
+void page_title(const char *title, const char *corner) {
+    text_mid(VIEW_W / 2, 17, MIDDLE, title, 19 | BOLD, TEXT);
+    if (corner) text_mid(338, 17, RIGHT, corner, 13, TEXT);
+}
+
+void option_card(int y, int h, int sel, const char *name, const char *val) {
+    card(EDGE, y, WIDE, h, 14, sel);
+    text_mid(32, y + h / 2, LEFT, name, 18 | BOLD, TEXT);
+    if (val) text_mid(VIEW_W - 32, y + h / 2, RIGHT, val, 17, TEXT);
+}
+
+void value_card(const char *val, const bar_t *bar, const char *low, const char *high) {
+    card(EDGE, 183, WIDE, 113, 18, 0);
+    text_mid(VIEW_W / 2, 208, MIDDLE, val, 31 | BOLD, TEXT);
+    value_bar(44, 244, VIEW_W - 88, 6, 10, bar);
+    text_mid(44, 273, LEFT, low, 16, TEXT);
+    text_mid(VIEW_W - 44, 273, RIGHT, high, 16, TEXT);
 }

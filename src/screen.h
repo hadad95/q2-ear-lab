@@ -104,23 +104,29 @@ void curve(const preset_t *p, double rate, int grey, const double *f, const doub
 void curve_over(const preset_t *p, int grey);
 /* "+1.5 dB", "-2.0 dB" (a real minus), "0 dB" */
 void db_text(double v, char *out, size_t n);
-/* A list row at y: its name, and on the right val; with a bar from lo to hi, its zero at zero
- * and its knob at v, when bar. sel: highlighted; taken: being adjusted. */
-typedef struct {
-    double lo, hi, zero, v;
-} bar_t;
-void list_row(int y, int sel, int taken, const char *name, const char *val, const bar_t *bar);
+void list_row(int y, int sel, const char *name); /* a menu's */
 
-/* The screens made of cards (tuning.c) */
+/* The screens made of cards (tuning.c, calibrate.c) */
+typedef struct {
+    double lo, hi, zero, v; /* a bar from lo to hi, filled from zero to v */
+} bar_t;
 enum { LEFT, MIDDLE, RIGHT };
 /* s on the line whose middle is cy: its left end, middle or right end at x */
 void text_mid(int x, int cy, int align, const char *s, int px, pix rgb);
 void round_rect(float x, float y, float w, float h, float r, pix rgb); /* its edge smooth */
 void card(int x, int y, int w, int h, int r, int sel);                /* sel: lighter, outlined in the accent */
 /* p's response on a card, from 20 Hz to 20 kHz, +-9 dB or as many times that as it takes, in the accent or grey;
- * without, when not 0, is another as a thin line behind it. */
-void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey);
-/* A bar round cy, thick high, its value filled from its zero; a knob on it of that radius, 0 none */
+ * without, when not 0, is another as a thin line behind it; n dots at f Hz and db. */
+void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey,
+           const double *f, const double *db, int n);
+/* A bar round cy, thick high; a knob on it of that radius, 0 none */
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
+#define EDGE 16 /* the cards' left, which the glass's corners leave free from CARDS_TOP to 296 */
+#define WIDE (VIEW_W - 2 * EDGE)
+#define CARDS_TOP 34
+void page_title(const char *title, const char *corner); /* corner: small, on its right; 0 none */
+void option_card(int y, int h, int sel, const char *name, const char *val); /* a wide one; val 0: none */
+/* The page of one value, under a graph's card 142 high: the value large, its bar, and what its ends are */
+void value_card(const char *val, const bar_t *bar, const char *low, const char *high);
 
 #endif

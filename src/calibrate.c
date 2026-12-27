@@ -72,7 +72,7 @@ static const char *unsaved_msg(void) {
 
 /* ---- The sound ----------------------------------------------------------------------------- */
 
-static void input(const event_t *event);
+static void draw_busy(const char *what);
 
 /* No more tones. Pod gets the sound back as the run ends (run_end), not before: from then on < and > are its
  * player's, and one more press of the last answer would skip a track. */
@@ -107,7 +107,7 @@ static void sound_lost(void) {
 /* Resume: 1 when there is sound, tried again when it was lost */
 static int sound_again(void) {
     if (cs.sounding) return 1;
-    fill(0, 0, VIEW_W, VIEW_H, BG), header("Calibrate", "Starting\xe2\x80\xa6", 0), screen_show();
+    draw_busy("Starting\xe2\x80\xa6");
     cs.sounding = tones_start(&tones);
     run_drain(&cs.vol);
     if (!cs.sounding) toast(*preview_error() ? preview_error() : "The sound couldn't start");
@@ -193,117 +193,145 @@ static void finish(void) {
 
 /* ---- Drawing ------------------------------------------------------------------------------- */
 
-static void para(int y, const char *const *lines, int count, int px, pix rgb) {
-    for (int i = 0; i < count; ++i) centred(y + i * (px + 6), lines[i], px, rgb, 340);
+static void draw_busy(const char *what) {
+    fill(0, 0, VIEW_W, VIEW_H, BG), page_title("Calibrate", 0);
+    text_mid(VIEW_W / 2, VIEW_H / 2, MIDDLE, what, 17, TEXT), screen_show();
 }
 
-static void light(int x, int y, const char *label, int on) {
-    int width = 140;
-    fill(x, y, width, 40, on ? ACCENT : SEL);
-    text_at(x + (width - text_w(label, 18)) / 2, y + 10, label, 18, on ? ON_ACCENT : HINT);
+/* msg wrapped on a card from line y, a line each 19; where the next would go */
+static int para(int y, const char *msg) {
+    char lines[4][160];
+    int count = wrap(msg, 15, WIDE - 32, lines, 4);
+    for (int i = 0; i < count; ++i) text_mid(32, y + i * 19, LEFT, lines[i], 15, TEXT);
+    return y + count * 19;
+}
+
+static const char *done_text(char *out, size_t room) {
+    snprintf(out, room, "%d%% done", (int)(session_progress(&cs.session) * 100));
+    return out;
+}
+
+static void progress_bar(int cy) {
+    bar_t bar = { 0, 1, 0, session_progress(&cs.session) };
+    value_bar(44, cy, VIEW_W - 88, 4, 0, &bar);
 }
 
 static void draw_intro(void) {
-    static const char *const WHAT[] = {
-        "A listening test for the IEMs you're wearing.",
-        "You hear a reference and a test sound: say if",
-        "the test was louder, quieter or the same. 5 min.",
-    };
-    static const char *const HOW[] = {
-        "Sit somewhere quiet, IEMs seated as usual.",
-        "Play the reference and set a comfortable",
-        "volume with < and >. Not a hearing test.",
-    };
-    char forwho[PROFILE_NAME + 16];
-    snprintf(forwho, sizeof forwho, "For %s", cs.profile.name);
-    header("Calibrate", forwho, 0);
-    para(48, WHAT, 3, 16, TEXT);
-    para(118, HOW, 3, 16, HINT);
-    if (cs.sounding) {
-        int on = in_phase(P_REF);
-        list_row(196, cs.sel == I_REF, on, "Play the reference", on ? "Playing" : "", 0);
-        list_row(196 + ROW_H, cs.sel == I_START, 0, "Start the test", "", 0);
-        if (cs.left_off) {
-            char done[24];
-            snprintf(done, sizeof done, "%d%% done", (int)(session_progress(&cs.session) * 100));
-            list_row(196 + 2 * ROW_H, cs.sel == I_GO_ON, 0, "Go on with the last test", done, 0);
-        }
-    }
-    footer(cs.sounding ? "Play: reference \xc2\xb7 < >: volume \xc2\xb7 Return: leave" : "Return: leave");
-}
-
-static void option(int x, int width, const char *key, const char *label) {
-    pix color = cs.heard ? TEXT : DIM; /* not yet: grey, still readable */
-    text_at(x + (width - text_w(label, 17)) / 2, 206, label, 17, color);
-    text_at(x + (width - text_w(key, 15)) / 2, 228, key, 15, cs.heard ? HINT : DIM);
+    char text[PROFILE_NAME + 16], fit[PROFILE_NAME + 24], done[24];
+    int rows = INTRO - !cs.left_off, top = 297 - rows * 49;
+    page_title("Calibrate", 0);
+    card(EDGE, CARDS_TOP, WIDE, top - 6 - CARDS_TOP, 14, 0);
+    snprintf(text, sizeof text, "For %s", cs.profile.name);
+    int y = cs.left_off ? 48 : 58, gap = cs.left_off ? 1 : 10;
+    text_mid(32, y, LEFT, text_fit(text, 17 | BOLD, WIDE - 32, fit, sizeof fit), 17 | BOLD, TEXT);
+    y = para(y + 22 + gap, "Say if the second sound is louder, quieter or the same as the first. About 5 minutes.");
+    para(y + gap, "Somewhere quiet, use < and > for a comfortable volume. It's not a hearing test.");
+    option_card(top, 43, cs.sel == I_REF, "Play the reference", in_phase(P_REF) ? "Playing" : 0);
+    option_card(top + 49, 43, cs.sel == I_START, "Start the test", 0);
+    if (cs.left_off) option_card(top + 98, 43, cs.sel == I_GO_ON, "Go on with the last test", done_text(done, sizeof done));
 }
 
 static void draw_test(void) {
-    char sub[64], vs[64];
+    static const char *const ANSWER[] = { "Quieter", "Same", "Louder" }, *const KEY[] = { "<", "Centre", ">" };
+    enum { SOUND_W = 136, ANSWER_W = 109, GAP_W = 8 };
+    char text[64];
     const cmp_t *pair = &CAL_CMP[cs.session.cur];
-    snprintf(sub, sizeof sub, "%d%% done", (int)(session_progress(&cs.session) * 100));
-    header("Calibrate", sub, 0);
-    centred(48, CAL_NAME[pair->test], 30, TEXT, 300);
-    snprintf(vs, sizeof vs, "against %s", pair->against < 0 ? "1 kHz" : CAL_NAME[pair->against]);
-    centred(84, vs, 15, HINT, 300);
-    light(VIEW_W / 2 - 148, 108, "Reference", in_phase(P_REF));
-    light(VIEW_W / 2 + 8, 108, "Test", in_phase(P_TEST));
-    centred(162, "How was the test?", 17, TEXT, 300);
-    option(40, 100, "<", "Quieter");
-    option(VIEW_W / 2 - 50, 100, "Centre", "Same");
-    option(VIEW_W - 140, 100, ">", "Louder");
-    int x0 = 60, width = VIEW_W - 120;
-    fill(x0, 258, width, 5, SEL);
-    fill(x0, 258, (int)(width * session_progress(&cs.session)), 5, ACCENT);
-    footer(cs.heard || cs.auto_at || playing() ? "Play: again \xc2\xb7 Return: menu" : "Play: hear them \xc2\xb7 Return: menu");
+    page_title("Calibrate", done_text(text, sizeof text));
+    card(EDGE, CARDS_TOP, WIDE, 142, 14, 0);
+    text_mid(VIEW_W / 2, 58, MIDDLE, CAL_NAME[pair->test], 31 | BOLD, TEXT);
+    snprintf(text, sizeof text, "against %s", pair->against < 0 ? "1 kHz" : CAL_NAME[pair->against]);
+    text_mid(VIEW_W / 2, 84, MIDDLE, text, 15, TEXT);
+    for (int i = 0; i < 2; ++i) {
+        int on = in_phase(i ? P_TEST : P_REF), x = VIEW_W / 2 + (i ? 7 : -7 - SOUND_W);
+        round_rect((float)x, 101, SOUND_W, 38, 19, on ? ACCENT : theme.track);
+        text_mid(x + SOUND_W / 2, 120, MIDDLE, i ? "Test" : "Reference", 17 | BOLD, on ? ON_ACCENT : TEXT);
+    }
+    progress_bar(159);
+    text_mid(VIEW_W / 2, 193, MIDDLE, "How was the test?", 17, TEXT);
+    for (int i = 0; i < 3; ++i) { /* not yet: grey, still readable */
+        int x = EDGE + i * (ANSWER_W + GAP_W);
+        pix color = cs.heard ? TEXT : DIM;
+        card(x, 208, ANSWER_W, 60, 14, 0);
+        text_mid(x + ANSWER_W / 2, 229, MIDDLE, ANSWER[i], 18 | BOLD, color);
+        text_mid(x + ANSWER_W / 2, 251, MIDDLE, KEY[i], 15, color);
+    }
+    text_mid(VIEW_W / 2, 284, MIDDLE,
+             cs.heard || cs.auto_at || playing() ? "Play/Pause: hear again" : "Play/Pause: hear them", 15, TEXT);
 }
 
 static void draw_menu(void) {
     static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
-    header("Calibrate", cs.sounding ? "Paused" : cs.note, !cs.sounding);
-    for (int i = 0; i < MENU; ++i) list_row(ROW_Y - 40 + i * ROW_H, i == cs.sel, 0, NAME[i], 0, 0);
-    if (cs.sounding && cs.vol.level >= 0) centred(ROW_Y - 40 + MENU * ROW_H + 12, "< and >: volume", 15, HINT, 290);
-    footer("Centre: choose \xc2\xb7 Return: resume");
+    char done[24], fit[sizeof cs.note + 4];
+    page_title("Calibrate", 0);
+    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
+    text_mid(44, 55, LEFT, cs.sounding ? "Paused" : "No sound", 18 | BOLD, TEXT);
+    text_mid(VIEW_W - 44, 55, RIGHT, done_text(done, sizeof done), 15, TEXT);
+    progress_bar(82);
+    if (!cs.sounding) text_mid(44, 109, LEFT, text_fit(cs.note, 15, VIEW_W - 88, fit, sizeof fit), 15, TEXT);
+    else if (cs.vol.level >= 0) text_mid(44, 109, LEFT, "< and >: volume", 15, TEXT);
+    for (int i = 0; i < MENU; ++i) option_card(139 + i * 53, 47, i == cs.sel, NAME[i], 0);
 }
 
-static void draw_result(void) {
-    char sub[96], val[16];
-    preset_t preset = { 0 };
-    double hz[CAL_BANDS], db[CAL_BANDS];
+/* What there is to know of the result, one line: not on the card, or what it is worth */
+static void result_text(char *out, size_t room) {
     int left = __builtin_popcount(cs.res.unheard);
-    if (left == CAL_BANDS)
-        snprintf(sub, sizeof sub, "No differences heard: nothing to correct");
-    else if (left > 3)
-        snprintf(sub, sizeof sub, "%d bands not judged: left as they are", left);
+    if (!cs.discarded && (!cs.res.saved || (cs.strength_changed && !cs.taken))) snprintf(out, room, "%s", unsaved_msg());
+    else if (left == CAL_BANDS) snprintf(out, room, "No differences heard: nothing to correct");
+    else if (left > 3) snprintf(out, room, "%d bands not judged: left as they are", left);
     else if (left) { /* "12.5 kHz not judged: left as it is"; with more, their names */
         size_t len = 0;
         for (int i = 0; i < CAL_BANDS; ++i)
             if (cs.res.unheard >> i & 1)
-                len += (size_t)snprintf(sub + len, sizeof sub - len, "%s%.*s", len ? ", " : "",
+                len += (size_t)snprintf(out + len, room - len, "%s%.*s", len ? ", " : "",
                                       (int)strcspn(CAL_NAME[i], " "), CAL_NAME[i]);
-        snprintf(sub + len, sizeof sub - len, " kHz not judged: left as %s", left > 1 ? "they are" : "it is");
-    } else if (cs.have_prev)
-        snprintf(sub, sizeof sub, "Within %.1f dB of the calibration before", calib_diff(&cs.res, &cs.prev));
-    else
-        snprintf(sub, sizeof sub, "%s", cs.was_reset ? "No calibration was in use" : "Your first calibration");
-    header("Calibrated", sub, 0);
+        snprintf(out + len, room - len, " kHz not judged: left as %s", left > 1 ? "they are" : "it is");
+    } else if (cs.have_prev) snprintf(out, room, "Within %.1f dB of the calibration before", calib_diff(&cs.res, &cs.prev));
+    else snprintf(out, room, "%s", cs.was_reset ? "No calibration was in use" : "Your first calibration");
+}
+
+static void draw_result(void) {
+    char text[96], fit[100], val[16];
+    preset_t preset = { 0 };
+    double hz[CAL_BANDS], db[CAL_BANDS];
+    bar_t bar = { 0, 100, 0, cs.res.strength };
+    int half = (WIDE - 7) / 2;
     calib_bands(&cs.res, cs.res.strength, &preset, 0);
     for (int i = 0; i < CAL_BANDS; ++i) hz[i] = CAL_FC[i], db[i] = cs.res.corr[i] * cs.res.strength / 100;
-    curve(&preset, 48000, 0, hz, db, CAL_BANDS);
-    bar_t bar = { 0, 100, 0, cs.res.strength };
     snprintf(val, sizeof val, "%d%%", cs.res.strength);
-    list_row(ROW_Y, cs.sel == R_STRENGTH, cs.taken, "Strength", val, &bar);
-    list_row(ROW_Y + R_APPLY * ROW_H, cs.sel == R_APPLY, 0, "Apply to Pod's EQ",
-             cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : 0, 0);
-    list_row(ROW_Y + R_DONE * ROW_H, cs.sel == R_DONE, 0, "Done", 0, 0);
-    list_row(ROW_Y + R_DISCARD * ROW_H, cs.sel == R_DISCARD, 0, "Discard this calibration", 0, 0);
-    static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
-    static const char *const MAYBE[] = { "Saved. Q2 Pod didn't answer Apply:", "apply again to be sure." };
-    static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
-    const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
-    if (cs.discarded) return footer("Return: leave");
-    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.on_pod == cs.res.strength ? ON : cs.maybe_on_pod && cs.on_pod < 0 ? MAYBE : SAVED, 2, 15, HINT);
-    footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
+    if (cs.taken) { /* the Strength's own page, as in Sliders */
+        page_title("Strength", 0);
+        card(EDGE, CARDS_TOP, WIDE, 142, 14, 0);
+        graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, 126, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
+        value_card(val, &bar, "None", "Full");
+        return;
+    }
+    page_title("Calibrated", 0);
+    card(EDGE, CARDS_TOP, WIDE, 114, 14, 0);
+    result_text(text, sizeof text);
+    text_mid(EDGE + 12, CARDS_TOP + 14, LEFT, text_fit(text, 15, WIDE - 24, fit, sizeof fit), 15, TEXT);
+    graph(EDGE + 10, CARDS_TOP + 27, WIDE - 20, 80, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
+    card(EDGE, 154, WIDE, 44, 14, cs.sel == R_STRENGTH);
+    text_mid(32, 168, LEFT, "Strength", 15, TEXT);
+    text_mid(VIEW_W - 32, 168, RIGHT, val, 17 | BOLD, TEXT);
+    value_bar(32, 187, VIEW_W - 64, 4, 0, &bar);
+    option_card(204, 40, cs.sel == R_APPLY, "Apply to Pod's EQ",
+                cs.discarded ? 0
+                : cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6"
+                : cs.on_pod == cs.res.strength ? "Applied"
+                : cs.maybe_on_pod && cs.on_pod < 0 ? "No answer" : "Not applied");
+    for (int i = 0; i < 2; ++i) {
+        int x = EDGE + i * (half + 7);
+        card(x, 250, half, 40, 14, cs.sel == (i ? R_DISCARD : R_DONE));
+        text_mid(x + half / 2, 270, MIDDLE, i ? "Discard" : "Done", 18 | BOLD, TEXT);
+    }
+}
+
+static void draw_fail(void) {
+    page_title("Calibrate", 0);
+    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
+    text_mid(32, 55, LEFT, "Couldn't start", 18 | BOLD, TEXT);
+    para(81, cs.note);
+    option_card(139, 47, 1, "Leave", 0);
 }
 
 static void draw(void) {
@@ -313,7 +341,7 @@ static void draw(void) {
     case ST_TEST: draw_test(); break;
     case ST_MENU: draw_menu(); break;
     case ST_RESULT: draw_result(); break;
-    default: header("Calibrate", 0, 0), note_draw(150, cs.note), footer("Return: leave");
+    default: draw_fail();
     }
     vol_draw(&cs.vol);
     if (cs.rest) break_draw();
@@ -403,7 +431,7 @@ static void centre(void) {
             LOG("calibrate: not started: %s", write_error());
             break;
         }
-        fill(0, 0, VIEW_W, VIEW_H, BG), header("Calibrate", "Preparing\xe2\x80\xa6", 0), screen_show();
+        draw_busy("Preparing\xe2\x80\xa6");
         if (!bands_make()) {
             snprintf(cs.note, sizeof cs.note, "Out of memory"), cs.st = ST_FAIL, sound_end();
             break;
@@ -431,6 +459,9 @@ static void centre(void) {
             leave_result();
         else
             discard();
+        break;
+    case ST_FAIL:
+        run_quit = 1;
         break;
     }
     cs.dirty = 1;

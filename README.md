@@ -20,7 +20,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 10 kHz against 1 kHz, 21% done, with the Quieter, Same and Louder answers"></td>
+    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 8 kHz against 6.3 kHz, 50% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
   </tr>
 </table>
 
@@ -131,7 +131,7 @@ About 5 minutes. Sit somewhere quiet, with your IEMs seated as usual. It's a lou
    A test left halfway can go on the next time you open Calibrate, until the Q2 restarts.
 
    Judge only loudness, not pitch or sharpness. Each comparison starts with a clear difference, then closes in from both sides, so *Same* is a useful answer: it shows where you stop hearing one.
-3. **Result:** the correction's curve and its **Strength** (0–100%: 50% the first time, then as you last set it). A band you couldn't hear or judge is left as it is, and named at the top (more than three are only counted). The calibration is saved, but isn't on Pod's EQ until you apply it. *Discard this calibration* brings back the one before.
+3. **Result:** the correction's curve and its **Strength** (0–100%: 50% the first time, then as you last set it). A band you couldn't hear or judge is left as it is, and named at the top (more than three are only counted). The calibration is saved, but isn't on Pod's EQ until you apply it: **Apply to Pod's EQ** says *Not applied* until then. Centre on **Strength** opens it on a page of its own, where the wheel sets it. **Discard** brings back the calibration before.
 
 How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there because many people can barely hear 16 kHz, and a tone that faint always seems quieter. Most pairs are neighbouring bands, which are easy to judge; 2, 4, 8 and 10 kHz are also compared with a 1 kHz reference, so errors can't add up along the chain. Each pair runs its own adaptive staircase, and all 12 results are solved together by least squares, so one misjudged pair is outvoted. The tones are sines with a gentle warble and a trace of narrow-band noise: steady and easy to judge, yet no single narrow dip in your IEMs decides a band. The correction is fitted with at most 8 peaking filters, boosts halved and capped at ±6 dB.
 
