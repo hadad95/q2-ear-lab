@@ -55,5 +55,5 @@ int break_due(void) {
 }
 
 void break_end(void) {
-    if (brk_start) brk_last = now_s(), brk_save();
+    if (brk_start) brk_save(); /* brk_last as last heard: the silence before leaving is part of the pause */
 }

@@ -1537,6 +1537,23 @@ static void check_rest(void) {
     AT(3 * BREAK_AFTER_S + 60 + 2 * BREAK_GAP_S), break_begin();
     AT(4 * BREAK_AFTER_S), break_tick();
     CHECK(!break_due());
+    /* 15 minutes, a pause of 6 before leaving, and a new run at once: the pause was silent, so the count
+     * starts again there too */
+    unlink(path);
+    AT(0), break_begin();
+    for (int s = 60; s <= 900; s += 60) AT(s), break_tick();
+    AT(900 + BREAK_GAP_S + 60), break_end();
+    AT(900 + BREAK_GAP_S + 70), break_begin();
+    AT(BREAK_AFTER_S + 90), break_tick();
+    CHECK(!break_due());
+    /* and one of 4 minutes, half before leaving and half after, doesn't */
+    unlink(path);
+    AT(0), break_begin();
+    for (int s = 60; s <= 900; s += 60) AT(s), break_tick();
+    AT(900 + 120), break_end();
+    AT(900 + 240), break_begin(), break_tick();
+    AT(BREAK_AFTER_S + 60), break_tick();
+    CHECK(break_due());
 #undef AT
     unsetenv("EARLAB_CLOCK_S");
 }
