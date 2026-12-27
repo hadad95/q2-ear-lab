@@ -132,13 +132,13 @@ build/previews/tone96.flac: build/previews/tone.flac
 build/previews/tone.wv: build/previews/tone.flac
 	ffmpeg -v error -y -i $< -c:a wavpack -sample_fmt s16p -frame_size 50000 $@
 # The parts of the songs that change: 4 s of the tone, without the encoder's silent start, so that
-# it sounds across the join. Mono plays 3 dB lower as stereo: its part is sqrt(2) times as loud.
+# it sounds across the join.
 PART = @mkdir -p build/previews; ffmpeg -v error -f lavfi -i "aevalsrc=$(1)*sin(2*PI*1000*t):s=$(2):d=4.1:c=$(3)" \
        -b:a 320k -f mp3 - | ffmpeg -v error -y -ss 0.1 -i - -c copy -id3v2_version 0 -write_xing 0 $@
 build/previews/part-st.mp3:
 	$(call PART,0.2511886,44100,stereo)
 build/previews/part-mo.mp3:
-	$(call PART,0.3552344,44100,mono)
+	$(call PART,0.2511886,44100,mono)
 build/previews/part-st48.mp3:
 	$(call PART,0.2511886,48000,stereo)
 build/previews/tomo.mp3: build/previews/part-st.mp3 build/previews/part-mo.mp3

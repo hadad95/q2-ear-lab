@@ -4,7 +4,9 @@
  * own libraries, resampled by libswresample), and the output's thread takes a block at a time from
  * the ring and filters it. */
 #include "preview.h"
+#include "ab.h"
 #include "earlab.h"
+#include "excerpt.h"
 #include "fpu.h"
 #include "output.h"
 #include <libavcodec/avcodec.h>
@@ -17,7 +19,7 @@
 #include <string.h>
 #include <time.h>
 
-_Static_assert(PREVIEW_RATE == OUT_RATE && TONE_RATE == OUT_RATE, "both play at the output's rate");
+_Static_assert(PREVIEW_RATE == OUT_RATE && TONE_RATE == OUT_RATE && AB_RATE == OUT_RATE, "both play at the output's rate");
 
 #define SWR_ROOM 16384              /* samples one swr_convert() call may give */
 #define UNREAD_MAX 10               /* seconds of a song passed over as unreadable, before it starts again */
@@ -170,9 +172,7 @@ static void *decode_thread(void *arg) {
             if (!swr || layout != in_layout || fr->format != in_fmt || fr->sample_rate != in_rate) {
                 if (swr) LOG("preview: now %d Hz, %d ch", fr->sample_rate, fr->channels);
                 swr_free(&swr);
-                swr = swr_alloc_set_opts(0, AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLT, PREVIEW_RATE,
-                                         layout, fr->format, fr->sample_rate, 0, 0);
-                if (!swr || swr_init(swr) < 0) {
+                if (!(swr = excerpt_resampler(layout, fr->format, fr->sample_rate))) {
                     error = "Can't resample this song";
                     goto done;
                 }

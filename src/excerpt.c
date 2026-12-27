@@ -19,6 +19,15 @@ void excerpt_free(excerpt_t *e) {
     e->lr = 0, e->frames = 0;
 }
 
+struct SwrContext *excerpt_resampler(int64_t layout, int format, int rate) {
+    static const double BOTH[] = { 1, 1 };
+    SwrContext *swr = swr_alloc_set_opts(0, AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLT, AB_RATE, layout, format, rate, 0, 0);
+    if (swr && ((av_get_channel_layout_nb_channels((uint64_t)layout) == 1 && swr_set_matrix(swr, BOTH, 1) < 0) ||
+                swr_init(swr) < 0))
+        swr_free(&swr);
+    return swr;
+}
+
 static void put(excerpt_t *e, int want, const float *x, int n) {
     for (int i = 0; i < n && e->frames < want; ++i, ++e->frames)
         for (int ch = 0; ch < 2; ++ch) {
@@ -107,9 +116,7 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
                 layout = av_get_default_channel_layout(fr->channels);
             if (!swr || layout != in_layout || fr->format != in_fmt || fr->sample_rate != in_rate) {
                 swr_free(&swr);
-                swr = swr_alloc_set_opts(0, AV_CH_LAYOUT_STEREO, AV_SAMPLE_FMT_FLT, AB_RATE, layout, fr->format,
-                                         fr->sample_rate, 0, 0);
-                if (!swr || swr_init(swr) < 0) {
+                if (!(swr = excerpt_resampler(layout, fr->format, fr->sample_rate))) {
                     snprintf(why, wn, "can't resample it");
                     goto done;
                 }

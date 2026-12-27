@@ -4,6 +4,7 @@
 #define EXCERPT_H
 #include "earlab.h"
 #include <signal.h>
+#include <stdint.h>
 
 #define EXCERPT_S 20.0
 #define EXCERPT_MIN_SONG_S (EXCERPT_S + 10) /* a shorter song can't give an excerpt clear of its ends */
@@ -21,5 +22,9 @@ typedef struct {
  * *stop is set. */
 int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, excerpt_t *e, volatile sig_atomic_t *stop, char *why, size_t n);
 void excerpt_free(excerpt_t *e);
+
+/* To 48 kHz stereo float, for sound of that channel layout, sample format and rate; 0 when it can't. Mono is as
+ * loud in each ear as it is in the file: libswresample's own mix would play it 3 dB quieter. */
+struct SwrContext *excerpt_resampler(int64_t layout, int format, int rate);
 
 #endif

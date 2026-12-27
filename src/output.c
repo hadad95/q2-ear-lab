@@ -27,11 +27,6 @@
 #define DAC "/dev/shanling_dac"
 #define DAC_PCM 0xc0044d1bu
 #define DAC_MUTE 0xc0044d1fu
-/* Silence played first on the jack. The DAC's mute line lets go about 110 ms after the unmute and its
- * volume then ramps up, only while the PCM runs, so sound played at once comes in partway, a tick.
- * q2-pod's tests heard a whole first note with 250 ms and more (its docs/internals.md, Wired start). */
-#define JACK_LEAD ((300 * OUT_RATE / 1000 + OUT_PERIOD - 1) / OUT_PERIOD) /* blocks */
-
 /* The device and gain handover.c was given */
 extern char device[64];
 extern int taken, gain_level;
@@ -91,18 +86,19 @@ static void *out_thread(void *arg) {
     struct sched_param sp = { .sched_priority = 40 }; /* under the kernel's IRQ threads (50) */
     pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
     volatile int *mono = 0, *swap = 0;
-    unsigned lead = jack ? JACK_LEAD : 0;
+    float was = gain; /* where the last block's volume ended: a change is a ramp, not a click */
     for (unsigned block = 0; running; ++block) {
         if (!(block % 50)) {
             if (!mono) mono = flag_map("q2mono");
             if (!swap) swap = flag_map("q2swap");
         }
         beat = (unsigned)mono_ms();
-        if (block < lead) memset(lr, 0, sizeof lr);
+        if (block < OUT_LEAD) memset(lr, 0, sizeof lr);
         else fill_next(lr, OUT_PERIOD);
-        float scale = gain * 32767;
+        float now = gain;
         unsigned clipped = 0;
         for (int i = 0; i < OUT_PERIOD; ++i) {
+            float scale = (was + (now - was) * (float)(i + 1) / OUT_PERIOD) * 32767;
             float left = lr[2 * i] * scale, rr = lr[2 * i + 1] * scale;
             int mix = mono ? *mono : 0; /* Q2 Pod's Mono Audio: 1 both channels, 2 the left alone, 3 the right */
             if (mix > 0) left = rr = mix == 2 ? left : mix == 3 ? rr : (left + rr) / 2;
@@ -114,7 +110,7 @@ static void *out_thread(void *arg) {
             s16[2 * i] = (short)(left > 32767 ? 32767 : left < -32768 ? -32768 : lrintf(left));
             s16[2 * i + 1] = (short)(rr > 32767 ? 32767 : rr < -32768 ? -32768 : lrintf(rr));
         }
-        clips += clipped;
+        clips += clipped, was = now;
         unsigned missed = 0;
         int err = pcm_write_all(pcm, s16, OUT_PERIOD, alsa_writei, alsa_recover, &missed);
         underruns += missed;

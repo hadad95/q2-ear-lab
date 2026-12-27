@@ -99,6 +99,34 @@ static void sides(float *lr, int frames) {
     for (int i = 0; i < frames; ++i) lr[2 * i] = 0.25f, lr[2 * i + 1] = 0.5f;
 }
 
+/* no faster than about real time: the file output would run minutes ahead */
+static void sides_slowly(float *lr, int frames) { usleep(2000), sides(lr, frames); }
+
+/* the frames of silence it starts with */
+static size_t lead_in(const short *pcm, size_t frames) {
+    size_t from = 0;
+    while (from < frames && !pcm[2 * from] && !pcm[2 * from + 1]) ++from;
+    return from;
+}
+
+/* On Bluetooth and USB: silence first, while a headset or a DAC wakes up, and the volume turned down without a click */
+static int soft_volume(const char *out) {
+    static short pcm[2 * TONE_RATE * 10];
+    unlink(out), gain_level = 100;
+    if (!out_start(sides_slowly)) return printf("FAIL volume: didn't start: %s\n", out_error()), 1;
+    usleep(100000), out_gain(30, 30), usleep(100000);
+    out_stop(), gain_level = -1;
+    FILE *file = fopen(out, "rb");
+    size_t frames = file ? fread(pcm, 4, TONE_RATE * 10, file) : 0, lead = lead_in(pcm, frames);
+    if (file) fclose(file);
+    int jump = 0, last = frames ? pcm[2 * frames - 2] : 0;
+    for (size_t i = lead + 1; i < frames; ++i) jump = abs(pcm[2 * i] - pcm[2 * i - 2]) > jump ? abs(pcm[2 * i] - pcm[2 * i - 2]) : jump;
+    int ok = lead == OUT_LEAD * OUT_PERIOD && frames > lead && pcm[2 * lead] > 8000 && jump < 100 && abs(last - (int)(0.25 * 32767 * bt_gain(30))) < 3;
+    printf("%s output: %zu frames of silence first (want %d), then from %d down to %d in steps up to %d\n", ok ? "ok  " : "FAIL",
+           lead, OUT_LEAD * OUT_PERIOD, frames > lead ? pcm[2 * lead] : 0, last, jump);
+    return !ok;
+}
+
 static int switched(const char *out, const char *flag, int value, int size, double left, double right) {
     char path[PATH_N];
     short pcm[2] = { 0 };
@@ -108,7 +136,7 @@ static int switched(const char *out, const char *flag, int value, int size, doub
     usleep(300000);
     out_stop(), unlink(path);
     FILE *file = fopen(out, "rb");
-    if (file) fseek(file, 4 * 4096, SEEK_SET), fread(pcm, 2, 2, file), fclose(file);
+    if (file) fseek(file, 4 * (OUT_LEAD * OUT_PERIOD + 4096), SEEK_SET), fread(pcm, 2, 2, file), fclose(file);
     int ok = fabs(pcm[0] / 32767.0 - left) < 1e-3 && fabs(pcm[1] / 32767.0 - right) < 1e-3;
     printf("%s output: %s %d (%d bytes): left %.3f, right %.3f (want %.3f, %.3f)\n", ok ? "ok  " : "FAIL", flag, value, size,
            pcm[0] / 32767.0, pcm[1] / 32767.0, left, right);
@@ -146,7 +174,7 @@ static int output(const char *out) {
     int bad = switched(out, "q2mono", 0, 4, 0.25, 0.5) | switched(out, "q2mono", 1, 4, 0.375, 0.375);
     bad |= switched(out, "q2mono", 2, 4, 0.25, 0.25) | switched(out, "q2mono", 3, 4, 0.5, 0.5);
     bad |= switched(out, "q2swap", 1, 4, 0.5, 0.25) | switched(out, "q2mono", 1, 0, 0.25, 0.5);
-    return bad | stalled(out);
+    return bad | soft_volume(out) | stalled(out);
 }
 
 /* ---- A slow card: the song is a pipe, which gives it as late as each check needs ---- */
@@ -214,7 +242,7 @@ static int slow_checks(const char *out) {
     for (size_t i = from; i < from + 48 && i < to; ++i) first = abs(pcm[2 * i]) > first ? abs(pcm[2 * i]) : first;
     for (size_t i = to > from + 24 ? to - 24 : from; i < to; ++i) last = abs(pcm[2 * i]) > last ? abs(pcm[2 * i]) : last;
     for (size_t i = from; i < to; ++i) peak = abs(pcm[2 * i]) > peak ? abs(pcm[2 * i]) : peak;
-    int ok = peak > 8000 && first < peak / 8 && last < peak / 8 && from >= 2048;
+    int ok = peak > 8000 && first < peak / 8 && last < peak / 8 && from >= OUT_LEAD * OUT_PERIOD + 2048;
     printf("%s slow card: silence for %zu frames, then the first ms up to %d of %d, the last half up to %d\n", ok ? "ok  " : "FAIL", from, first, peak, last);
     int bad = !ok;
 
@@ -269,7 +297,7 @@ static int loops(const char *out, const char *song) {
         sleep(1);
         preview_stop();
         FILE *file = fopen(out, "rb");
-        size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, at = 0;
+        size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, at = OUT_LEAD * OUT_PERIOD;
         if (file) fclose(file);
         double left = stretch(pcm, frames, &at, 1), silent = stretch(pcm, frames, &at, 0);
         double tone = stretch(pcm, frames, &at, 1);
@@ -341,6 +369,7 @@ int main(int argc, char **argv) {
 
     FILE *file = fopen(argv[1], "rb");
     static short pcm[2 * PREVIEW_RATE * 60];
+    if (file) fseek(file, 4 * OUT_LEAD * OUT_PERIOD, SEEK_SET);
     size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0; /* frames */
     if (file) fclose(file);
     /* the stop fades out and then writes silence while it waits: up to the last block with sound,

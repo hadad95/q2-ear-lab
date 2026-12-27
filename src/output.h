@@ -6,6 +6,11 @@
 
 #define OUT_RATE 48000
 #define OUT_PERIOD 1024 /* frames a block: 21 ms */
+/* Blocks of silence played first. On the jack the DAC's mute line lets go about 110 ms after the unmute
+ * and its volume then ramps up, only while the PCM runs, so sound played at once comes in partway, a tick;
+ * q2-pod's tests heard a whole first note with 250 ms and more (its docs/internals.md, Wired start). USB DACs
+ * and Bluetooth headsets wake up in their own time too. */
+#define OUT_LEAD ((300 * OUT_RATE / 1000 + OUT_PERIOD - 1) / OUT_PERIOD)
 
 /* A player's next block: frames of interleaved float stereo into lr. On the output's thread. */
 typedef void (*out_fill_fn)(float *lr, int frames);
