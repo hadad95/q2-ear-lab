@@ -423,10 +423,8 @@ int preview_song_clear(void) {
 /* ---- Pod's PEQ before Ear Lab's ------------------------------------------------------------- */
 
 #define APPLIED_MAX (256 * 1024)     /* applied.txt's size: older entries are dropped past it */
-/* in the card's EQ folder, for Pod's EQ page to import: before_ear_lab.txt, "before_ear_lab 2.txt"... With
- * that many, an EQ isn't replaced: no copy is ever written over */
-#define BACKUP_FILE "before_ear_lab"
-#define BACKUPS_MAX 999
+#define BACKUP_FILE "before_ear_lab" /* before_ear_lab.txt, "before_ear_lab 2.txt"... */
+#define BACKUPS_MAX 999              /* with that many, an EQ isn't replaced */
 
 /* applied.txt's entries, each an EQ with its lines and the '\n' of its last, an empty line between
  * two. Gives the next entry from *pos (moving *pos past it) and its length in *len; 0 at the end. */
@@ -473,31 +471,35 @@ int peq_ours(const char *peq) {
     return ours;
 }
 
-int peq_backup(const char *peq, char *saved, size_t room) {
-    char path[PATH_N + 40], dir[PATH_N + 4], name[32];
-    *saved = 0;
-    if (unset_eq(peq)) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
-    if (peq_ours(peq)) return 1;
+int eq_keep(const char *base, const char *eq, char *name, size_t room) {
+    char path[PATH_N + 80], dir[PATH_N + 4];
     snprintf(dir, sizeof dir, "%s/EQ", card_dir);
     mkdir(dir, 0755);
-    /* a name of its own, so that no copy is written over: each output can have its own EQ, and Ear Lab's
-     * changed on Pod's page is the user's as well. The one that holds this EQ already will do. */
     int have = 0, room_left = 0;
     for (int number = 1; number <= BACKUPS_MAX && !have; ++number) {
-        if (number == 1) snprintf(name, sizeof name, BACKUP_FILE ".txt");
-        else snprintf(name, sizeof name, BACKUP_FILE " %d.txt", number);
+        if (number == 1) snprintf(name, room, "%s.txt", base);
+        else snprintf(name, room, "%s %d.txt", base, number);
         snprintf(path, sizeof path, "%s/%s", dir, name);
         if (access(path, F_OK)) {
             room_left = 1;
             break;
         }
         char *text = file_get(path, 0);
-        have = text && !strcmp(text, peq);
+        have = text && !strcmp(text, eq);
         free(text);
     }
-    int ok = have || (room_left && file_put(path, peq, strlen(peq), 1));
-    LOG("profile: Pod's PEQ before Ear Lab's %s %s", have ? "is in" : ok ? "saved to" : "couldn't be saved to", path);
-    if (ok) snprintf(saved, room, "%s", name);
+    int ok = have || (room_left && file_put(path, eq, strlen(eq), 1));
+    LOG("profile: an EQ to keep %s %s", have ? "is in" : ok ? "saved to" : "couldn't be saved to", path);
+    return ok;
+}
+
+int peq_backup(const char *peq, char *saved, size_t room) {
+    *saved = 0;
+    if (unset_eq(peq)) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
+    if (peq_ours(peq)) return 1;
+    /* each output can have its own EQ, and Ear Lab's changed on Pod's page is the user's as well */
+    int ok = eq_keep(BACKUP_FILE, peq, saved, room);
+    if (!ok) *saved = 0;
     return ok;
 }
 

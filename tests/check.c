@@ -3823,6 +3823,19 @@ static void check_old_sliders(void) {
     v[1] = 7;
     CHECK(tuning_save(v) && !tuning_new() && old_sliders_save() == 1);
     CHECK(holds(card_dir, "EQ/Ear Lab old - Aria.txt", "mine\n") && (tuning_load(v), v[1] == 7));
+    /* the same profile brought from Attune again: its copy never goes over that one, nor is made twice */
+    static const char *const COPY[] = { "EQ/Ear Lab old - Aria.txt", "EQ/Ear Lab old - Aria 2.txt", "EQ/Ear Lab old - Aria 3.txt" };
+    char done_file[PATH_N + 32];
+    snprintf(done_file, sizeof done_file, "%s/profiles/Aria/sliders.txt", app);
+    for (int i = 0; i < 2; ++i) {
+        CHECK(!unlink(done_file) && old_sliders_save() == 1 && there(app, "profiles/Aria/sliders.txt"));
+        CHECK(holds(card_dir, COPY[0], "mine\n") && holds(card_dir, COPY[1], OLD_E1) && !there(card_dir, COPY[2]));
+    }
+    put_in(app, "profiles/Aria/tuning.txt", OLD_T2 "body=2\n"); /* changed in Attune since */
+    CHECK(!unlink(done_file) && old_sliders_save() == 1 && there(card_dir, COPY[2]));
+    CHECK(holds(card_dir, COPY[0], "mine\n") && holds(card_dir, COPY[1], OLD_E1) && !holds(card_dir, COPY[2], OLD_E1));
+    put_in(app, "profiles/Aria/tuning.txt", OLD_T1);
+    CHECK(tuning_save(v));
     /* renamed and deleted like any other, the folder left empty */
     char made[64];
     CHECK(profile_rename("Aria", "Aria 2", made, sizeof made) == 1 && !tuning_new() && (tuning_load(v), v[1] == 7));

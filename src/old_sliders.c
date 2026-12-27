@@ -71,11 +71,10 @@ static int save_one(const char *name) {
     int set = old_bands(old, &preset), ok = 1;
     free(old);
     if (set) {
-        snprintf(path, sizeof path, "%s/EQ", card_dir);
-        mkdir(path, 0755);
-        snprintf(path, sizeof path, "%s/EQ/Ear Lab old - %s.txt", card_dir, name);
-        ok = preset_text(&preset, text, sizeof text) && file_put(path, text, strlen(text), 1);
-        LOG("old sliders: %s's sound %s %s", name, ok ? "kept in" : "not kept: can't write", path);
+        char base[PROFILE_NAME + 24], file[PROFILE_NAME + 40];
+        snprintf(base, sizeof base, "Ear Lab old - %s", name);
+        ok = preset_text(&preset, text, sizeof text) && eq_keep(base, text, file, sizeof file);
+        LOG("old sliders: %s's sound %s", name, ok ? "kept" : "not kept");
     }
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
     snprintf(text, sizeof text, "%s", *used ? used : set ? SLIDERS_NEW "\n" : "\n");

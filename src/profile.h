@@ -59,8 +59,11 @@ int attune_left(void); /* how many of its files the import left out as unreadabl
 void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */
 int tuning_save(const double values[SLIDERS]);       /* 1 when written */
 int tuning_new(void); /* 1 while the profile in use has new sliders its user hasn't opened, its old sound kept */
+/* eq kept in the card's EQ folder, for Pod's EQ page to import, as base.txt, or "base 2.txt" and so on when that
+ * holds another: no copy is ever written over, and one that holds eq already will do. 1, its name in name. */
+int eq_keep(const char *base, const char *eq, char *name, size_t room);
 /* old_sliders.c: for each profile still on Attune's eight sliders, its sound as it was, the calibration
- * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when
+ * included, to the card's EQ/Ear Lab old - <name>.txt (eq_keep), and the new sliders at 0. Its tuning.txt stays. 0 when
  * the card couldn't take one: that profile is left for the next call. */
 int old_sliders_save(void);
 int calib_load_old(const char *name, calib_t *cal); /* for it: as calib_load_of, the one the old sliders had */
