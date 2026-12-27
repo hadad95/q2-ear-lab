@@ -177,7 +177,10 @@ static void menu_pick(void) {
     switch (ls.sel) {
     case M_RESUME: menu_open(0); break;
     case M_RESTART: play_restart(), menu_open(0); break;
-    case M_NEXT: ls.menu = 0, start_excerpt(), ls.dirty = 1; break;
+    case M_NEXT:
+        ls.menu = 0, ls.dirty = 1;
+        if (!start_excerpt() && ls.src.ex.lr) sound_lost(*play_error() ? play_error() : "The output didn't open");
+        break;
     case M_END: run_quit = 1; break;
     }
 }
