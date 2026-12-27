@@ -44,7 +44,8 @@ void blend_px(int x, int y, pix rgb, int alpha); /* alpha 0-255 */
 /* The glass's rounded corners: how far in row y's content starts (q2-pod docs/ipod.md). */
 int inset(int y);
 
-int font_open(void); /* 1 when the font could be read */
+int font_open(void); /* 1 when the font could be read; the bold one beside it too, else the same */
+#define BOLD 0x100   /* or'd to a size below: that size in bold */
 int text_w(const char *s, int px);
 void text_at(int x, int y, const char *s, int px, pix rgb); /* y: the top of the line */
 /* s cut to w pixels with an ellipsis, into out */
@@ -55,7 +56,7 @@ const char *text_fit(const char *s, int px, int w, char *out, int n);
 #include "dsp.h"
 /* The colours, from the theme's pop-ups (Q2_POPUP) when Q2 Pod gives them, else these: black,
  * white text, light greys (small grey text must stay readable on the Q2's screen), a blue accent. theme_init sets them; the rest are mixes of the background and text. */
-typedef struct { pix bg, text, dim, hint, grid, axis, sel, box, accent, on_accent; } theme_t;
+typedef struct { pix bg, text, dim, hint, grid, axis, sel, box, accent, on_accent, card, card_sel, card_accent, track; } theme_t;
 extern theme_t theme;
 void theme_init(void); /* from Q2_POPUP; logs what it took */
 void theme_set(pix bg, pix text, pix pick, pix pick_text); /* the rest mixed from these, readable */
@@ -70,6 +71,9 @@ double theme_contrast(pix a, pix b); /* WCAG's contrast ratio, 1 to 21 */
 #define BOX (theme.box) /* a box over the screen, such as the volume's */
 #define ACCENT (theme.accent)
 #define ON_ACCENT (theme.on_accent) /* text and marks over ACCENT */
+#define CARD (theme.card)           /* a card, the selected one, and the accent on one (track: a bar's) */
+#define CARD_SEL (theme.card_sel)
+#define CARD_ACCENT (theme.card_accent)
 
 #define ROW_Y 124 /* the list: VISIBLE rows of ROW_H from here, then the hint line, which the
                    * glass's corners leave room for only in the middle */
@@ -106,5 +110,17 @@ typedef struct {
     double lo, hi, zero, v;
 } bar_t;
 void list_row(int y, int sel, int taken, const char *name, const char *val, const bar_t *bar);
+
+/* The screens made of cards (tuning.c) */
+enum { LEFT, MIDDLE, RIGHT };
+/* s on the line whose middle is cy: its left end, middle or right end at x */
+void text_mid(int x, int cy, int align, const char *s, int px, pix rgb);
+void round_rect(float x, float y, float w, float h, float r, pix rgb); /* its edge smooth */
+void card(int x, int y, int w, int h, int r, int sel);                /* sel: lighter, outlined in the accent */
+/* p's response on a card, from 20 Hz to 20 kHz, +-9 dB or as many times that as it takes, in the accent or grey;
+ * without, when not 0, is another as a thin line behind it. */
+void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey);
+/* A bar round cy, thick high, its value filled from its zero; a knob on it of that radius, 0 none */
+void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
 
 #endif

@@ -17,7 +17,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
-    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders, with Temperature towards Cool and Bass texture at +3 dB: the curve, and the sliders from Temperature to Overtones"></td>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 10 kHz against 1 kHz, 21% done, with the Quieter, Same and Louder answers"></td>
@@ -139,7 +139,9 @@ How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there b
 
 The **Sliders** row pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
 
-The wheel moves between sliders. Centre takes one, the wheel steps it, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
+The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** after the last. Centre opens the slider on a page of its own: the wheel steps it, a thin line on the curve shows the sound without it, and Centre or Return goes back. Play/Pause pauses the preview, and `<` and `>` set the volume.
+
+**Hold Play/Pause for the options:** Apply to Pod's EQ, EQ preview, a reset for the slider you're on, Reset all sliders, and Save to EQ folder. Return, or holding Play/Pause again, closes them.
 
 **EQ preview** switches your EQ off to compare. The plain side is matched to the EQ's loudness on the song that plays, so neither wins by being louder. **Too loud for this song: turn a slider down** shows while the song's peaks are cut, which happens with some very loud songs and large settings. Pod's EQ cuts them the same way. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
 

@@ -255,35 +255,45 @@ int inset(int y) {
 
 /* ---- Text ----------------------------------------------------------------------------------- */
 
-#define FONT "/release/assets/default/raw/fonts/default.ttf"
+#define FONTS "/release/assets/default/raw/fonts/"
 #define GLYPHS 512
 
 typedef struct {
-    unsigned key; /* the code point and the size; 0 an empty slot */
+    unsigned key; /* the code point, the size and the face; 0 an empty slot */
     short w, h, x0, top;
     float advance;
     unsigned char *bits;
 } glyph_t;
 
-static stbtt_fontinfo font;
-static int font_ok, font_up;
+static struct { stbtt_fontinfo info; int ok, up; } face[2]; /* regular, bold */
 static glyph_t cache[GLYPHS];
 static int cached;
 
-int font_open(void) {
-    const char *path = getenv("EARLAB_FONT");
+static int face_open(int bold, const char *path) {
     struct stat st;
-    int fd = open(path && *path ? path : FONT, O_RDONLY | O_CLOEXEC), down, gap;
-    if (fd < 0) return LOG("screen: no font at %s", path && *path ? path : FONT), 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC), down, gap;
+    if (fd < 0) return LOG("screen: no font at %s", path), 0;
     void *data =
         fstat(fd, &st) ? MAP_FAILED : mmap(0, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (data == MAP_FAILED) return 0;
-    if (!stbtt_InitFont(&font, data, stbtt_GetFontOffsetForIndex(data, 0)))
+    if (!stbtt_InitFont(&face[bold].info, data, stbtt_GetFontOffsetForIndex(data, 0)))
         return munmap(data, (size_t)st.st_size), 0;
-    stbtt_GetFontVMetrics(&font, &font_up, &down, &gap);
-    return font_ok = 1;
+    stbtt_GetFontVMetrics(&face[bold].info, &face[bold].up, &down, &gap);
+    return face[bold].ok = 1;
 }
+
+int font_open(void) {
+    const char *dir = getenv("EARLAB_FONTS"); /* another folder, for tests */
+    char path[PATH_N];
+    if (!dir || !*dir) dir = FONTS;
+    snprintf(path, sizeof path, "%s/bold.ttf", dir), face_open(1, path);
+    snprintf(path, sizeof path, "%s/default.ttf", dir);
+    return face_open(0, path);
+}
+
+/* px's face: the bold one when it is asked for and there */
+static int face_of(int px) { return px & BOLD && face[1].ok; }
 
 static unsigned utf8_next(const char **s) {
     const unsigned char *p = (const unsigned char *)*s;
@@ -299,8 +309,11 @@ static unsigned utf8_next(const char **s) {
 
 static const glyph_t *glyph(unsigned cp, int px) {
     static const glyph_t none;
-    if (!font_ok || px < 4 || px > 255) return &none;
-    unsigned key = cp | (unsigned)px << 21 | 1u << 31, at = key * 2654435761u % GLYPHS;
+    int bold = face_of(px);
+    const stbtt_fontinfo *font = &face[bold].info;
+    px &= ~BOLD;
+    if (!face[bold].ok || px < 4 || px > 255) return &none;
+    unsigned key = cp | (unsigned)px << 21 | (unsigned)bold << 30 | 1u << 31, at = key * 2654435761u % GLYPHS;
     for (; cache[at].key; at = (at + 1) % GLYPHS)
         if (cache[at].key == key) return &cache[at];
     if (cached >= GLYPHS * 3 / 4) { /* full: emptied whole (a screen of text is far less) */
@@ -309,14 +322,14 @@ static const glyph_t *glyph(unsigned cp, int px) {
         at = key * 2654435761u % GLYPHS;
     }
     glyph_t *g = &cache[at];
-    float sc = stbtt_ScaleForPixelHeight(&font, (float)px);
-    int index = stbtt_FindGlyphIndex(&font, (int)cp), adv, lsb, x0, y0_, x1, y1;
-    stbtt_GetGlyphHMetrics(&font, index, &adv, &lsb);
-    stbtt_GetGlyphBitmapBox(&font, index, sc, sc, &x0, &y0_, &x1, &y1);
+    float sc = stbtt_ScaleForPixelHeight(font, (float)px);
+    int index = stbtt_FindGlyphIndex(font, (int)cp), adv, lsb, x0, y0_, x1, y1;
+    stbtt_GetGlyphHMetrics(font, index, &adv, &lsb);
+    stbtt_GetGlyphBitmapBox(font, index, sc, sc, &x0, &y0_, &x1, &y1);
     g->key = key, g->advance = (float)adv * sc;
     g->x0 = (short)x0, g->top = (short)y0_, g->w = (short)(x1 - x0), g->h = (short)(y1 - y0_);
     if (g->w > 0 && g->h > 0 && (g->bits = malloc((size_t)(g->w * g->h))))
-        stbtt_MakeGlyphBitmap(&font, g->bits, g->w, g->h, g->w, sc, sc, index);
+        stbtt_MakeGlyphBitmap(font, g->bits, g->w, g->h, g->w, sc, sc, index);
     else
         g->w = g->h = 0;
     ++cached;
@@ -330,9 +343,10 @@ int text_w(const char *s, int px) {
 }
 
 void text_at(int x, int y, const char *s, int px, pix rgb) {
-    if (!font_ok) return;
-    float pen = (float)x, sc = stbtt_ScaleForPixelHeight(&font, (float)px);
-    int base = y + (int)((float)font_up * sc + 0.5f);
+    int bold = face_of(px);
+    if (!face[bold].ok) return;
+    float pen = (float)x, sc = stbtt_ScaleForPixelHeight(&face[bold].info, (float)(px & ~BOLD));
+    int base = y + (int)((float)face[bold].up * sc + 0.5f);
     for (unsigned cp; (cp = utf8_next(&s));) {
         const glyph_t *g = glyph(cp, px);
         int gx = (int)floorf(pen + 0.5f) + g->x0, gy = base + g->top;

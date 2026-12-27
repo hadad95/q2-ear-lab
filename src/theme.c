@@ -12,7 +12,7 @@
 #include <stdlib.h>
 
 theme_t theme = { 0x000000, 0xffffff, 0xbdbdbd, 0xdcdcdc, 0x262626, 0x4a4a4a, 0x2a2a2a, 0x161616,
-                  0x2670d2, 0xffffff };
+                  0x2670d2, 0xffffff, 0x2a2a2a, 0x3b3b3b, 0x2670d2, 0x4c4c4c };
 
 static pix mix(pix a, pix b, double t) { /* a toward b by t */
     pix o = 0;
@@ -47,6 +47,13 @@ static pix grey(pix bg, pix text, double t, int n, const pix *on, const double *
 /* the better of black and white on c */
 static pix ink_on(pix c) { return theme_contrast(c, 0) >= theme_contrast(c, 0xffffff) ? 0x000000 : 0xffffff; }
 
+/* pick, moved toward text until it stands out from on */
+static pix stand_out(pix pick, pix text, pix on) {
+    pix c = pick;
+    for (double t = 0.1; theme_contrast(c, on) < 3 && t <= 1; t += 0.1) c = mix(pick, text, t);
+    return c;
+}
+
 void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     theme.bg = bg, theme.text = text;
     /* the faint ones: lines and fills, no text on them but the selected row's */
@@ -59,9 +66,14 @@ void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     theme.hint = grey(bg, text, 0.8, 3, (pix[]){ bg, theme.box, theme.sel }, (double[]){ 10, 10, 7 });
     /* the accent: the theme's pick, moved toward the text until it stands out from the
      * background (a pale accent on Light Mode's paper deepens, keeping its hue) */
-    theme.accent = pick;
-    for (double t = 0.1; theme_contrast(theme.accent, bg) < 3 && t <= 1; t += 0.1) theme.accent = mix(pick, text, t);
+    theme.accent = stand_out(pick, text, bg);
     theme.on_accent = theme_contrast(pick_text, theme.accent) >= 4.5 ? pick_text : ink_on(theme.accent);
+    /* a card stands out from the background by its fill alone: black takes more of it than a grey does, and paper less */
+    int light = theme_contrast(bg, 0) > theme_contrast(bg, 0xffffff);
+    theme.card = mix(bg, text, light ? 0.06 : theme_contrast(bg, 0) < 1.1 ? 0.165 : 0.10);
+    theme.card_accent = stand_out(theme.accent, text, theme.card);
+    theme.track = mix(theme.card, text, 0.16);
+    theme.card_sel = light ? mix(theme.card, theme.accent, 0.14) : mix(theme.card, text, 0.08);
 }
 
 void theme_init(void) {
@@ -70,6 +82,7 @@ void theme_init(void) {
     unsigned box, frame, title, text, pick, pick_text;
     if (!env || sscanf(env, "%15s %6x %6x %6x %6x %6x %6x", style, &box, &frame, &title, &text, &pick,
                        &pick_text) != 7) {
+        theme_set(0x000000, 0xffffff, 0x2670d2, 0xffffff);
         LOG("theme: none from Q2 Pod, Ear Lab's own");
         return;
     }

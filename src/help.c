@@ -59,10 +59,13 @@ const help_t HELP[] = {
       { "What it changes",
         "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
         "much of it is used. Your music doesn't change until you choose Apply." } }, 1 },
-    { "tuning", "Sliders", "Shaping the sound with sliders", 1, {
+    { "tuning", "Sliders", "Shaping the sound with sliders", 2, {
       { "Sliders",
-        "Each slider changes one quality, such as Vocals or Air, while your preview song plays. EQ "
-        "preview switches it off to compare, equally loud. Apply sends it to Pod's EQ, for all your music." } }, 1 },
+        "Each slider changes one quality, such as Vocals or Air, while your preview song plays. Centre "
+        "opens one to set it. Apply, after the last, sends them to Pod's EQ, for all your music." },
+      { "More options",
+        "Hold Play/Pause in Sliders. EQ preview switches your EQ off to compare, equally loud. You can "
+        "also reset one slider or all of them, or save them to the EQ folder." } }, 1 },
 };
 const int HELP_COUNT = sizeof HELP / sizeof *HELP;
 

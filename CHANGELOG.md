@@ -89,6 +89,7 @@
   - When the output is lost for good in a training run, the run waits in its menu and **Resume** tries it again. It used to end there.
   - **Put the old EQ back**, in Tuning, undoes Apply: the EQ you had returns as it was, with its own preamp, and off if it was off. Pod's own import sets the preamp to Auto.
   - **Bring from Attune**, in the list of profiles, brings what you changed or added in Attune after Ear Lab first copied it, as new profiles.
+  - Sliders has a new look: the sliders are cards under the curve, Centre opens one on a page of its own, and Apply comes after the last. Hold Play/Pause for EQ preview, the resets and Save to EQ folder.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

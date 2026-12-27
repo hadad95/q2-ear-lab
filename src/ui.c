@@ -165,3 +165,96 @@ void list_row(int y, int sel, int taken, const char *name, const char *val, cons
         text_at(left, y + 6, text_fit(name, 15, right - left - 90, fit, sizeof fit), 15, fg);
     if (val) text_at(right - text_w(val, 15), y + 6, val, 15, taken ? ON_ACCENT : HINT);
 }
+
+/* ---- Cards ---------------------------------------------------------------------------------- */
+
+void text_mid(int x, int cy, int align, const char *s, int px, pix rgb) {
+    text_at(x - align * text_w(s, px) / 2, cy - (px & ~BOLD) / 2, s, px, rgb);
+}
+
+void round_rect(float x, float y, float w, float h, float r, pix rgb) {
+    r = fminf(r, fminf(w, h) / 2);
+    int x0 = (int)floorf(x), x1 = (int)ceilf(x + w), in0 = (int)ceilf(x + r), in1 = (int)floorf(x + w - r);
+    for (int py = (int)floorf(y); py < (int)ceilf(y + h); ++py) {
+        float cy = (float)py + 0.5f, dy = fmaxf(fmaxf(y + r - cy, cy - (y + h - r)), 0);
+        for (int px = x0; px < x1; ++px) {
+            if (px == in0 && in1 > in0 && dy <= r - 0.5f) { /* between the corners: no edge to smooth */
+                fill(in0, py, in1 - in0, 1, rgb), px = in1 - 1;
+                continue;
+            }
+            float cx = (float)px + 0.5f, dx = fmaxf(fmaxf(x + r - cx, cx - (x + w - r)), 0);
+            float cover = r - sqrtf(dx * dx + dy * dy) + 0.5f;
+            if (cover > 0) blend_px(px, py, rgb, (int)(fminf(cover, 1) * 255));
+        }
+    }
+}
+
+void card(int x, int y, int w, int h, int r, int sel) {
+    round_rect((float)x, (float)y, (float)w, (float)h, (float)r, sel ? CARD_ACCENT : CARD);
+    if (sel) round_rect((float)x + 2, (float)y + 2, (float)w - 4, (float)h - 4, (float)r - 2, CARD_SEL);
+}
+
+/* over a card, from it toward the text: the scale's lines, and the middle one and what is thin and grey */
+#define CARD_LINE 28
+#define CARD_MID 77
+
+static void line_over(int x, int y, int w, int h, int strength) {
+    for (int py = y; py < y + h; ++py)
+        for (int px = x; px < x + w; ++px) blend_px(px, py, TEXT, strength);
+}
+
+/* the line through y[0..w), half as thick as half says, smooth */
+static void trace(int x, const float *y, int w, float half, pix rgb, int strength) {
+    for (int i = 0; i < w; ++i) {
+        float slope = (y[i < w - 1 ? i + 1 : i] - y[i ? i - 1 : i]) / (i && i < w - 1 ? 2 : 1);
+        float near = 1 / sqrtf(1 + slope * slope), reach = (half + 0.5f) / near;
+        for (int py = (int)floorf(y[i] - reach); py <= (int)ceilf(y[i] + reach); ++py) {
+            float cover = half + 0.5f - fabsf((float)py + 0.5f - y[i]) * near;
+            if (cover > 0) blend_px(x + i, py, rgb, (int)(fminf(cover, 1) * (float)strength));
+        }
+    }
+}
+
+#define GRAPH_DB 9.0
+void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey) {
+    static const double F[] = { 100, 1000, 10000 };
+    static const char *const L[] = { "100", "1k", "10k" };
+    double hz[VIEW_W], db[2][VIEW_W], peak = 0;
+    float line[VIEW_W];
+    if (w > VIEW_W) return;
+    for (int i = 0; i < w; ++i) hz[i] = fmin(20 * pow(1000, (double)i / (w - 1)), rate / 2);
+    preset_response(p, rate, hz, db[0], w);
+    if (without) preset_response(without, rate, hz, db[1], w);
+    for (int i = 0; i < w; ++i) peak = fmax(peak, fmax(fabs(db[0][i]), without ? fabs(db[1][i]) : 0));
+    double top = GRAPH_DB * fmax(1, ceil(peak / GRAPH_DB - 0.01)), mid = y + h / 2.0, scale = h / 2.0 / top;
+    for (int k = -1; k <= 1; ++k) line_over(x, (int)lround(mid - k * top * 2 / 3 * scale), w, 1, k ? CARD_LINE : CARD_MID);
+    for (int i = 0; i < 3; ++i) {
+        int at = x + (int)lround(log10(F[i] / 20) / 3 * w);
+        line_over(at, y, 1, h, CARD_LINE);
+        text_mid(at + 4, y + h - 6, LEFT, L[i], 13, TEXT);
+    }
+    if (top > GRAPH_DB) { /* another scale than usual is said */
+        char said[24];
+        snprintf(said, sizeof said, "\xc2\xb1%.0f dB", top);
+        text_mid(x + 2, y + h - 6, LEFT, said, 13, TEXT);
+    }
+    if (without) {
+        for (int i = 0; i < w; ++i) line[i] = (float)(mid - db[1][i] * scale);
+        trace(x, line, w, 0.75f, TEXT, CARD_MID);
+    }
+    for (int i = 0; i < w; ++i) {
+        line[i] = (float)(mid - db[0][i] * scale);
+        int from = (int)fminf(line[i], (float)mid), to = (int)fmaxf(line[i], (float)mid);
+        for (int py = from; py <= to && !grey; ++py) blend_px(x + i, py, CARD_ACCENT, 70);
+    }
+    trace(x, line, w, 1.25f, grey ? DIM : CARD_ACCENT, 255);
+}
+
+void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
+    float zero = (float)(x + (b->zero - b->lo) / (b->hi - b->lo) * w), at = (float)(x + (b->v - b->lo) / (b->hi - b->lo) * w);
+    float top = (float)cy - (float)thick / 2;
+    round_rect((float)x, top, (float)w, (float)thick, (float)thick / 2, theme.track);
+    if (fabsf(at - zero) > 1) round_rect(fminf(at, zero), top, fabsf(at - zero), (float)thick, (float)thick / 2, CARD_ACCENT);
+    if (b->zero > b->lo) line_over((int)zero, cy - thick / 2 - 3, 2, thick + 6, 128);
+    if (knob) round_rect(at - (float)knob, (float)(cy - knob), 2 * (float)knob, 2 * (float)knob, (float)knob, TEXT);
+}
