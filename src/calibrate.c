@@ -521,7 +521,7 @@ static void applied(void) {
 
 int calibrate_main(int argc, char **argv) {
     int sound;
-    memset(&cs, 0, sizeof cs);
+    memset(&cs, 0, sizeof cs), memset(&tones, 0, sizeof tones);
     cs.vol.level = cs.vol.start = -1, cs.on_pod = -1, tones.band = -1;
     if (!run_begin("calibrate", argc, argv, &sound)) return 1;
     profile_active(&cs.profile);
@@ -552,7 +552,7 @@ int calibrate_main(int argc, char **argv) {
         if (cs.auto_at) wait = (int)fmax(1, fmin(wait, cs.auto_at - mono_ms()));
         if (screen_wait(wait, &event)) input(&event), last = mono_ms();
         if (cs.apply.state == EQ_WAITING) applied();
-        if (cs.sounding && out_watch("calibrate")) { /* what was playing was cut: again */
+        if (cs.sounding && out_watch("calibrate", &cs.vol)) { /* what was playing was cut: again */
             cs.dirty = 1;
             if (cs.st == ST_TEST) cs.heard = 0, cs.kind = 0, tones.quiet = 1, cs.auto_at = mono_ms() + AUTO_MS;
         }

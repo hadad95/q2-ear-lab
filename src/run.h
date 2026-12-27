@@ -22,8 +22,8 @@ void vol_init(vol_t *vol);                 /* and asks Q2 Pod for the level */
 void vol_set(vol_t *vol, int level);
 void vol_step(vol_t *vol, int steps);    /* < and >: steps of VOL_STEP */
 int vol_event(vol_t *vol, const event_t *event); /* a 'v' datagram's level and gain; 1 when it was one */
-/* Drops the keys and the wheel's travel from while a run was loading, which its user couldn't see the effect
- * of; the volume's answers are kept */
+/* Drops the keys and the wheel's travel from while a run was loading or its output opening, whose effect its
+ * user couldn't see; the volume's answers are kept */
 void run_drain(vol_t *vol);
 void vol_back(vol_t *vol, const char *name); /* to start, while the sound is still held */
 int vol_boxed(const vol_t *vol);           /* the box is up, or just went: draw again */
@@ -51,8 +51,8 @@ void break_draw(void); /* the reminder over the screen, and what its keys do */
 int help_first(const char *key);
 
 /* While something plays, in the run's loop: the output followed when Pod's changed or it failed (output.h), 1
- * then, the screen to be drawn again; and its underruns and clipped samples logged when they change (at most once
- * a second). */
-int out_watch(const char *name);
+ * then, the screen to be drawn again, and what was pressed meanwhile dropped; and its underruns and clipped
+ * samples logged when they change (at most once a second). */
+int out_watch(const char *name, vol_t *vol);
 
 #endif

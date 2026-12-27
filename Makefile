@@ -57,7 +57,7 @@ build/host/check: tests/check.c $(SRC) src/*.h VERSION
 	@mkdir -p build/host
 	cc $(CFLAGS) -O1 -g -D_GNU_SOURCE -DHOST -fsanitize=address,undefined -Isrc -o $@ tests/check.c $(SRC) -lm
 # the full-screen runs, with a fake screen, sound and music
-RUNS_SRC = $(filter-out src/handover.c,$(SRC)) src/run.c src/ui.c src/helpview.c src/train.c src/fixit.c src/calibrate.c
+RUNS_SRC = $(filter-out src/handover.c,$(SRC)) src/run.c src/ui.c src/helpview.c src/train.c src/fixit.c src/listen.c src/tuning.c src/calibrate.c
 build/host/runs: tests/runs.c $(RUNS_SRC) src/*.h VERSION
 	@mkdir -p build/host
 	cc $(CFLAGS) -O1 -g -D_GNU_SOURCE -DHOST -fsanitize=address,undefined -Wno-maybe-uninitialized -Isrc -o $@ tests/runs.c $(RUNS_SRC) -lm -lpthread

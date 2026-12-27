@@ -99,6 +99,8 @@
   - **Another clip**: Spot and fix gives another change when the new clip has no sound where the hidden one is, and after a run's last answer it shows the result instead of one more question. When no clip can be loaded, the run's result can still be seen.
   - When the card fills up while an answer is saved, the next answer in the history is no longer lost or misread, and the warning goes once answers are saved again.
   - Turning the wheel under the break reminder no longer moves your answer.
+  - What you press while the app waits for an output that changed does nothing, instead of all taking effect after the wait.
+  - Spot and fix scores the correction you set, also when Check is pressed right after the wheel.
   - Messages are whole where they were cut: why there is no sound, in the menus, and an Apply's with a long profile name.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:

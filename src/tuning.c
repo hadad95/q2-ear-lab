@@ -484,7 +484,7 @@ int tuning_main(int argc, char **argv) {
         if (screen_wait(vs.apply.state == EQ_WAITING || vs.toast[0] || boxed ? 100 : 1000, &event))
             input(&event), last = mono_ms();
         if (vs.apply.state == EQ_WAITING) applied();
-        if (vs.previewing && out_watch("tuning")) vs.dirty = 1;
+        if (vs.previewing && out_watch("tuning", &vs.vol)) vs.dirty = 1;
         if (vs.previewing && preview_rate() != vs.rate) vs.rate = preview_rate(), chain_update(), vs.dirty = 1;
         if (vs.previewing) clips_watch();
         if (vs.previewing && !vs.paused && !vs.rest) {

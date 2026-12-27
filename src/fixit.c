@@ -123,6 +123,7 @@ static void new_trial(void) {
 
 static void check(void) {
     char ans[64], band[16];
+    if (fs.stale) configure(); /* Check came with the wheel's last steps: the score is of what they set */
     preset_t hidden = { 1, { fs.hidden } };
     fs.before = fix_rms(&hidden), fs.after = fix_rms(&fs.both);
     double removed = 1 - fs.after / fs.before;
@@ -356,7 +357,7 @@ int fixit_main(int argc, char **argv) {
             while (screen_wait(0, &e)) input(&e);
             if (fs.stale && fs.state == F_ADJUST) draw(), configure();
         }
-        if (fs.playing && out_watch("fixit")) fs.dirty = 1;
+        if (fs.playing && out_watch("fixit", &fs.vol)) fs.dirty = 1;
         if (fs.playing && !fs.menu && !fs.rest) break_tick();
         if (fs.playing && *play_error()) sound_lost(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("fixit: idle, leaving"), run_quit = 1;

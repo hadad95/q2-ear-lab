@@ -1,4 +1,4 @@
-/* make check: the full-screen runs, driven as a user does. Each runs on a thread of its own with its real
+/* make check: the full-screen runs that play sound, driven as a user does. Each runs on a thread of its own with its real
  * code, over a screen that keeps the text drawn, and a sound and music that are fakes; a check presses a key,
  * waits for the run to have drawn, and reads what the page says and what history.csv holds. */
 #include "bands.h"
@@ -9,10 +9,12 @@
 #include "history.h"
 #include "output.h"
 #include "preview.h"
+#include "profile.h"
 #include "results.h"
 #include "run.h"
 #include "sound.h"
 #include "source.h"
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +44,6 @@ void screen_close(void) {}
 void screen_show(void) {}
 int screen_input_ok(void) { return 1; }
 int screen_returned(int ms) { return 0; }
-void screen_ignore(int key) {}
 int wheel_steps(int travel) { return travel; }
 int font_open(void) { return 1; }
 void blend_px(int x, int y, pix rgb, int alpha) {}
@@ -71,15 +72,35 @@ static pthread_t thread;
 static int waiting, given, ended; /* the run waits for a key; one is on its way; the run is over */
 static event_t next;
 static int (*run_main)(int, char **);
+static event_t queue[128]; /* what was pressed while the run was busy: it finds it all at once */
+static int queued, ignored;
+
+void screen_ignore(int key) { ignored = key; }
+
+static int left_out(const event_t *event) { /* the release of a key ignored, this once, as screen.c's */
+    if (event->kind != 'k' || event->act != 'u' || event->a != ignored) return 0;
+    ignored = 0;
+    return 1;
+}
+
+static int unqueue(event_t *event) {
+    while (queued) {
+        *event = queue[0];
+        memmove(queue, queue + 1, (size_t)--queued * sizeof *queue);
+        if (!left_out(event)) return 1;
+    }
+    return 0;
+}
 
 int screen_wait(int ms, event_t *event) {
+    if (unqueue(event)) return 1;
     if (!ms) return 0;
     pthread_mutex_lock(&lock);
     waiting = 1, pthread_cond_broadcast(&moved);
     while (!given) pthread_cond_wait(&moved, &lock);
     *event = next, given = waiting = 0;
     pthread_mutex_unlock(&lock);
-    return event->kind != 0;
+    return event->kind != 0 && !left_out(event);
 }
 
 static void *run_thread(void *arg) {
@@ -106,10 +127,12 @@ static void send(event_t event) {
 
 static void press(int key) { send((event_t){ .kind = 'k', .act = 'u', .a = key }); }
 static void wheel(int steps) { send((event_t){ .kind = 'w', .a = steps }); }
+static event_t key(char act, int code) { return (event_t){ .kind = 'k', .act = act, .a = code }; }
+static event_t turn(int steps) { return (event_t){ .kind = 'w', .a = steps }; }
 static void nothing_pressed(void) { send((event_t){ .kind = 't', .act = 'm' }); } /* the run looks round once */
 
 static void start(int (*entry)(int, char **), const char *context) {
-    run_main = entry, waiting = given = ended = 0, run_quit = 0;
+    run_main = entry, waiting = given = ended = queued = ignored = 0, run_quit = 0;
     setenv("Q2_CONTEXT", context, 1);
     pthread_create(&thread, 0, run_thread, 0);
     settled();
@@ -146,8 +169,28 @@ int tones_start(tones_t *signals) { return !*output_error; }
 void preview_stop(void) {}
 const char *preview_error(void) { return output_error; }
 int out_latency(void) { return 0; }
-int out_lost(void) { return 0; }
-int out_follow(void) { return 0; }
+
+/* Pod's output changes: the run opens the new one, and finds then what was pressed meanwhile */
+static event_t meanwhile[16];
+static int meanwhile_count, output_changed;
+static const char *output_gone = ""; /* why it doesn't open again */
+int out_lost(void) { return output_changed; }
+int out_follow(void) {
+    memcpy(queue, meanwhile, sizeof meanwhile), queued = meanwhile_count;
+    output_changed = 0, output_error = output_gone;
+    return !*output_error;
+}
+static void change_output(int count, const event_t *pressed) {
+    memcpy(meanwhile, pressed, (size_t)count * sizeof *pressed), meanwhile_count = count, output_changed = 1;
+    nothing_pressed();
+}
+#define CHANGE_OUTPUT(...) change_output((int)(sizeof((event_t[]){ __VA_ARGS__ }) / sizeof(event_t)), (event_t[]){ __VA_ARGS__ })
+
+int preview_start(const char *path, place_t at) { return 1; }
+void preview_chain(const chain_t *chain, double louder) {}
+void preview_bypass(int on) {}
+void preview_pause(int on) {}
+int preview_rate(void) { return 0; }
 void out_gain(int volume, int level) {}
 unsigned out_underruns(void) { return 0; }
 unsigned out_clips(void) { return 0; }
@@ -330,6 +373,111 @@ static void check_unsaved(int (*entry)(int, char **), const char *key) {
     finish();
 }
 
+/* What is pressed while the output is opened again, under the message that says so, does nothing: nobody saw what it
+ * would do. The volume's answers are kept, and keys work again after it. */
+static void check_pressed_meanwhile(void) {
+    const event_t centre = key('u', KEY_CENTRE), back = key('u', KEY_RETURN), play = key('u', KEY_PLAY);
+    history_clear();
+    start(train_main, "peakoct");
+    send((event_t){ .kind = 'v', .a = 60, .b = -1 });
+    CHANGE_OUTPUT(turn(1), centre, { .kind = 'v', .a = 40, .b = -1 });
+    CHECK(shown(" 1 kHz ") && shown("Centre: answer") && !latest("peakoct").trials && shown("Volume 40"));
+    CHANGE_OUTPUT(back);
+    CHECK(shown("Centre: answer") && !shown("Another clip"));
+    CHANGE_OUTPUT(key('d', KEY_CENTRE)); /* held on: its release comes after, and is no answer either */
+    press(KEY_CENTRE);
+    CHECK(shown("Centre: answer") && !latest("peakoct").trials);
+    wheel(1), press(KEY_CENTRE);
+    CHECK(shown("Centre: next") && latest("peakoct").trials == 1);
+    CHANGE_OUTPUT(centre);
+    CHECK(shown("Trial 1 ") && shown("Centre: next"));
+    press(KEY_CENTRE);
+    CHECK(shown("Trial 2 "));
+    output_gone = BUSY;
+    CHANGE_OUTPUT(turn(3), centre); /* it doesn't open: nor do they choose in the menu that says so */
+    CHECK(!ended && shown("No sound") && shown(BUSY) && shown("Resume"));
+    output_gone = output_error = "", press(KEY_CENTRE);
+    CHECK(shown("Trial 2 ") && shown("Centre: answer"));
+    finish();
+
+    history_clear();
+    start(fixit_main, "");
+    CHANGE_OUTPUT(centre, turn(3), centre, turn(2), centre);
+    CHECK(shown("Try 1 ") && shown("Frequency 1 kHz") && shown("Centre: change it") && !latest("fixit").trials);
+    press(KEY_CENTRE), wheel(3);
+    CHECK(shown("Frequency 1.41 kHz") && shown("Centre: done"));
+    CHANGE_OUTPUT(turn(-3), centre);
+    CHECK(shown("Frequency 1.41 kHz") && shown("Centre: done"));
+    finish();
+
+    start(listen_main, "");
+    CHECK(shown("No change (B = A)"));
+    CHANGE_OUTPUT(turn(1), back);
+    CHECK(shown("No change (B = A)") && !shown("Another clip"));
+    wheel(1);
+    CHECK(shown("Peak +6 dB at 1 kHz"));
+    finish();
+
+    start(calibrate_main, "");
+    wheel(1), press(KEY_CENTRE);
+    CHANGE_OUTPUT(key('u', KEY_NEXT), back);
+    CHECK(shown("How was the test?") && !shown("Start over") && !shown("Wait for"));
+    press(KEY_RETURN);
+    CHECK(shown("Start over"));
+    finish();
+
+    start(tuning_main, "");
+    press(KEY_CENTRE);
+    CHECK(shown("Temperature 1/10") && shown(" 0 dB "));
+    CHANGE_OUTPUT(turn(3), play, back);
+    CHECK(shown("Temperature 1/10") && shown(" 0 dB ") && !shown("Paused"));
+    wheel(3);
+    CHECK(shown("Temperature 1/10") && !shown(" 0 dB "));
+    wheel(-3), press(KEY_RETURN);
+    CHECK(shown("Sliders ") && !shown("Temperature 1/10"));
+    send(key('d', KEY_PLAY));
+    CHANGE_OUTPUT(play); /* let go of meanwhile: neither a pause, nor the start of a hold */
+    CHECK(!shown("Paused") && !shown("Reset all sliders"));
+    usleep(450000); /* past REPEAT_MS */
+    send(key('d', KEY_PLAY)), press(KEY_PLAY);
+    CHECK(shown("Paused") && !shown("Reset all sliders"));
+    usleep(450000), send(key('d', KEY_PLAY));
+    for (int i = 0; i < 8; ++i) usleep(100000), send(key('d', KEY_PLAY)); /* held, HOLD_MS and more */
+    press(KEY_PLAY);
+    CHECK(shown("Reset all sliders"));
+    finish();
+}
+
+/* Spot and fix: the score is that of what is set, however fast Check follows it. The perfect correction is set and
+ * checked in one go, for each of several hidden changes. */
+static void check_score_of_what_is_set(void) {
+    for (music_seed = 1; music_seed <= 12; ++music_seed) {
+        char path[PATH_N], *text;
+        double hz = 0, gain = 0;
+        history_clear(), history_path(path);
+        start(fixit_main, ""), wheel(2), press(KEY_CENTRE), finish(); /* what is hidden, with this music */
+        text = file_get(path, 0);
+        if (text) sscanf(text + strlen(HISTORY_HEAD), "%*[^,],%*[^,],fixit,octave,%lf,%lf", &hz, &gain);
+        free(text);
+        CHECK(hz > 0 && gain != 0);
+        int left[2] = { (int)lround(6 * log2(hz / 1000)), (int)lround(-gain * 2) }; /* steps of the frequency, then the gain */
+        start(fixit_main, "");
+        for (int box = 0; box < 2; ++box) {
+            while (left[box]) { /* three steps an edit at most: more would be a fast turn */
+                int steps = left[box] > 3 ? 3 : left[box] < -3 ? -3 : left[box];
+                queue[queued++] = key('u', KEY_CENTRE), queue[queued++] = turn(steps), queue[queued++] = key('u', KEY_CENTRE);
+                left[box] -= steps;
+            }
+            queue[queued++] = turn(1); /* to the gain, then to Check */
+        }
+        queue[queued++] = key('u', KEY_CENTRE);
+        nothing_pressed();
+        CHECK(shown("100% removed") && shown(": fixed"));
+        finish();
+    }
+    music_seed = 1;
+}
+
 /* An Apply's message, at its longest, is all in the box */
 static void check_popup(void) {
     eq_t applied = { .state = EQ_OK, .was_3eq = 1 };
@@ -349,8 +497,10 @@ int main(void) {
     paths_init(dir);
     snprintf(path, sizeof path, "%s/q2-addon.caps", dir);
     CHECK(file_put(path, "screen audio2 volume eq\n", 24, 0));
-    static const char *const SEEN[] = { HELP_INTRO, "peak", "fixit" };
-    for (int i = 0; i < 3; ++i) CHECK(help_mark(SEEN[i]));
+    snprintf(path, sizeof path, "%s/song.flac", dir);
+    CHECK(file_put(path, "x", 1, 0) && preview_song_set(path, "", &(place_t){ 0 }));
+    static const char *const SEEN[] = { HELP_INTRO, "peak", "fixit", "listen" };
+    for (int i = 0; i < 4; ++i) CHECK(help_mark(SEEN[i]));
     check_clip_after_the_end();
     check_no_clip(train_main, "peakoct", "No threshold", "Trial 1 ");
     check_no_clip(fixit_main, "fixit", "of the change removed, on average", "Try 1 ");
@@ -359,6 +509,8 @@ int main(void) {
     check_output_lost();
     check_unsaved(train_main, "peakoct");
     check_unsaved(fixit_main, "fixit");
+    check_pressed_meanwhile();
+    check_score_of_what_is_set();
     check_popup();
     snprintf(command, sizeof command, "rm -rf '%s'", dir);
     if (system(command)) fprintf(stderr, "%s is left\n", dir);

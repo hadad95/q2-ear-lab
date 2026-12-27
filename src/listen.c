@@ -211,7 +211,7 @@ int listen_main(int argc, char **argv) {
         int boxed = vol_boxed(&ls.vol);
         if (ls.dirty || boxed) draw();
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
-        if (ls.playing && out_watch(who)) ls.dirty = 1;
+        if (ls.playing && out_watch(who, &ls.vol)) ls.dirty = 1;
         if (ls.playing && !ls.menu && !ls.rest) { /* no trials here: the reminder comes when it's due */
             break_tick();
             if (break_due()) ls.rest = 1, play_pause(1), ls.dirty = 1;

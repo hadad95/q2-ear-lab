@@ -134,13 +134,14 @@ int play_again(const short *lr, int loop, const ab_cfg_t *cfg, int b, vol_t *vol
     return ok;
 }
 
-int out_watch(const char *name) {
+int out_watch(const char *name, vol_t *vol) {
     static unsigned u, c;
     static long long told;
     unsigned nu = out_underruns(), nc = out_clips();
     if (out_lost()) {
         popup("The output changed or was lost\nWaiting for it\xe2\x80\xa6");
         screen_show(), out_follow();
+        run_drain(vol); /* pressed meanwhile */
         return 1;
     }
     if (nu < u || nc < c) u = c = 0; /* counted again from a new play_start */
