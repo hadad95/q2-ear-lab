@@ -1,7 +1,7 @@
 # Changelog
 
 - **2.0.0**:
-  - **Attune is now part of Ear Lab**, under **Tuning**: Calibrate, the sliders, profiles and Apply. Open Ear Lab once, and it copies your Attune profiles, calibrations and preview song. Only then remove Attune, as that deletes them there.
+  - **Attune is now part of Ear Lab**, under **Tuning**: Calibrate, the sliders, profiles and Apply. Open Ear Lab once, and it copies your Attune profiles, calibrations and preview song. Check that they're in **Tuning → Profile**, and only then remove Attune, as that deletes them there.
   - **Ten new sliders**, based on HiBy's MSEB, replace Attune's eight. They start at 0. Your old sound is kept in the card's EQ folder as `Ear Lab old - <profile>.txt`, which Pod's EQ page can import.
   - **A new look** for Ear Lab's own screens, with sharper text and larger graphs, in your theme's colours. The lists are shorter too: everything from before is under **Training**.
   - **Apply** always keeps a copy of the EQ it replaces, never over an earlier copy. **Put the old EQ back** undoes it.
