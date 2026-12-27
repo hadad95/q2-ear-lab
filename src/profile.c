@@ -465,10 +465,8 @@ static int unset_eq(const char *peq) {
     return 1;
 }
 
-int peq_backup(const char *peq, char *saved, size_t room) {
-    char path[PATH_N + 40], dir[PATH_N + 4], name[32];
-    *saved = 0;
-    if (unset_eq(peq)) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
+int peq_ours(const char *peq) {
+    char path[PATH_N];
     snprintf(path, sizeof path, "%s/" APPLIED_FILE, app_dir);
     char *applied = file_get(path, 0);
     const char *pos = applied, *entry;
@@ -476,7 +474,14 @@ int peq_backup(const char *peq, char *saved, size_t room) {
     int ours = 0;
     while (applied && !ours && (entry = applied_next(&pos, &len))) ours = same_eq(entry, len, peq);
     free(applied);
-    if (ours) return 1;
+    return ours;
+}
+
+int peq_backup(const char *peq, char *saved, size_t room) {
+    char path[PATH_N + 40], dir[PATH_N + 4], name[32];
+    *saved = 0;
+    if (unset_eq(peq)) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
+    if (peq_ours(peq)) return 1;
     snprintf(dir, sizeof dir, "%s/EQ", card_dir);
     mkdir(dir, 0755);
     /* a name of its own, so that no copy is written over: each output can have its own EQ, and Ear Lab's
@@ -498,6 +503,25 @@ int peq_backup(const char *peq, char *saved, size_t room) {
     LOG("profile: Pod's PEQ before Ear Lab's %s %s", have ? "is in" : ok ? "saved to" : "couldn't be saved to", path);
     if (ok) snprintf(saved, room, "%s", name);
     return ok;
+}
+
+/* before.txt: the file's name, then the mode */
+void peq_before_note(const char *name, const char *mode) {
+    char path[PATH_N], text[BEFORE_NAME + 16];
+    snprintf(path, sizeof path, "%s/" BEFORE_FILE, app_dir);
+    int len = snprintf(text, sizeof text, "%.31s\n%.7s\n", name, mode);
+    if (!file_put(path, text, (size_t)len, 1)) LOG("profile: can't write %s", path);
+}
+
+char *peq_before(char *name, char *mode) {
+    char path[PATH_N + 40];
+    snprintf(path, sizeof path, "%s/" BEFORE_FILE, app_dir);
+    char *text = text_get(path);
+    int ok = text && sscanf(text, "%31[^/\n]\n%7s", name, mode) == 2;
+    free(text);
+    if (!ok) return 0;
+    snprintf(path, sizeof path, "%s/EQ/%s", card_dir, name);
+    return text_get(path);
 }
 
 /* Records peq first in applied.txt, then the earlier entries (not peq's own) while they fit in

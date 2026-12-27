@@ -24,6 +24,8 @@ typedef struct {
     int apply;          /* an eq_apply under way: its get, then its preset */
     char *pending;      /* eq_apply's preset, sent once its get is answered */
     int was_3eq;        /* the EQ an eq_apply replaces was Pod's Simple (3EQ), which only Pod can turn on again */
+    int back;           /* an eq_put_back: the EQ sent is the user's, not to be taken for Ear Lab's */
+    int then_off;       /* and it wasn't on: turned off again once it is there */
     char backed_up[32]; /* the file in the card's EQ folder with Pod's PEQ before eq_apply's; "" none */
 } eq_t;
 
@@ -37,6 +39,10 @@ int eq_poll(eq_t *eq);
  * (eq->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
  * can't be saved leaves Pod's EQ as it was: EQ_ERROR. 0 when it can't be asked. */
 int eq_apply(eq_t *eq, const char *preset);
+/* The EQ that the last Apply to replace one of the user's found, sent back as it was: Q2 Pod keeps an app's
+ * Preamp: line, which its own import doesn't, and it is turned off when it was off. 0 when there is none or it can't
+ * be asked. Simple (3EQ) no request turns on. */
+int eq_put_back(eq_t *eq);
 /* An Apply whose preset hasn't gone out yet is dropped: 1, and Pod's EQ stays as it was. 0 when there is
  * none, or it has gone. */
 int eq_cancel(eq_t *eq);
@@ -55,6 +61,12 @@ int eq_unsure(void);
  * of the earlier ones. */
 int peq_backup(const char *peq, char *saved, size_t room);
 void peq_applied(const char *peq);
+int peq_ours(const char *peq); /* 1 for one in there */
+/* That EQ, noted by its file in the card's EQ folder and Pod's mode then: its text, malloc'd; 0 when there is none,
+ * its file is gone or can't be read. */
+#define BEFORE_NAME 32
+char *peq_before(char *name, char *mode); /* BEFORE_NAME bytes and 8 */
+void peq_before_note(const char *name, const char *mode);
 /* Parses an answer's text into eq (the part of eq_poll a check can drive). 1 when it answers
  * eq->seq. */
 int eq_answer(eq_t *eq, const char *done);

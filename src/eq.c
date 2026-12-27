@@ -107,7 +107,14 @@ static void apply_next(eq_t *eq) {
     eq->pending = 0;
     if (!eq->get) { /* the preset's answer */
         eq->apply = 0;
-        if (eq->state == EQ_OK) unsure_clear(), peq_applied(eq->text); /* as Pod gives it, should that differ from what went */
+        if (eq->state == EQ_OK && eq->then_off) { /* it plays till Pod reads this, half a second at most */
+            eq->then_off = 0, eq->state = EQ_IDLE;
+            if (eq_send(eq, "off")) eq->apply = 1;
+            else eq->state = EQ_ERROR, snprintf(eq->why, sizeof eq->why, "couldn't be asked");
+            return;
+        }
+        if (eq->state == EQ_OK) unsure_clear();
+        if (eq->state == EQ_OK && !eq->back) peq_applied(eq->text); /* as Pod gives it, should that differ from what went */
         return;
     }
     if (eq->state == EQ_OK && preset) {
@@ -119,7 +126,8 @@ static void apply_next(eq_t *eq) {
             eq->state = EQ_IDLE;
             /* recorded before it goes: a run that leaves before Pod answers would otherwise find it at
              * the next Apply as the user's, and save it over the user's own */
-            peq_applied(preset);
+            if (!eq->back) peq_applied(preset);
+            if (!eq->back && *eq->backed_up) peq_before_note(eq->backed_up, eq->mode);
             if (eq_send(eq, preset)) eq->apply = 1;
             else eq->state = EQ_ERROR, snprintf(eq->why, sizeof eq->why, "couldn't be asked");
         }
@@ -128,11 +136,22 @@ static void apply_next(eq_t *eq) {
     free(preset);
 }
 
-int eq_apply(eq_t *eq, const char *preset) {
+static int apply_send(eq_t *eq, const char *preset, int back, int then_off) {
     char *copy = strdup(preset);
     if (!copy || !eq_send(eq, "get")) return free(copy), 0;
+    eq->back = back, eq->then_off = then_off;
     free(eq->pending), eq->pending = copy, eq->apply = 1, eq->was_3eq = 0, eq->backed_up[0] = 0;
     return 1;
+}
+
+int eq_apply(eq_t *eq, const char *preset) { return apply_send(eq, preset, 0, 0); }
+
+int eq_put_back(eq_t *eq) {
+    char name[BEFORE_NAME], mode[8], *text = peq_before(name, mode);
+    int ok = text && apply_send(eq, text, 1, !strcmp(mode, "off"));
+    if (ok) LOG("eq: %s goes back, as it was: %s", name, mode);
+    free(text);
+    return ok;
 }
 
 int eq_cancel(eq_t *eq) {

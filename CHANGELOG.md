@@ -87,6 +87,7 @@
   - Sliders says when the song's peaks are cut: some very loud songs do that with large settings, on Pod's EQ too.
   - Going on with a Calibrate test sets the volume it was heard at, on the same output, and the curve in Sliders is drawn at the song's own sample rate.
   - When the output is lost for good in a training run, the run waits in its menu and **Resume** tries it again. It used to end there.
+  - **Put the old EQ back**, in Tuning, undoes Apply: the EQ you had returns as it was, with its own preamp, and off if it was off. Pod's own import sets the preamp to Auto.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

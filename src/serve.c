@@ -553,6 +553,15 @@ static void tune(rep_t *r) {
     row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
+    char file_name[BEFORE_NAME], mode[8], *before = peq_before(file_name, mode);
+    /* only over an EQ of Ear Lab's: another output can have the user's own. Last, as it comes with Pod's answer,
+     * and would move the rows after it. */
+    if (before && serve_eq.state == EQ_OK && peq_ours(serve_eq.text)) {
+        char file[64];
+        snprintf(file, sizeof file, "EQ/%s, with its own preamp", file_name);
+        row(r, "action", "putback", "Put the old EQ back", file, "");
+    }
+    free(before);
 }
 
 #define PROFILES_TEXT "40"
@@ -636,6 +645,31 @@ static void pdel(rep_t *r, const char *name) {
     snprintf(r->msg, sizeof r->msg, "Deleted %.50s", name);
 }
 
+/* waits for what is asked already, such as the page's own get */
+static void eq_free(eq_t *eq) {
+    while (eq_poll(eq) == EQ_WAITING) usleep(50000);
+}
+
+/* why what was sent isn't on Pod's EQ */
+static void eq_failed(rep_t *r, const eq_t *eq) {
+    if (eq->state == EQ_ERROR) snprintf(r->msg, sizeof r->msg, "Pod's EQ: %.50s", eq->why);
+    else snprintf(r->msg, sizeof r->msg, "Q2 Pod didn't answer");
+}
+
+/* The old EQ, as it was before Ear Lab's */
+static void putback(rep_t *r) {
+    char name[BEFORE_NAME] = "", mode[8] = "", *text = peq_before(name, mode);
+    eq_t *eq = &serve_eq;
+    free(text);
+    if (!text) return fail(r, "error", *name ? "That EQ isn't in the EQ folder any more" : "There's no old EQ to put back");
+    eq_free(eq);
+    if (!eq_put_back(eq)) return fail(r, "error", "Couldn't ask Q2 Pod");
+    eq_free(eq);
+    if (eq->state != EQ_OK) return eq_failed(r, eq);
+    snprintf(r->msg, sizeof r->msg, !strcmp(mode, "3eq") ? "It's back. Turn Simple (3EQ) on in Pod's EQ"
+                                    : !strcmp(mode, "off") ? "Your old EQ is back, and off as it was" : "Your old EQ is back");
+}
+
 /* Apply: the calibration's and Tuning's preset to Pod's EQ, the answer awaited here (Q2 Pod's page waits 15 s for a
  * reply; its answer comes within a second), its outcome the toast. */
 static void apply(rep_t *r) {
@@ -645,8 +679,7 @@ static void apply(rep_t *r) {
     calib_t cal;
     if (profile_unread()) return fail(r, "error", UNREAD_MSG);
     tuning_load(values), calib_load(&cal);
-    if (eq->state == EQ_WAITING) /* the page's own get: its answer first */
-        while (eq_poll(eq) == EQ_WAITING) usleep(50000);
+    eq_free(eq);
     if (!profile_text(&cal, values, text, sizeof text) || !eq_apply(eq, text))
         return fail(r, "error", "Couldn't ask Q2 Pod");
     while (eq_poll(eq) == EQ_WAITING) usleep(50000);
@@ -658,10 +691,7 @@ static void apply(rep_t *r) {
         else if (*eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/%.24s", eq->backed_up);
         else snprintf(r->msg, sizeof r->msg, "Applied %.40s to Pod's EQ", profile.name);
     }
-    else if (eq->state == EQ_ERROR)
-        snprintf(r->msg, sizeof r->msg, "Pod's EQ: %.50s", eq->why);
-    else
-        snprintf(r->msg, sizeof r->msg, "Q2 Pod didn't answer");
+    else eq_failed(r, eq);
 }
 
 static void save(rep_t *r) {
@@ -794,6 +824,7 @@ static void op_use(rep_t *r, int args, char **args_in) { use(r, args_in[0]); }
 static void op_pren(rep_t *r, int args, char **args_in) { pren(r, args_in[0], args_in[1]); }
 static void op_pdel(rep_t *r, int args, char **args_in) { pdel(r, args_in[0]); }
 static void op_apply(rep_t *r, int args, char **args_in) { apply(r); }
+static void op_putback(rep_t *r, int args, char **args_in) { putback(r); }
 static void op_save(rep_t *r, int args, char **args_in) { save(r); }
 
 /* The page's ops: their arguments, at least and at most, and whether they need Q2 Pod's caps, and
@@ -817,6 +848,7 @@ static const struct {
     { "use", 1, 1, 2, op_use },           { "pnew", 0, 1, 2, pnew },
     { "pren", 2, 2, 2, op_pren },         { "pdel", 1, 1, 2, op_pdel },
     { "apply", 0, 0, 2, op_apply },       { "save", 0, 0, 2, op_save },
+    { "putback", 0, 0, 2, op_putback },
 };
 
 static void handle(rep_t *r, const char *op, int args, char **a) {

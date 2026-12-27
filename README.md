@@ -79,6 +79,7 @@ Ear Lab opens on three rows:
 | **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
 | **Results** | Each level you've run: its last and best score, a progress chart, and your hardest bands or words. |
 | **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
+| **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
 
 #### In a run
 
@@ -108,7 +109,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
 | **Preview song** | The song the sliders play on: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. |
 | **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
-| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. Pod sets an imported EQ's preamp to Auto: if you had picked one yourself, pick it again, as Auto can play louder. The file's `Preamp:` line has the value. |
+| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 
@@ -175,6 +176,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `profile.txt` | Which profile is in use |
 | `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
 | `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't save one of its own as if it were yours |
+| `before.txt` | Which file in the EQ folder holds the EQ you had before Ear Lab's, and whether it was on: for **Put the old EQ back** |
 | `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis

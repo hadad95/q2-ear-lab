@@ -1914,6 +1914,24 @@ static void check_page_tuning(void) {
     CHECK(strstr(ask("Q2SPOT/1\n1\tapply\n"), "\terror\tCouldn't read your sliders or calibration\t"));
     CHECK(strstr(ask("Q2SPOT/1\n1\tsave\n"), "\terror\tCouldn't read your sliders or calibration\t"));
     CHECK(!rmdir(kept) && !rename(gone, kept));
+    /* the old EQ's row: there once another EQ is known to be on Pod, and gone when it is that one */
+    char mine[PATH_N + 64];
+    snprintf(mine, sizeof mine, "%s/EQ", card_dir), mkdir(mine, 0755);
+    snprintf(mine, sizeof mine, "%s/EQ/before_ear_lab 7.txt", card_dir);
+    CHECK(strstr(ask("Q2SPOT/1\n1\tputback\n"), "\terror\tThere's no old EQ to put back\t"));
+    CHECK(file_put(mine, "Preamp: -2 dB\n", 14, 0));
+    peq_before_note("before_ear_lab 7.txt", "peq");
+    CHECK(!strstr(ask("Q2SPOT/1\n1\ttune\n"), "putback")); /* not answered yet */
+    free(serve_eq.text), serve_eq.text = strdup("Filter 1: ON PK Fc 100 Hz Gain 1 dB Q 1\n");
+    peq_applied(serve_eq.text);
+    serve_eq.state = EQ_OK, serve_eq.sent = mono_ms();
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "action\tputback\tPut the old EQ back\tEQ/before_ear_lab 7.txt, with its own preamp\t"));
+    /* not over an EQ of the user's own, as another output can have */
+    free(serve_eq.text), serve_eq.text = strdup("Filter 1: ON PK Fc 222 Hz Gain 1 dB Q 1\n");
+    CHECK(!strstr(ask("Q2SPOT/1\n1\ttune\n"), "putback"));
+    unlink(mine), reset_eq();
+    CHECK(strstr(ask("Q2SPOT/1\n1\tputback\n"), "\terror\tThat EQ isn't in the EQ folder any more\t"));
+    snprintf(mine, sizeof mine, "%s/before.txt", app), unlink(mine);
     v[1] = 2, v[4] = -1, tuning_save(v);
     ask("Q2SPOT/1\n2\ttune\n");
     CHECK(strstr(reply, "screen\ttuning\tSliders\t2 sliders set\t"));
@@ -2702,6 +2720,7 @@ static void check_leave(const char *folder) {
 enum { JACK, BLUETOOTH };
 static int pod_out;
 static char pod_eq[2][4096];
+static const char *pod_mode = "peq";
 
 static void pod_answer(void) {
     char path[PATH_N], done[PATH_N + 16], ans[8192], seq[64], *req, *body;
@@ -2711,8 +2730,9 @@ static void pod_answer(void) {
     size_t sl = strcspn(req, "\n");
     snprintf(seq, sizeof seq, "%.*s", (int)sl, req);
     body = req[sl] ? req + sl + 1 : req + sl;
-    if (strcmp(body, "get")) snprintf(pod_eq[pod_out], sizeof pod_eq[0], "%s", body);
-    snprintf(ans, sizeof ans, "%s ok\nmode peq\n%s", seq, pod_eq[pod_out]);
+    if (!strcmp(body, "off")) pod_mode = "off";
+    else if (strcmp(body, "get")) snprintf(pod_eq[pod_out], sizeof pod_eq[0], "%s", body), pod_mode = "peq";
+    snprintf(ans, sizeof ans, "%s ok\nmode %s\n%s", seq, pod_mode, pod_eq[pod_out]);
     file_put(done, ans, strlen(ans), 0);
     free(req);
 }
@@ -2778,6 +2798,27 @@ static void check_eq_keep(void) {
     for (int i = 0; i < 3; ++i) {
         CHECK(peq_backup(SET[i], saved, sizeof saved) && *saved);
         snprintf(text, sizeof text, "%s/EQ/%s", card, saved), unlink(text);
+    }
+    /* the old EQ put back as it was, its preamp too, and off when it was off; it stays the user's own, so the
+     * next Apply can put it back again even without its file */
+    {
+        static const char MINE[] = "Preamp: -3.5 dB\nFilter 1: ON PK Fc 4321 Hz Gain -4 dB Q 2\n";
+        static const char *const MODE[] = { "peq", "off", "3eq" };
+        for (int i = 0; i < 3; ++i) {
+            char name[BEFORE_NAME], mode[8];
+            snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", MINE), pod_mode = MODE[i];
+            apply_on(&q, JACK, P1);
+            CHECK(!strcmp(pod_mode, "peq") && q.was_3eq == (i == 2));
+            CHECK((b = peq_before(name, mode)) && !strcmp(b, MINE) && !strcmp(mode, MODE[i]));
+            free(b);
+            apply_on(&q, JACK, P2); /* another of Ear Lab's: the user's own is still the one before */
+            CHECK(eq_put_back(&q));
+            for (int k = 0; k < 4 && q.state == EQ_WAITING; ++k) pod_answer(), eq_poll(&q);
+            CHECK(q.state == EQ_OK && !strcmp(pod_eq[JACK], MINE) && !strcmp(pod_mode, i == 1 ? "off" : "peq"));
+            snprintf(text, sizeof text, "%s/EQ/%s", card, name), unlink(text);
+            CHECK(!peq_before(name, mode) && !eq_put_back(&q));
+        }
+        pod_mode = "peq";
     }
     /* one kept already isn't kept twice; past 999 the EQ isn't replaced: no copy is written over */
     CHECK(peq_backup(FOREIGN, saved, sizeof saved) && !strcmp(saved, "before_ear_lab 2.txt"));

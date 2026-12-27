@@ -19,6 +19,7 @@
 #define ACTIVE_FILE "profile.txt"
 #define PREVIEW_FILE "preview.txt"
 #define APPLIED_FILE "applied.txt"
+#define BEFORE_FILE "before.txt"
 
 /* Profiles, one per IEM: the sliders, calibration and export below are the active one's. */
 #define PROFILES_MAX 40 /* a page of them, with its rows for New, Rename and Delete, is within ROWS_MAX */
