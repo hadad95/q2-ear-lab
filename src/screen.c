@@ -106,6 +106,20 @@ static int num(const char **s, int *h) {
     return neg ? -n : n;
 }
 
+static int ignored[4]; /* keys, 0 none */
+
+void screen_ignore(int key) {
+    for (int i = 0; i < 4; ++i)
+        if (!ignored[i] || ignored[i] == key) { ignored[i] = key; return; }
+}
+
+/* 1 when key's release is one to leave out, this once */
+static int was_ignored(int key) {
+    for (int i = 0; i < 4; ++i)
+        if (key && ignored[i] == key) return ignored[i] = 0, 1;
+    return 0;
+}
+
 int screen_wait(int ms, event_t *e) {
     struct pollfd p = { sock, POLLIN, 0 };
     char msg[64];
@@ -123,6 +137,7 @@ int screen_wait(int ms, event_t *e) {
         while (*r == ' ') ++r;
         e->act = *r ? *r++ : 0;
         e->a = num(&r, 0), e->b = num(&r, 0);
+        if (e->kind == 'k' && e->act == 'u' && was_ignored(e->a)) e->kind = 0;
         break;
     case 'w': e->a = num(&r, 0); break;
     case 'v':

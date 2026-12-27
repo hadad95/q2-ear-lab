@@ -27,6 +27,7 @@ typedef struct {
 } event_t;
 /* Waits up to ms for one; 1 with it in e, 0 none (or a signal). */
 int screen_wait(int ms, event_t *e);
+void screen_ignore(int key); /* its next release isn't given: the press was dropped (run_drain) */
 /* A wheel's travel as steps of the Q2's own wheel at the user's sensitivity: + is clockwise. */
 int wheel_steps(int travel);
 /* The input socket's path, for the volume's answers (bound by screen_open). */

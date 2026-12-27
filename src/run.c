@@ -74,7 +74,15 @@ int vol_event(vol_t *v, const event_t *e) {
 }
 
 void run_drain(vol_t *vol) {
-    for (event_t event; screen_wait(0, &event);) vol_event(vol, &event);
+    int held[4] = { 0 }, count = 0; /* down, and not up yet: the release is still to come, and would act alone */
+    for (event_t event; screen_wait(0, &event);) {
+        if (vol_event(vol, &event) || event.kind != 'k') continue;
+        int at = 0;
+        while (at < count && held[at] != event.a) ++at;
+        if (event.act == 'd' && at == count && count < 4) held[count++] = event.a;
+        if (event.act == 'u' && at < count) held[at] = held[--count];
+    }
+    for (int i = 0; i < count; ++i) screen_ignore(held[i]);
 }
 
 /* Q2 Pod takes a volume request only while Ear Lab has the sound, so its answer is awaited, half a

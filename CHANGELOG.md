@@ -54,6 +54,7 @@
   - Calibrate checks that the card can be written before the test, not after it.
   - Fixed from Attune: when the output is busy, Calibrate and Sliders show the whole message, with what to do about it.
   - Calibrate: a second press of an answer is ignored, a new calibration no longer starts at 0% strength, and after a Reset the result doesn't call it your first.
+  - Fixed from Attune: a key pressed while a run opens and let go just after no longer acts on its first screen.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
