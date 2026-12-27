@@ -251,6 +251,26 @@ int para(int y, const char *msg) {
     return y + count * 19;
 }
 
+void side_cards(int y, int b) {
+    enum { W = (WIDE - 6) / 2, H = 40, ROUND = 26, PX = 18 | BOLD };
+    static const char *const LETTER[] = { "A", "B" }, *const NAME[] = { "Flat", "EQ" };
+    for (int i = 0; i < 2; ++i) {
+        int on = i == b, x = i ? EDGE + WIDE - W : EDGE, mid = y + H / 2;
+        int at = x + (W - ROUND - 9 - text_w(NAME[i], PX)) / 2;
+        round_rect((float)x, (float)y, W, H, 14, on ? ACCENT : CARD);
+        round_rect((float)at, (float)mid - ROUND / 2, ROUND, ROUND, ROUND / 2, on ? ON_ACCENT : theme.track);
+        text_mid(at + ROUND / 2, mid, MIDDLE, LETTER[i], 16 | BOLD, on ? ACCENT : TEXT);
+        text_mid(at + ROUND + 9, mid, LEFT, NAME[i], PX, on ? ON_ACCENT : TEXT);
+    }
+}
+
+void load_page(const char *title, const char *what) {
+    page_title(title, 0);
+    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
+    text_mid(32, 55, LEFT, "Getting ready", 18 | BOLD, TEXT);
+    para(81, what);
+}
+
 void fail_page(const char *title, const char *what, const char *why) {
     page_title(title, 0);
     card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
@@ -291,5 +311,5 @@ void volume_box(int level) {
     over(X, Y, W, H);
     text_mid(X + 20, Y + 26, LEFT, "Volume", 17, TEXT);
     text_mid(X + W - 20, Y + 26, RIGHT, number, 22 | BOLD, TEXT);
-    value_bar(X + 20, Y + 52, W - 40, 6, 0, &bar);
+    value_bar(X + 20, Y + 52, W - 40, 6, 8, &bar);
 }

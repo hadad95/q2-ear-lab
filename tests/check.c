@@ -1736,6 +1736,10 @@ static void check_theme(void) {
         check_theme_case("classic", env);
 #undef D
     }
+    theme_t was = theme; /* the theme's own text kept on an accent it almost reads on, not black */
+    theme_set(0xf4f4f4, 0x171717, 0xc45400, 0xf4f4f4);
+    CHECK(ON_ACCENT == 0xf4f4f4 && theme_contrast(ACCENT, 0xc45400) < 1.2);
+    theme = was;
     unsetenv("Q2_POPUP"), check_theme_case("none", "");
     check_theme_case("faint", "modern 202020 303030 383838 343434 2670d2 ffffff");
     check_theme_case("lost pick", "modern f4f4f4 dddddd 171717 555555 f0f0f0 171717");

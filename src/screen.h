@@ -125,6 +125,8 @@ void page_title(const char *title, const char *corner); /* corner: small, on its
 void option_card(int y, int h, int sel, const char *name, const char *val); /* a wide one; val 0: none */
 void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb); /* what a key does, and the key */
 int para(int y, const char *msg); /* msg wrapped on a wide card from line y, a line each 19: where the next would go */
+void side_cards(int y, int b); /* A and B, 40 high: the side playing filled with the accent */
+void load_page(const char *title, const char *what);                  /* a run getting its music ready */
 void fail_page(const char *title, const char *what, const char *why); /* nothing to do but leave */
 /* The page of one value, under a graph's card 142 high: the value large, its bar, and what its ends are */
 void value_card(const char *val, const bar_t *bar, const char *low, const char *high);

@@ -43,8 +43,6 @@ static const shape_t SHAPES[] = {
 static const shape_t *TEST = CHECKS;
 static int TESTS = CHECKS_N;
 static const char *title = "A/B check", *who = "listen";
-/* the footer: what the wheel picks, by name */
-static const char *wheel = "Wheel: EQ \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
 
 enum { M_RESUME, M_RESTART, M_NEXT, M_END, MENU };
 static const char *const MENU_ROW[MENU] = { "Resume", "Play from the start", "Another clip", "End" };
@@ -56,56 +54,34 @@ static struct {
     ab_cfg_t cfg;
     ab_match_t match;
     double head; /* the run's turn-down so far: only grows, so A's level stays put */
+    int none;    /* there is nothing to play, for the reason in note */
     int rest;    /* the break reminder is up, the excerpt paused */
     char note[160];
 } ls;
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-/* the side playing, as training shows it */
-static void pill(int x, int on, const char *s) {
-    int w = 90, h = 24, y = 126;
-    fill(x, y, w, h, on ? ACCENT : SEL);
-    text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
-}
-
-/* The curve as a scroll box from y, as Find the peak's band: the wheel's, so always chosen, with the
- * up and down arrows; the wheel wraps round from the last curve to the first. As wide as the
- * longest name needs, so it keeps its width as the wheel turns, and no narrower than Find the
- * peak's. The y under it. */
-static int curve_box(int y) {
-    int px = 20, widest = 0;
-    for (int i = 0; i < TESTS; ++i)
-        if (text_w(TEST[i].name, px) > widest) widest = text_w(TEST[i].name, px);
-    int bw = widest + 36 + 32, bh = 44;
-    bw = bw < 180 ? 180 : bw > VIEW_W - 40 ? VIEW_W - 40 : bw;
-    int bx = (VIEW_W - bw) / 2, room = bw - 36;
-    char fit[96];
-    fill(bx, y, bw, bh, ACCENT);
-    text_fit(TEST[ls.test].name, px, room - 8, fit, sizeof fit);
-    text_at(bx + (room - text_w(fit, px)) / 2, y + (bh - px) / 2 - 1, fit, px, ON_ACCENT);
-    spin_arrows(bx + bw - 18, y + bh / 2, 14, ON_ACCENT);
-    return y + bh;
-}
-
 static void draw(void) {
     char line[200], a[24], b[24];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    if (!ls.menu) header(title, ls.playing ? ls.src.name : "", 0);
     if (ls.menu) {
         menu_draw(title, !ls.playing, ls.playing ? ls.src.name : ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
     } else if (!ls.playing) {
-        note_draw(150, ls.note);
-        footer("Return: leave");
+        if (ls.none) fail_page(title, "Can't play", ls.note);
+        else load_page(title, ls.note);
     } else {
-        curve(&TEST[ls.test].p, AB_RATE, !ls.b, 0, 0, 0);
-        pill(VIEW_W / 2 - 96, !ls.b, "A  Flat");
-        pill(VIEW_W / 2 + 6, ls.b, "B  EQ");
-        int below = curve_box(168);
+        page_title(title, 0);
+        card(EDGE, CARDS_TOP, WIDE, 120, 14, 0);
+        text_mid(VIEW_W / 2, 49, MIDDLE, text_fit(ls.src.name, 15, WIDE - 32, line, sizeof line), 15, TEXT);
+        graph(EDGE + 12, 62, WIDE - 24, 84, &TEST[ls.test].p, 0, AB_RATE, !ls.b, 0, 0, 0);
+        side_cards(160, ls.b);
+        card(EDGE, 206, WIDE, 58, 14, 1); /* outlined: the wheel changes it */
+        text_mid(32, 225, LEFT, TEST[ls.test].name, 18 | BOLD, TEXT);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
         snprintf(line, sizeof line, "Matched in loudness: A %s, B %s", a, b);
-        centred(below + 12, line, 15, DIM, 320);
-        footer(wheel);
+        text_mid(32, 247, LEFT, line, 14, TEXT);
+        spin_arrows(VIEW_W - 38, 235, 14, TEXT);
+        text_mid(VIEW_W / 2, 281, MIDDLE, "Play/Pause: A or B \xc2\xb7 Return: menu", 14, TEXT);
     }
     if (ls.rest) break_draw();
     vol_draw(&ls.vol);
@@ -119,6 +95,11 @@ static void note(const char *s) {
     snprintf(ls.note, sizeof ls.note, "%s", s);
     draw();
     ls.dirty = 1;
+}
+
+static void nothing(const char *why) {
+    ls.none = 1;
+    note(why);
 }
 
 /* ---- Playing ------------------------------------------------------------------------------------ */
@@ -138,15 +119,16 @@ static void set_test(int t) {
 static int start_excerpt(void) {
     char why[160];
     if (ls.playing) play_stop(), ls.playing = 0;
+    ls.none = 0;
     if (!source_next(&ls.src, &run_quit, note, why, sizeof why)) {
-        note(why);
+        nothing(why);
         return 0;
     }
     ls.b = 0;
     set_test(ls.test);
     if (!play_start(ls.src.ex.lr, ls.src.loop, &ls.cfg)) {
         snprintf(why, sizeof why, "%s", *play_error() ? play_error() : "Can't play: the output didn't open");
-        note(why);
+        nothing(why);
         return 0;
     }
     ls.playing = 1;
@@ -205,6 +187,7 @@ static void input(const event_t *e) {
             break;
         case KEY_CENTRE:
             if (ls.menu) menu_pick();
+            else if (!ls.playing) run_quit = 1; /* Leave */
             break;
         case KEY_RETURN:
             if (!ls.playing && !ls.menu) run_quit = 1;
@@ -223,11 +206,10 @@ int listen_main(int argc, char **argv) {
     memset(&ls, 0, sizeof ls);
     ls.vol.level = -1;
     const char *ctx = getenv("Q2_CONTEXT");
-    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph",
-        wheel = "Wheel: curve \xc2\xb7 Play/Pause: A or B \xc2\xb7 Return: menu";
+    if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph";
     source_init(&ls.src); /* before the sound is taken */
     if (!run_begin(who, argc, argv, &sound)) return 1;
-    if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
     else if (help_first(who) && start_excerpt()) vol_init(&ls.vol);
     run_drain(&ls.vol);
     ls.dirty = 1;

@@ -11,10 +11,10 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: a scroll box at 2 kHz with up and down arrows, A and B above"></td>
     <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: the words in opposite pairs, warmer was right, a peak at 300 Hz, its curve shown"></td>
     <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: Gain being edited at -7.5 dB, your own filter at 1.26 kHz and its curve, Frequency, Gain and Check"></td>
-    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve, A and B, the curve's name in a scroll box with up and down arrows"></td>
+    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve on a card, A and B with B playing, and under them the curve's name with up and down arrows"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
+    <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, B playing, its name and how A and B are matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
     <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>

@@ -67,6 +67,15 @@ void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     /* the accent: the theme's pick, moved toward the text until it stands out from the
      * background (a pale accent on Light Mode's paper deepens, keeping its hue) */
     theme.accent = stand_out(pick, text, bg);
+    /* and when the theme's own text almost reads on it, a little deeper, sooner than black text */
+    if (theme_contrast(pick_text, theme.accent) >= 3)
+        for (double t = 0; t <= 0.3; t += 0.02) {
+            pix deep = mix(theme.accent, 0, t);
+            if (theme_contrast(deep, bg) < 3) break;
+            if (theme_contrast(pick_text, deep) < 4.5) continue;
+            theme.accent = deep;
+            break;
+        }
     theme.on_accent = theme_contrast(pick_text, theme.accent) >= 4.5 ? pick_text : ink_on(theme.accent);
     /* a card stands out from the background by its fill alone: black takes more of it than a grey does, and paper less */
     int light = theme_contrast(bg, 0) > theme_contrast(bg, 0xffffff);
