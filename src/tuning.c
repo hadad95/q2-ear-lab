@@ -31,6 +31,7 @@ static struct {
     int sel, top, taken, bypass, dirty, changed, cal_changed;
     int base, rows; /* base: 1 when the Calibration row comes first */
     int applied; /* an Apply went through in this run */
+    int warned;  /* Return said that something isn't saved: the next one leaves */
     int previewing, paused, no_song; /* no_song: none to play (it is chosen on the page) */
     vol_t vol;
     char song[300], note[128], toast[128];
@@ -117,16 +118,32 @@ static void select_row(int r) {
     vs.dirty = 1;
 }
 
+static const char *unsaved_msg(void) {
+    return card_full() ? "Not saved: the card is full" : "Not saved: couldn't write to the card";
+}
+
 static void save_changes(void) {
     int failed = 0;
     if (vs.changed) tuning_save(vs.v) ? (void)(vs.changed = 0) : (void)(failed = 1);
     if (vs.cal_changed) calib_save(&cal, 0) ? (void)(vs.cal_changed = 0) : (void)(failed = 1);
-    if (failed) toast(card_full() ? "Not saved: the card is full" : "Not saved: couldn't write to the card");
+    if (failed) toast(unsaved_msg());
+    else vs.warned = 0;
 }
 
 static void let_go(void) {
     vs.taken = 0, vs.dirty = 1;
     save_changes();
+}
+
+/* Return: what the card wouldn't take is said first; the next press tries again, then leaves */
+static void leave(void) {
+    save_changes();
+    if ((vs.changed || vs.cal_changed) && !vs.warned) {
+        char t[128];
+        snprintf(t, sizeof t, "%s\nPress again to leave without it", unsaved_msg());
+        toast(t), vs.warned = 1;
+    } else
+        run_quit = 1;
 }
 
 static void press(void) {
@@ -153,8 +170,8 @@ static void press(void) {
             toast(card_full() ? "The card is full: free some space" : "Couldn't write to the card's EQ folder");
         break;
     case A_RESET:
-        memset(vs.v, 0, sizeof vs.v), vs.changed = 1, chain_update(), let_go();
-        toast("All sliders at 0");
+        memset(vs.v, 0, sizeof vs.v), vs.changed = 1, chain_update();
+        toast("All sliders at 0"), let_go(); /* its own toast, when it can't save, is the one shown */
         break;
     }
     vs.dirty = 1;
@@ -181,7 +198,7 @@ static void input(const event_t *e) {
         case KEY_CENTRE: press(); break;
         case KEY_RETURN:
             if (vs.taken) let_go();
-            else run_quit = 1;
+            else leave();
             break;
         case KEY_PLAY:
             if (vs.previewing) vs.paused = !vs.paused, preview_pause(vs.paused), vs.dirty = 1;
