@@ -418,6 +418,33 @@ static void check_chain(void) {
         CHECK(NEAR(got, want, 0.05));
     }
 
+    /* a song at 96 or 192 kHz: as Pod's EQ sounds there, to 20 kHz, though the chain runs at 48 */
+    static const double SONG[] = { 88200, 96000, 176400, 192000, 352800 };
+    unsigned seed = 5;
+    double worst = 0, plain_worst = 0;
+    for (int run = 0; run < 100; ++run) {
+        preset_t p = { 0 };
+        double song = SONG[run % 5], hz[60], want[60];
+        for (int i = 0; i < SLIDERS; ++i) v[i] = run < 2 ? (run ? 40 : -40) : (int)(rand_next(&seed) % 81) - 40;
+        tuning_bands(v, &p, 0);
+        for (int i = 0; i < 8; ++i) /* and a calibration's filters */
+            p.b[p.n++] = (band_t){ F_PK, 1000 + rand_next(&seed) % 11700, (int)(rand_next(&seed) % 9) - 6, 0.7 + (rand_next(&seed) % 34) / 10.0 };
+        for (int i = 0; i < 60; ++i) hz[i] = 20 * pow(1000, i / 59.0);
+        preset_response(&p, song, hz, want, 60);
+        chain_make_for(&p, 48000, song, -6, &c);
+        CHECK(NEAR(20 * log10(c.g), -6, 1e-4));
+        for (int i = 0; i < 60; ++i) {
+            worst = fmax(worst, fabs(10 * log10(power_all(c.c, c.n, hz[i], 48000)) - want[i]));
+            plain_worst = fmax(plain_worst, fabs(preset_db(&p, hz[i], 48000) - want[i]));
+        }
+    }
+    CHECK(worst < 0.5 && plain_worst > 2);
+    if (worst >= 0.5) fprintf(stderr, "high rates: %.2f dB off, plainly %.2f\n", worst, plain_worst);
+    /* one at 22.05 kHz: a band past what it holds does nothing, as in Pod */
+    preset_t high = { 2, { { F_PK, 12000, 6, 1 }, { F_PK, 1000, 6, 1 } } };
+    chain_make_for(&high, 48000, 22050, 0, &c);
+    CHECK(c.c[0].b0 == 1 && !c.c[0].b1 && !c.c[0].a1 && c.c[1].b0 != 1);
+
     /* a slider's step, faded over one block: no jump bigger than the sine's own steps */
     double w[SLIDERS] = { 0 };
     preset_t a = { 0 }, b = { 0 };
@@ -3380,7 +3407,7 @@ static void check_fair_preview(void) {
     for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
         chain_t on, off;
         preset_t p = { 0 };
-        profile_chain(CASE[i].c, CASE[i].v, 0, 48000, &on), profile_chain(CASE[i].c, CASE[i].v, 1, 48000, &off);
+        profile_chain(CASE[i].c, CASE[i].v, 0, 48000, 48000, &on), profile_chain(CASE[i].c, CASE[i].v, 1, 48000, 48000, &off);
         profile_bands(CASE[i].c, CASE[i].v, &p, 1);
         CHECK(on.n == p.n && off.n == p.n); /* the bands in the same places, for the fade */
         /* equally loud, and never turned up: the plain song can't clip */

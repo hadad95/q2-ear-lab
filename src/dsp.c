@@ -129,11 +129,56 @@ void tuning_bands(const double values[SLIDERS], preset_t *preset, int keep) {
 
 /* ---- The chain ------------------------------------------------------------------------------ */
 
-void chain_make(const preset_t *p, double rate, double gain_db, chain_t *c) {
+static double mag2(const coeff_t *k, double f, double rate) { return power_all(k, 1, f, rate); }
+
+/* A biquad at rate that sounds as the band does at song, a higher rate, where its top isn't squeezed under Nyquist:
+ * the band's poles brought to rate, and the zeros that give its response at 0 Hz, its centre and MATCH_TOP (as M.
+ * Vicanek's "Matched Second Order Digital Filters" does for analogue ones). Within 0.3 dB to 20 kHz for all of
+ * Tuning's sliders at once, where the plain one is up to 2.7 dB off. */
+#define MATCH_TOP 18000.0
+static coeff_t band_matched(const band_t *band, double rate, double song) {
+    band_t boost = *band;
+    boost.gain = fabs(band->gain); /* a cut is a boost's inverse, and closer worked out as that */
+    coeff_t at_song = band_coeff(&boost, song), k;
+    double ratio = song / rate, half = -at_song.a1 / 2, under = half * half - at_song.a2;
+    if (under < 0) { /* a pair of poles, or two real ones */
+        double radius = pow(at_song.a2, ratio / 2), angle = acos(half / sqrt(at_song.a2)) * ratio;
+        k.a1 = -2 * radius * cos(angle), k.a2 = radius * radius;
+    } else {
+        double one = half + sqrt(under), two = half - sqrt(under);
+        if (two <= 0) return band_coeff(band, rate); /* none of ours at 88.2 kHz and up */
+        one = pow(one, ratio), two = pow(two, ratio);
+        k.a1 = -(one + two), k.a2 = one * two;
+    }
+    /* |H|^2 = (n0 (1 - s) + n1 s + n2 4 s (1 - s)) / (the same of the poles), s = sin^2(w / 2) */
+    double p0 = pow(1 + k.a1 + k.a2, 2), p1 = pow(1 - k.a1 + k.a2, 2), p2 = -4 * k.a2;
+    double n0 = mag2(&at_song, 0, song) * p0, left[2], x[2], y[2];
+    const double at[2] = { band->fc, MATCH_TOP };
+    for (int i = 0; i < 2; ++i) {
+        double s = pow(sin(PI * at[i] / rate), 2);
+        x[i] = s, y[i] = 4 * s * (1 - s);
+        left[i] = mag2(&at_song, at[i], song) * (p0 * (1 - s) + p1 * s + p2 * y[i]) - n0 * (1 - s);
+    }
+    double det = x[0] * y[1] - y[0] * x[1];
+    double n1 = fmax(0, (left[0] * y[1] - y[0] * left[1]) / det), n2 = (x[0] * left[1] - x[1] * left[0]) / det;
+    double mean = (sqrt(n0) + sqrt(n1)) / 2;
+    k.b0 = (mean + sqrt(fmax(0, mean * mean + n2))) / 2;
+    k.b1 = (sqrt(n0) - sqrt(n1)) / 2, k.b2 = -n2 / (4 * k.b0);
+    if (band->gain < 0) k = (coeff_t){ 1 / k.b0, k.a1 / k.b0, k.a2 / k.b0, k.b1 / k.b0, k.b2 / k.b0 };
+    return k;
+}
+
+void chain_make_for(const preset_t *p, double rate, double song, double gain_db, chain_t *c) {
     c->n = p->n;
-    for (int i = 0; i < p->n; ++i) c->c[i] = band_coeff(&p->b[i], rate);
+    for (int i = 0; i < p->n; ++i) {
+        const band_t *band = &p->b[i];
+        int plain = song <= rate || !band->gain || band->fc >= MATCH_TOP * 0.95;
+        c->c[i] = band->fc >= song / 2 ? (coeff_t){ 1, 0, 0, 0, 0 } : plain ? band_coeff(band, rate) : band_matched(band, rate, song);
+    }
     c->g = (float)pow(10, gain_db / 20);
 }
+
+void chain_make(const preset_t *p, double rate, double gain_db, chain_t *c) { chain_make_for(p, rate, rate, gain_db, c); }
 
 /* transposed direct form II, one band over a block */
 static void band_run(const coeff_t *k, float z[2][2], float *lr, int frames) {

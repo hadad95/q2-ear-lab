@@ -18,6 +18,7 @@ int tones_start(tones_t *signals);
 void preview_stop(void);              /* faded out first */
 void preview_chain(const chain_t *chain); /* faded in over the next block */
 void preview_pause(int on);           /* faded out and in; the song waits */
+int preview_rate(void);               /* the song's own rate, 0 until its first sound is decoded */
 /* Not empty when the preview stopped on an error (the song couldn't be decoded, the output
  * failed). */
 const char *preview_error(void);

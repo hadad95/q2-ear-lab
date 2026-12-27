@@ -76,6 +76,9 @@ typedef struct {
 
 /* p's bands at rate, then gain_db. */
 void chain_make(const preset_t *p, double rate, double gain_db, chain_t *c);
+/* The same as Q2 Pod's EQ plays them on a song at the rate song, which it doesn't resample: a filter near the top
+ * of the range isn't the same at 48 and at 96 kHz. */
+void chain_make_for(const preset_t *p, double rate, double song, double gain_db, chain_t *c);
 /* |H|^2 of n biquads in a row at f */
 double power_all(const coeff_t *k, int n, double f, double rate);
 /* lr, frames of interleaved left and right, filtered in place. */

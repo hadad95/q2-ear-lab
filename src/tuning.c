@@ -35,6 +35,7 @@ static struct {
     int leaving; /* Return with an Apply out: its answer first, which then leaves or says what went wrong */
     int unmark;  /* new sliders, seen now (tuning_new): saved without their mark, nothing lost when they can't be */
     int warned;  /* Return said that something isn't saved: the next one leaves */
+    int rate; /* the song's, 0 not known yet: Pod's EQ runs at it */
     int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
     char song[300], note[128], toast[200];
@@ -53,7 +54,7 @@ static void toast(const char *msg) {
  * for that alone. */
 static void chain_update(void) {
     chain_t chain;
-    profile_chain(&cal, vs.values, vs.bypass, PREVIEW_RATE, &chain);
+    profile_chain(&cal, vs.values, vs.bypass, PREVIEW_RATE, vs.rate ? vs.rate : PREVIEW_RATE, &chain);
     preview_chain(&chain);
 }
 
@@ -320,6 +321,7 @@ int tuning_main(int argc, char **argv) {
             input(&event), last = mono_ms();
         if (vs.apply.state == EQ_WAITING) applied();
         if (vs.previewing && out_watch("tuning")) vs.dirty = 1;
+        if (vs.previewing && preview_rate() != vs.rate) vs.rate = preview_rate(), chain_update();
         if (vs.previewing && !vs.paused) break_tick();
         if (vs.previewing && *preview_error()) { /* the output or the song failed on its own thread */
             snprintf(vs.note, sizeof vs.note, "No preview: %s", preview_error());

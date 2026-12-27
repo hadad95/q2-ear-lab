@@ -572,7 +572,9 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < frames; ++i)
         if (up ? pcm[2 * i] < -1000 : pcm[2 * i] > 1000) cycles += up = !up;
     double hz = cycles * (double)PREVIEW_RATE / (double)frames;
+    int rate = strstr(argv[2], "96") ? 96000 : 44100;
     int ok = fabs(got - want) < 0.2 && fabs(hz - 1000) < 20 && !silent && heap_mb < 8;
+    if (preview_rate() != rate && !strstr(argv[2], "rate")) ok = 0, printf("its rate: %d, want %d\n", preview_rate(), rate);
     printf("%s %s from %s s: %zu frames, tone %.0f Hz, %.2f dB, want %.2f, %d silent blocks, heap %.1f MB\n",
            ok ? "ok  " : "FAIL", argv[2], argv[3], frames, hz, got, want, silent, heap_mb);
     return !ok;

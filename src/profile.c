@@ -782,21 +782,21 @@ void profile_bands(const calib_t *cal, const double values[SLIDERS], preset_t *p
     tuning_bands(values, preset, keep);
 }
 
-void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, chain_t *out) {
+void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, int song, chain_t *out) {
     static const double ZERO[SLIDERS];
     preset_t preset = { 0 };
     calib_t off = *cal;
     off.strength = 0;
     profile_bands(cal, values, &preset, 1);
-    double pre = preset_auto_preamp(&preset, rate);
+    double pre = preset_auto_preamp(&preset, song);
     if (bypass) {
         /* as loud as the EQ: its preamp and what the bands do to music's loudness, together 0 dB at
          * most, as the preamp makes room for the bands' largest gain */
-        pre += loud_change(&preset, rate);
+        pre += loud_change(&preset, song);
         /* the bands at 0 dB in their places: the player fades from one chain to the next band by band */
         preset.n = 0, profile_bands(&off, ZERO, &preset, 1);
     }
-    chain_make(&preset, rate, pre, out);
+    chain_make_for(&preset, rate, song, pre, out);
 }
 
 int volume_too_high(int start, int now, int applied) { return !applied && start >= 0 && now > start; }

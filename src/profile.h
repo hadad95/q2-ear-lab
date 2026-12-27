@@ -85,8 +85,9 @@ int calib_discard(const calib_t *cal);
  * refuses. */
 int calib_reset(void);
 /* What the sliders' screen plays: the preset above through the chain, or with bypass (EQ preview off)
- * flat, turned to about the EQ's loudness (loud_change). The EQ's own level is what Apply gives. */
-void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, chain_t *out);
+ * flat, turned to about the EQ's loudness (loud_change). The EQ's own level is what Apply gives. At rate, for a
+ * song that is at the rate song. */
+void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, int song, chain_t *out);
 /* 1 when leaving the sliders should put the Q2's volume back from now to start (-1 unknown): it was
  * turned up, perhaps against the preview's preamp, and no Apply put that preamp on the music. */
 int volume_too_high(int start, int now, int applied);

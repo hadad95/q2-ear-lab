@@ -33,6 +33,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t room = PTHREAD_COND_INITIALIZER, filled = PTHREAD_COND_INITIALIZER;
 static volatile int decoding; /* the decoder is on its song: a short ring is waited for */
 static volatile int streaming; /* a song plays: the decoder goes on */
+static volatile int song_rate; /* the song's own, 0 until it is decoded */
 static const char *volatile error; /* the song's, 0 none; the output has its own */
 
 /* frames pushed, waiting for room; 0 when the preview stops */
@@ -207,7 +208,7 @@ again:
                     error = "Can't resample this song";
                     goto done;
                 }
-                in_layout = layout, in_fmt = fr->format, in_rate = fr->sample_rate;
+                in_layout = layout, in_fmt = fr->format, in_rate = song_rate = fr->sample_rate;
             }
             /* the frame the seek landed in: from the start on, not from the frame's own start */
             int skip = at < from ? (int)((from - at) * PREVIEW_RATE) : 0;
@@ -280,7 +281,7 @@ static void fill(float *lr, int frames) {
 /* ---- The player ------------------------------------------------------------------------------- */
 
 static void begin(void) {
-    error = 0, paused = 0, level = 0, decoding = 0; /* faded in */
+    error = 0, paused = 0, level = 0, decoding = 0, song_rate = 0; /* faded in */
     memset(&mem, 0, sizeof mem);
 }
 
@@ -326,4 +327,5 @@ void preview_chain(const chain_t *chain) {
 }
 
 void preview_pause(int on) { paused = on; }
+int preview_rate(void) { return song_rate; }
 const char *preview_error(void) { return error ? error : out_error(); }
