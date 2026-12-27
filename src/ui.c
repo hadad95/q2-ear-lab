@@ -207,11 +207,11 @@ void load_page(const char *title, const char *what) {
     screen_show();
 }
 
-void fail_page(const char *title, const char *what, const char *why) {
+void fail_page(const char *title, const char *what, const char *why, const char *way_out) {
     page_title(title, 0);
     text_mid(TEXT_X, 55, LEFT, what, 18 | BOLD, TEXT);
     para(81, why);
-    option_card(139, 47, 1, "Leave", 0);
+    option_card(139, 47, 1, way_out, 0);
 }
 
 /* a box over the screen, what is under it greyed */
@@ -222,7 +222,7 @@ static void over(int x, int y, int w, int h) {
 }
 
 void popup(const char *msg) {
-    enum { PX = 17, LINE = 24, W = 300, PAD = 16, MAX = 3 };
+    enum { PX = 17, LINE = 24, W = 300, PAD = 16, MAX = 4 };
     char lines[MAX][160], head[160];
     size_t first = strcspn(msg, "\n");
     int bold = 0;

@@ -1,0 +1,367 @@
+/* make check: the full-screen runs, driven as a user does. Each runs on a thread of its own with its real
+ * code, over a screen that keeps the text drawn, and a sound and music that are fakes; a check presses a key,
+ * waits for the run to have drawn, and reads what the page says and what history.csv holds. */
+#include "bands.h"
+#include "calib.h"
+#include "earlab.h"
+#include "eq.h"
+#include "help.h"
+#include "history.h"
+#include "output.h"
+#include "preview.h"
+#include "results.h"
+#include "run.h"
+#include "sound.h"
+#include "source.h"
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int fails, checks;
+#define CHECK(c)                                                                                   \
+    do {                                                                                           \
+        ++checks;                                                                                  \
+        if (!(c)) ++fails, fprintf(stderr, "%s:%d: failed: %s\n    on the screen: %s\n", __FILE__, __LINE__, #c, page); \
+    } while (0)
+
+#define BUSY "The output is busy: play and pause a song, then try again"
+#define NO_CLIP "The last song can't be played: ended after 3.0 s"
+
+/* ---- The screen: the text on it, since it was last cleared ------------------------------------- */
+
+pix canvas[VIEW_H][VIEW_W];
+static char page[4096];
+
+static int shown(const char *text) { return strstr(page, text) != 0; }
+
+int screen_open(void) { return 1; }
+void screen_close(void) {}
+void screen_show(void) {}
+int screen_input_ok(void) { return 1; }
+int screen_returned(int ms) { return 0; }
+void screen_ignore(int key) {}
+int wheel_steps(int travel) { return travel; }
+int font_open(void) { return 1; }
+void blend_px(int x, int y, pix rgb, int alpha) {}
+void fill(int x, int y, int w, int h, pix rgb) {
+    if (w == VIEW_W && h == VIEW_H) *page = 0;
+}
+/* a letter 0.4 of the size wide: a little more than the Q2's font gives a sentence */
+int text_w(const char *text, int px) { return (int)strlen(text) * (px & ~BOLD) * 2 / 5; }
+void text_at(int x, int y, const char *text, int px, pix rgb) {
+    size_t len = strlen(page);
+    snprintf(page + len, sizeof page - len, "%s ", text);
+}
+const char *text_fit(const char *text, int px, int w, char *out, int n) {
+    int len = (int)strlen(text);
+    if (text_w(text, px) <= w && len < n) return strcpy(out, text);
+    while (len && (text_w("\xe2\x80\xa6", px) + len * (px & ~BOLD) * 2 / 5 > w || len + 4 > n)) --len;
+    snprintf(out, (size_t)n, "%.*s\xe2\x80\xa6", len, text);
+    return out;
+}
+
+/* ---- The run, and its keys --------------------------------------------------------------------- */
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t moved = PTHREAD_COND_INITIALIZER;
+static pthread_t thread;
+static int waiting, given, ended; /* the run waits for a key; one is on its way; the run is over */
+static event_t next;
+static int (*run_main)(int, char **);
+
+int screen_wait(int ms, event_t *event) {
+    if (!ms) return 0;
+    pthread_mutex_lock(&lock);
+    waiting = 1, pthread_cond_broadcast(&moved);
+    while (!given) pthread_cond_wait(&moved, &lock);
+    *event = next, given = waiting = 0;
+    pthread_mutex_unlock(&lock);
+    return event->kind != 0;
+}
+
+static void *run_thread(void *arg) {
+    char *argv[] = { "q2-ear-lab", 0 };
+    run_main(1, argv);
+    pthread_mutex_lock(&lock);
+    ended = 1, pthread_cond_broadcast(&moved);
+    pthread_mutex_unlock(&lock);
+    return 0;
+}
+
+static void settled(void) { /* till the run has drawn and waits, or is over */
+    pthread_mutex_lock(&lock);
+    while (!ended && (given || !waiting)) pthread_cond_wait(&moved, &lock);
+    pthread_mutex_unlock(&lock);
+}
+
+static void send(event_t event) {
+    pthread_mutex_lock(&lock);
+    if (!ended) next = event, given = 1, pthread_cond_broadcast(&moved);
+    pthread_mutex_unlock(&lock);
+    settled();
+}
+
+static void press(int key) { send((event_t){ .kind = 'k', .act = 'u', .a = key }); }
+static void wheel(int steps) { send((event_t){ .kind = 'w', .a = steps }); }
+static void nothing_pressed(void) { send((event_t){ .kind = 't', .act = 'm' }); } /* the run looks round once */
+
+static void start(int (*entry)(int, char **), const char *context) {
+    run_main = entry, waiting = given = ended = 0, run_quit = 0;
+    setenv("Q2_CONTEXT", context, 1);
+    pthread_create(&thread, 0, run_thread, 0);
+    settled();
+}
+
+static void finish(void) {
+    run_quit = 1;
+    nothing_pressed();
+    pthread_join(thread, 0);
+}
+
+static void menu_choose(int row) {
+    press(KEY_RETURN), wheel(row), press(KEY_CENTRE);
+}
+enum { RESUME, FROM_START, ANOTHER_CLIP, END };
+
+/* ---- The sound, and the music ------------------------------------------------------------------ */
+
+static const char *output_error = ""; /* why nothing plays */
+
+int sound_take(void) { return 1; }
+void sound_give(void) {}
+int sound_where(void) { return 0; }
+int player_pause(void) { return 1; }
+void volume_ask(const char *text) {}
+int play_start(const short *lr, int loop, const ab_cfg_t *cfg) { return !*output_error; }
+void play_stop(void) {}
+void play_config(const ab_cfg_t *cfg) {}
+void play_side(int b) {}
+void play_pause(int on) {}
+void play_restart(void) {}
+const char *play_error(void) { return output_error; }
+int tones_start(tones_t *signals) { return !*output_error; }
+void preview_stop(void) {}
+const char *preview_error(void) { return output_error; }
+int out_latency(void) { return 0; }
+int out_lost(void) { return 0; }
+int out_follow(void) { return 0; }
+void out_gain(int volume, int level) {}
+unsigned out_underruns(void) { return 0; }
+unsigned out_clips(void) { return 0; }
+const char *out_name(void) { return "plughw:0,0"; }
+
+static int no_clip;          /* none can be loaded */
+static double top_hz = 2e4;  /* the clips have no sound above this */
+static unsigned music_seed = 1;
+
+void source_init(source_t *source) { memset(source, 0, sizeof *source), source->seed = music_seed; }
+void source_free(source_t *source) { free(source->ex.lr), source->ex.lr = 0; }
+int source_next(source_t *source, volatile sig_atomic_t *stop, void (*note)(const char *), char *why, size_t n) {
+    source_free(source);
+    if (no_clip) return snprintf(why, n, NO_CLIP), 0;
+    source->ex.frames = source->loop = AB_RATE / 10;
+    source->ex.lr = malloc(sizeof(short) * 2 * (size_t)source->loop);
+    for (int i = 0; i < 2 * source->loop; ++i) source->ex.lr[i] = (short)(rand_next(&source->seed) % 8000 - 4000);
+    source->flat = loudness(source->ex.lr, source->loop, AB_RATE, 0);
+    for (int k = 0; k < THIRDS; ++k) source->thirds[k] = third_fc(k) > top_hz ? -90 : -30;
+    snprintf(source->name, sizeof source->name, "Song"), snprintf(source->ex.path, sizeof source->ex.path, "/song.flac");
+    return 1;
+}
+
+/* ---- The history ------------------------------------------------------------------------------- */
+
+static void history_path(char *path) { snprintf(path, PATH_N, "%s/" HISTORY_FILE, app_dir); }
+
+static void history_clear(void) {
+    char path[PATH_N];
+    history_path(path), remove(path);
+}
+
+/* the latest run of key's in it; trials 0 when there is none */
+static run_sum_t latest(const char *key) {
+    static results_t results;
+    results_read(&results);
+    const level_sum_t *level = results_find(&results, key);
+    return level ? level->run[level->runs - 1] : (run_sum_t){ .trials = 0 };
+}
+
+/* No change is always answered, which is wrong but for the no-change trials: from the biggest change there is, the
+ * run soon stops there. Left on the feedback of the answer that ended it. */
+static void lose_a_run(void) {
+    for (int guard = 0; guard < 40; ++guard) {
+        wheel(5), press(KEY_CENTRE); /* from 1 kHz, the middle of ten bands, to No change */
+        if (latest("peakoct").done) return;
+        press(KEY_CENTRE);
+    }
+}
+
+/* ---- The checks -------------------------------------------------------------------------------- */
+
+/* Another clip after the answer that ended a run is no way to one more question */
+static void check_clip_after_the_end(void) {
+    history_clear();
+    start(train_main, "peakoct");
+    wheel(5), press(KEY_CENTRE);
+    CHECK(shown("Trial 1 ") && shown("Centre: next"));
+    menu_choose(ANOTHER_CLIP); /* not the end yet: the next question */
+    CHECK(shown("Trial 2 ") && shown("Centre: answer"));
+    lose_a_run();
+    int trials = latest("peakoct").trials;
+    CHECK(trials == 3 && shown("Centre: next"));
+    menu_choose(ANOTHER_CLIP);
+    CHECK(shown("Over +12.0 dB") && shown("3 trials"));
+    wheel(1), press(KEY_CENTRE); /* run again */
+    CHECK(shown("Trial 1 ") && latest("peakoct").trials == trials);
+    finish();
+}
+
+/* No clip to go on with: the run's result is still to be seen */
+static void check_no_clip(int (*entry)(int, char **), const char *key, const char *result, const char *first) {
+    history_clear();
+    no_clip = 1;
+    start(entry, key);
+    CHECK(shown("Can't play") && shown(NO_CLIP) && shown("Leave") && !shown("See your result"));
+    press(KEY_CENTRE);
+    CHECK(ended);
+    finish();
+    for (int bare = 0; bare < 2; ++bare) { /* none that loads; or only ones with too little sound to ask about */
+        history_clear(); /* a run is known by its second */
+        no_clip = 0, top_hz = 2e4;
+        start(entry, key);
+        wheel(2), press(KEY_CENTRE);
+        CHECK(shown("Centre: next") && latest(key).trials == 1);
+        no_clip = !bare, top_hz = bare ? 35 : 2e4;
+        menu_choose(ANOTHER_CLIP);
+        CHECK(shown("Can't play") && shown(bare ? "No excerpt has enough" : NO_CLIP) && shown("See your result"));
+        press(bare ? KEY_CENTRE : KEY_RETURN);
+        CHECK(!ended && shown(result) && shown("Centre: run again"));
+        press(KEY_CENTRE); /* run again: a clip is looked for, and there is none yet */
+        CHECK(!ended && shown("Can't play"));
+        press(KEY_CENTRE);
+        no_clip = 0, top_hz = 2e4;
+        press(KEY_CENTRE);
+        CHECK(!ended && shown(first));
+        finish();
+    }
+}
+
+/* Spot and fix, Another clip in a try: the change stays when the clip has sound there, else it is another */
+static void check_clip_in_a_try(void) {
+    int high = 0;
+    for (music_seed = 1; music_seed <= 40; ++music_seed) {
+        history_clear();
+        top_hz = 2e4;
+        start(fixit_main, "");
+        top_hz = 1000;
+        menu_choose(ANOTHER_CLIP), wheel(2), press(KEY_CENTRE);
+        CHECK(shown("It was a ") && shown("Try 1 "));
+        char path[PATH_N], *text;
+        double band = 0;
+        history_path(path), text = file_get(path, 0);
+        if (text) sscanf(text + strlen(HISTORY_HEAD), "%*[^,],%*[^,],fixit,octave,%lf", &band);
+        free(text);
+        CHECK(band > 0);
+        high += band > 1500;
+        finish();
+    }
+    CHECK(!high);
+    top_hz = 2e4, music_seed = 1;
+    start(fixit_main, "");
+    press(KEY_CENTRE), wheel(3), press(KEY_CENTRE); /* the frequency set */
+    CHECK(shown("1.41 kHz"));
+    menu_choose(ANOTHER_CLIP);
+    CHECK(shown("1.41 kHz") && shown("Try 1 "));
+    finish();
+}
+
+/* Under the break reminder the wheel is nobody's */
+static void check_wheel_in_a_break(void) {
+    char path[PATH_N], text[64];
+    long long now = mono_ms() / 1000 + 100000;
+    setenv("EARLAB_CLOCK_S", "100000", 1);
+    snprintf(path, sizeof path, "%s/q2-ear-lab.session", tmp_dir);
+    snprintf(text, sizeof text, "%lld %lld\n", now - BREAK_AFTER_S - 5, now - 5);
+    CHECK(file_put(path, text, strlen(text), 0));
+    start(train_main, "peakoct");
+    CHECK(shown("Time for a break"));
+    wheel(2);
+    CHECK(shown("Time for a break"));
+    press(KEY_CENTRE);
+    CHECK(!shown("Time for a break") && shown(" 1 kHz "));
+    wheel(1);
+    CHECK(shown(" 2 kHz "));
+    finish();
+    unsetenv("EARLAB_CLOCK_S"), unlink(path);
+}
+
+/* The output lost: the menu says all of why, and Resume goes on */
+static void check_output_lost(void) {
+    start(train_main, "peakoct");
+    output_error = BUSY, nothing_pressed();
+    CHECK(shown("No sound") && shown(BUSY) && shown("Resume"));
+    press(KEY_CENTRE);
+    CHECK(shown("No sound") && shown(BUSY));
+    output_error = "", press(KEY_CENTRE);
+    CHECK(shown("Trial 1 ") && !shown("No sound"));
+    finish();
+    start(calibrate_main, "");
+    wheel(1), press(KEY_CENTRE);
+    CHECK(shown("How was the test?"));
+    output_error = BUSY, nothing_pressed();
+    CHECK(shown("No sound") && shown(BUSY) && shown("Resume"));
+    output_error = "";
+    finish();
+}
+
+/* An answer the card wouldn't take is said, till one is saved */
+static void check_unsaved(int (*entry)(int, char **), const char *key) {
+    char path[PATH_N];
+    history_clear(), history_path(path);
+    CHECK(!mkdir(path, 0755)); /* no file can be written there */
+    start(entry, key);
+    wheel(2), press(KEY_CENTRE);
+    CHECK(shown("Not saved in the history") && !shown("Centre: next"));
+    CHECK(!rmdir(path));
+    press(KEY_CENTRE), wheel(2), press(KEY_CENTRE);
+    CHECK(!shown("Not saved in the history") && shown("Centre: next") && latest(key).trials == 1);
+    finish();
+}
+
+/* An Apply's message, at its longest, is all in the box */
+static void check_popup(void) {
+    eq_t applied = { .state = EQ_OK, .was_3eq = 1 };
+    char said[200];
+    snprintf(applied.backed_up, sizeof applied.backed_up, "before_ear_lab 12.txt");
+    eq_outcome(&applied, "Moondrop Blessing 3 with Foam Tips XXL A", 0, said, sizeof said);
+    *page = 0, popup(said);
+    CHECK(shown("with Foam Tips XXL A") && shown("EQ/before_ear_lab 12.txt") && shown("Simple (3EQ) is now off"));
+}
+
+int main(void) {
+    static char dir[] = "/tmp/ear-lab-runs.XXXXXX";
+    char path[PATH_N], command[PATH_N];
+    if (!mkdtemp(dir)) return perror("mkdtemp"), 1;
+    setenv("EARLAB_TMP", dir, 1);
+    snprintf(card_dir, sizeof card_dir, "%s", dir);
+    paths_init(dir);
+    snprintf(path, sizeof path, "%s/q2-addon.caps", dir);
+    CHECK(file_put(path, "screen audio2 volume eq\n", 24, 0));
+    static const char *const SEEN[] = { HELP_INTRO, "peak", "fixit" };
+    for (int i = 0; i < 3; ++i) CHECK(help_mark(SEEN[i]));
+    check_clip_after_the_end();
+    check_no_clip(train_main, "peakoct", "No threshold", "Trial 1 ");
+    check_no_clip(fixit_main, "fixit", "of the change removed, on average", "Try 1 ");
+    check_clip_in_a_try();
+    check_wheel_in_a_break();
+    check_output_lost();
+    check_unsaved(train_main, "peakoct");
+    check_unsaved(fixit_main, "fixit");
+    check_popup();
+    snprintf(command, sizeof command, "rm -rf '%s'", dir);
+    if (system(command)) fprintf(stderr, "%s is left\n", dir);
+    printf("%d checks of the runs, %d failed\n", checks, fails);
+    return fails != 0;
+}

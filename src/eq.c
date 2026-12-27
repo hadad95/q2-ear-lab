@@ -165,7 +165,7 @@ void eq_outcome(const eq_t *eq, const char *profile, const char *unsaved, char *
     int len;
     if (eq->state == EQ_ERROR) len = snprintf(out, room, "Pod's EQ: %s", eq->why);
     else if (eq->state == EQ_TIMEOUT) len = snprintf(out, room, "Q2 Pod didn't answer");
-    /* three lines at most: the profile's name, which can take two, gives way to why it isn't saved */
+    /* four lines at most: the profile's name, which can take two, gives way to why it isn't saved */
     else if (*eq->backed_up)
         len = snprintf(out, room, "Applied%s%s\nOld EQ saved: EQ/%s", unsaved ? "" : " ", unsaved ? "" : profile, eq->backed_up);
     else len = snprintf(out, room, "Applied %s to Pod's EQ", unsaved ? "it" : profile);

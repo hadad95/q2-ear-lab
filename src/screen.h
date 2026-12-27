@@ -72,7 +72,7 @@ double theme_contrast(pix a, pix b); /* WCAG's contrast ratio, 1 to 21 */
 int wrap(const char *msg, int px, int w, char (*lines)[160], int max);
 /* A scroll box's up and down arrows, w wide, one over the other, centred on (cx, cy). */
 void spin_arrows(int cx, int cy, int w, pix c);
-/* A message in a box over the middle, framed in the accent, wrapped to three lines; what is before a \n in bold. */
+/* A message in a box over the middle, framed in the accent, wrapped to four lines; what is before a \n in bold. */
 void popup(const char *msg);
 /* The volume, 0-100, in a box over the middle, while it changes. */
 void volume_box(int level);
@@ -116,7 +116,8 @@ void key_card(int x, int y, int w, int h, const char *name, const char *key, pix
 int para(int y, const char *msg); /* msg wrapped on a wide card from line y, a line each 19: where the next would go */
 void side_cards(int y, int h, int b); /* A and B: the side playing filled with the accent */
 void load_page(const char *title, const char *what);                  /* a run getting its music ready, shown at once */
-void fail_page(const char *title, const char *what, const char *why); /* nothing to do but leave */
+void fail_page(const char *title, const char *what, const char *why, const char *way_out); /* all there is to do: way_out, "Leave" or */
+#define SEE_RESULT "See your result"
 /* The page of one value, under a graph's card 142 high: the value large, its bar, and what its ends are */
 void value_card(const char *val, const bar_t *bar, const char *low, const char *high);
 

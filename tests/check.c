@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -1181,6 +1182,12 @@ static void check_bands(void) {
     free(lr);
 }
 
+static const char *row_of(const trial_rec_t *trial) {
+    static char row[1024];
+    history_row(trial, row, sizeof row);
+    return row;
+}
+
 static void check_history(void) {
     char path[PATH_N], row[1024], *s;
     trial_rec_t t = { 1700000000, 1700000060, "band-peak", "octave", "1000", 9, 1.41, "2000", 0,
@@ -1199,6 +1206,26 @@ static void check_history(void) {
     int lines = 0;
     for (char *c = s; c && *c; ++c) lines += *c == '\n';
     CHECK(lines == 3);
+    free(s);
+    /* the card fills up partway through a row: none of it stays, and the next one is a row of its own */
+    struct stat before, after;
+    struct rlimit all, full;
+    CHECK(!stat(path, &before) && !getrlimit(RLIMIT_FSIZE, &all));
+    full = all, full.rlim_cur = (rlim_t)before.st_size + 50; /* write() then takes just 50 bytes, as from a full card */
+    signal(SIGXFSZ, SIG_IGN);
+    CHECK(!setrlimit(RLIMIT_FSIZE, &full));
+    int added = history_add(&t);
+    CHECK(!setrlimit(RLIMIT_FSIZE, &all));
+    CHECK(!added && !stat(path, &after) && after.st_size == before.st_size);
+    CHECK(history_add(&u) && (s = file_get(path, 0)) && !strcmp(s + before.st_size, row_of(&u)));
+    free(s);
+    unlink(path); /* and in a new one */
+    full.rlim_cur = sizeof HISTORY_HEAD + 20;
+    CHECK(!setrlimit(RLIMIT_FSIZE, &full));
+    added = history_add(&t);
+    CHECK(!setrlimit(RLIMIT_FSIZE, &all));
+    CHECK(!added && history_add(&u) && (s = file_get(path, 0)) && !strncmp(s, HISTORY_HEAD, strlen(HISTORY_HEAD)) &&
+          !strcmp(s + strlen(HISTORY_HEAD), row_of(&u)));
     free(s);
 }
 
@@ -2949,7 +2976,7 @@ static void check_eq_keep(void) {
     pod_answer();
     CHECK(eq_poll(&drop) == EQ_OK && !strcmp(pod_eq[JACK], P1));
 
-    /* (i) what is said of it, in the three lines there are */
+    /* (i) what is said of it (tests/runs.c: all of it is in the box) */
     char said[200];
     eq_outcome(&drop, "Aria", 0, said, sizeof said);
     CHECK(!strcmp(said, "Applied Aria\nOld EQ saved: EQ/before_ear_lab.txt"));

@@ -27,7 +27,7 @@ static void draw(const level_sum_t *l) {
     char text[64];
     fill(0, 0, VIEW_W, VIEW_H, BG);
     if (!l) {
-        fail_page("Progress", "No runs to show yet", "Finish a run to see it here");
+        fail_page("Progress", "No runs to show yet", "Finish a run to see it here", "Leave");
         screen_show();
         return;
     }

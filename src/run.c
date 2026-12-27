@@ -116,10 +116,12 @@ void menu_draw(const char *title, int lost, const char *what, const char *const 
     enum { ROW = 44, STEP = ROW + 6 };
     char fit[300];
     int top = 291 - count * STEP + STEP - ROW; /* the last card ends where the glass's corners let it */
+    int head = lost ? 44 : 53; /* why there is no sound can take two lines */
     page_title(title, 0);
-    text_mid(TEXT_X, 53, LEFT, lost ? "No sound" : "Paused", 18 | BOLD, TEXT);
-    if (vol->level >= 0) text_mid(VIEW_W - TEXT_X, 53, RIGHT, "< and >: volume", 15, TEXT);
-    text_mid(TEXT_X, 76, LEFT, text_fit(what, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
+    text_mid(TEXT_X, head, LEFT, lost ? "No sound" : "Paused", 18 | BOLD, TEXT);
+    if (vol->level >= 0) text_mid(VIEW_W - TEXT_X, head, RIGHT, "< and >: volume", 15, TEXT);
+    if (lost) para(63, what);
+    else text_mid(TEXT_X, 76, LEFT, text_fit(what, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
     for (int i = 0; i < count; ++i) option_card(top + i * STEP, ROW, i == sel, rows[i], 0);
 }
 

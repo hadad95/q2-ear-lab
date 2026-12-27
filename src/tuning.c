@@ -448,7 +448,7 @@ static void applied(void) {
 static int unread_main(int argc, char **argv) {
     if (!run_begin("tuning", argc, argv, 0)) return 1;
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    fail_page("Sliders", "Can't be opened", UNREAD_MSG " from the card. They are left as they are."), screen_show();
+    fail_page("Sliders", "Can't be opened", UNREAD_MSG " from the card. They are left as they are.", "Leave"), screen_show();
     for (long long end = mono_ms() + IDLE_MS; !run_quit && mono_ms() < end;) {
         event_t event;
         if (screen_wait(1000, &event) && event.kind == 'k' && event.act == 'u') run_quit |= event.a == KEY_RETURN || event.a == KEY_CENTRE;

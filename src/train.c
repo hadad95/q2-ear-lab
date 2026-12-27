@@ -105,7 +105,7 @@ static int next_excerpt(void) {
         }
         LOG("train: skipped %s: only %d of the %d bands can be asked about", ts.src.ex.path, ts.nrev, ts.m->n);
     }
-    if (!run_quit) nothing("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) source_free(&ts.src), nothing("No excerpt has enough in these bands: try other music, or pink noise");
     return 0;
 }
 
@@ -172,6 +172,7 @@ static void answer(void) {
     else if (ts.m->kind == MODE_WORD) snprintf(band, sizeof band, "%s", ts.choice[ts.truth]);
     else snprintf(band, sizeof band, "%.6g", ts.fc);
     trial_rec_t t = { ts.run, time(0), ts.m->csv_mode, ts.m->csv_level, band, ts.gain, ts.q, ans, ts.right, ts.src.ex.path };
+    *ts.unsaved = 0;
     if (!history_add(&t)) snprintf(ts.unsaved, sizeof ts.unsaved, "Not saved in the history: %s", write_error());
     ts.state = T_FEEDBACK, ts.dirty = 1;
 }
@@ -364,7 +365,7 @@ static void draw(void) {
     } else if (ts.state == T_RESULT) {
         draw_result();
     } else if (ts.state == T_NOTHING) {
-        fail_page(ts.m->title, "Can't play", ts.note);
+        fail_page(ts.m->title, "Can't play", ts.note, ts.st.trials ? SEE_RESULT : "Leave");
     } else {
         draw_trial();
     }
@@ -397,21 +398,28 @@ static void menu_pick(void) {
     case M_RESTART: play_restart(), menu_open(0); break;
     case M_NEXT:
         ts.menu = 0;
-        if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
+        if (ts.st.done) end_run("ended"); /* the run's last answer is given: no more questions */
+        else if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
         ts.dirty = 1;
         break;
     case M_END: ts.menu = 0, end_run("ended early"); break;
     }
 }
 
+/* Nothing to play: the answers there were still have their result to show */
+static void leave_nothing(void) {
+    if (ts.st.trials) end_run("ended early");
+    else run_quit = 1;
+}
+
 static void centre(void) {
     if (ts.menu) return menu_pick();
     if (ts.state == T_QUESTION) return answer();
-    if (ts.state == T_NOTHING) run_quit = 1; /* Leave */
+    if (ts.state == T_NOTHING) return leave_nothing();
     if (ts.state == T_FEEDBACK) {
         if (ts.st.done) end_run("ended");
         else new_trial();
-    } else if (ts.state == T_RESULT && ts.src.ex.lr) {
+    } else if (ts.state == T_RESULT && (ts.src.ex.lr || next_excerpt())) {
         run_start();
     }
 }
@@ -419,6 +427,9 @@ static void centre(void) {
 static void input(const event_t *e) {
     if (vol_event(&ts.vol, e)) {
         ts.dirty = 1;
+    } else if (ts.rest) { /* the break reminder: Centre goes on, Return leaves */
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ts.rest = 0, play_pause(0), ts.dirty = 1;
+        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_RETURN) run_quit = 1;
     } else if (e->kind == 'w') {
         int n = wheel_steps(e->a);
         if (!n) return;
@@ -428,9 +439,6 @@ static void input(const event_t *e) {
         } else if (ts.state == T_QUESTION) {
             ts.sel = choice_step(ts.m, ts.sel, n, ts.nchoice), ts.dirty = 1;
         }
-    } else if (ts.rest) { /* the break reminder: Centre goes on, Return leaves */
-        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_CENTRE) ts.rest = 0, play_pause(0), ts.dirty = 1;
-        if (e->kind == 'k' && e->act == 'u' && e->a == KEY_RETURN) run_quit = 1;
     } else if (e->kind == 'k' && e->act == 'u') { /* on the release, as Q2 Pod asks */
         switch (e->a) {
         case KEY_PLAY:
@@ -440,6 +448,7 @@ static void input(const event_t *e) {
         case KEY_CENTRE: centre(); break;
         case KEY_RETURN:
             if (ts.state == T_QUESTION || ts.state == T_FEEDBACK) menu_open(!ts.menu);
+            else if (ts.state == T_NOTHING) leave_nothing();
             else run_quit = 1;
             break;
         case KEY_PREV: vol_step(&ts.vol, -1), ts.dirty = 1; break;

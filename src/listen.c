@@ -66,7 +66,7 @@ static void draw(void) {
     if (ls.menu) {
         menu_draw(title, !ls.playing, ls.playing ? ls.src.name : ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
     } else if (!ls.playing) {
-        fail_page(title, "Can't play", ls.note);
+        fail_page(title, "Can't play", ls.note, "Leave");
     } else {
         page_title(title, 0);
         card(EDGE, CARDS_TOP, WIDE, 120, 14, 0);

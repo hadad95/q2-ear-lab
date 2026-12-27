@@ -79,7 +79,14 @@ static int next_excerpt(void) {
         }
         LOG("fixit: skipped %s: too little of it is in the bands asked about", fs.src.ex.path);
     }
-    if (!run_quit) nothing("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) source_free(&fs.src), nothing("No excerpt has enough in these bands: try other music, or pink noise");
+    return 0;
+}
+
+/* 1 when the excerpt has enough sound where the hidden change is */
+static int hidden_revealed(void) {
+    for (int i = 0; i < fs.nrev; ++i)
+        if (fs.revealed[i] == fs.hk) return 1;
     return 0;
 }
 
@@ -126,6 +133,7 @@ static void check(void) {
     snprintf(band, sizeof band, "%.6g", fs.hidden.fc);
     snprintf(ans, sizeof ans, "%.6g Hz %+.1f dB, %.2f dB left", fix_hz(fs.ctl.k), fs.ctl.g, fs.after);
     trial_rec_t t = { fs.run, time(0), "fixit", "octave", band, fs.hidden.gain, FIX_Q, ans, fixed, fs.src.ex.path };
+    *fs.unsaved = 0;
     if (!history_add(&t)) snprintf(fs.unsaved, sizeof fs.unsaved, "Not saved in the history: %s", write_error());
     fs.state = F_SCORED, fs.dirty = 1;
 }
@@ -227,7 +235,7 @@ static void draw(void) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     if (fs.menu) menu_draw(FIXIT_TITLE, !fs.playing, fs.playing ? fs.song_name : fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
     else if (fs.state == F_RESULT) draw_result();
-    else if (fs.state == F_NOTHING) fail_page(FIXIT_TITLE, "Can't play", fs.note);
+    else if (fs.state == F_NOTHING) fail_page(FIXIT_TITLE, "Can't play", fs.note, fs.tries ? SEE_RESULT : "Leave");
     else draw_attempt();
     if (fs.rest) break_draw();
     vol_draw(&fs.vol);
@@ -253,7 +261,7 @@ static void menu_pick(void) {
     case M_NEXT:
         fs.menu = 0;
         if (next_excerpt()) {
-            if (fs.state == F_ADJUST) { /* the same hidden change, on the new excerpt */
+            if (fs.state == F_ADJUST && hidden_revealed()) { /* the same hidden change, on the new excerpt */
                 configure();
                 if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
                 else sound_lost(*play_error() ? play_error() : "The output didn't open");
@@ -266,16 +274,22 @@ static void menu_pick(void) {
     }
 }
 
+/* Nothing to play: the tries there were still have their result to show */
+static void leave_nothing(void) {
+    if (fs.tries) end_run("ended");
+    else run_quit = 1;
+}
+
 static void centre(void) {
     if (fs.menu) return menu_pick();
     if (fs.state == F_NOTHING) {
-        run_quit = 1; /* Leave */
+        leave_nothing();
     } else if (fs.state == F_ADJUST) {
         if (fix_ctl_centre(&fs.ctl)) check();
         fs.dirty = 1;
     } else if (fs.state == F_SCORED) {
         new_trial();
-    } else if (fs.state == F_RESULT && fs.src.ex.lr) {
+    } else if (fs.state == F_RESULT && (fs.src.ex.lr || next_excerpt())) {
         run_start();
     }
 }
@@ -309,6 +323,7 @@ static void input(const event_t *e) {
         case KEY_RETURN:
             if (fs.state == F_ADJUST && !fs.menu && fix_ctl_return(&fs.ctl)) fs.dirty = 1; /* done editing */
             else if (fs.state == F_ADJUST || fs.state == F_SCORED) menu_open(!fs.menu);
+            else if (fs.state == F_NOTHING) leave_nothing();
             else run_quit = 1;
             break;
         case KEY_PREV: vol_step(&fs.vol, -1), fs.dirty = 1; break;

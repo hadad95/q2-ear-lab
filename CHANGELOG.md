@@ -96,6 +96,10 @@
   - How it works: on a mode's page, shown the first time you open it, Return now leaves instead of starting the run.
   - Light Mode: text on accents such as Tangerine and Crimson is white, not black, and they are drawn slightly deeper for it.
   - A run that stops because every answer at the smallest change is right scores that change ("1.5 dB or less"), and one that stops at the biggest scores that. With no mistakes a run had no score, and Progress drew it at the worst end. Runs already in the history are scored again the same way.
+  - **Another clip**: Spot and fix gives another change when the new clip has no sound where the hidden one is, and after a run's last answer it shows the result instead of one more question. When no clip can be loaded, the run's result can still be seen.
+  - When the card fills up while an answer is saved, the next answer in the history is no longer lost or misread, and the warning goes once answers are saved again.
+  - Turning the wheel under the break reminder no longer moves your answer.
+  - Messages are whole where they were cut: why there is no sound, in the menus, and an Apply's with a long profile name.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

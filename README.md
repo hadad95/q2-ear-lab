@@ -79,7 +79,6 @@ Ear Lab opens on three rows:
 | **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
 | **Results** | Each level you've run: its last and best score, a progress chart, and your hardest bands or words. |
 | **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
-| **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
 
 #### In a run
 
@@ -110,6 +109,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Preview song** | The song the sliders play on: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. |
 | **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
 | **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
+| **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 
@@ -216,7 +216,7 @@ make check      # host checks under ASan and UBSan
 make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
 ```
 
-- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the output writing every frame through short writes and underruns, the history CSV and results read back from it, the break reminder, the slider mapping, Calibrate's staircases and solve (with a simulated listener), the profiles through power cuts, and the import from Attune.
+- `make check` covers the page protocol and the hand-over with Pod (with a fake Pod), the filters against the RBJ cookbook, the BS.1770 loudness against EBU Tech 3341's cases, the A/B match and switching, the staircase's convergence on a simulated listener, the band-energy check, the word table, the scoring of Spot and fix the EQ change, the output writing every frame through short writes and underruns, the history CSV and results read back from it, the break reminder, the slider mapping, Calibrate's staircases and solve (with a simulated listener), the profiles through power cuts, and the import from Attune. It also drives the training runs and Calibrate key by key, over a fake screen and sound (`tests/runs.c`).
 - `make check-q2` needs `qemu-user` and `ffmpeg`. It decodes a test file in each format (FLAC, 96 kHz FLAC, MP3, AAC, ALAC, Opus, Vorbis, WavPack) with the Q2 build, then plays the A/B output, Tuning's preview and Calibrate's tones into ALSA's file output.
 
 ## Credits

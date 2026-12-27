@@ -246,13 +246,14 @@ static void draw_test(void) {
 
 static void draw_menu(void) {
     static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
-    char done[24], fit[sizeof cs.note + 4];
+    char done[24], why[2][160];
+    int lines = cs.sounding ? 0 : wrap(cs.note, 15, WIDE - 56, why, 2);
     page_title("Calibrate", 0);
     text_mid(TEXT_X + 12, 55, LEFT, cs.sounding ? "Paused" : "No sound", 18 | BOLD, TEXT);
     text_mid(VIEW_W - TEXT_X - 12, 55, RIGHT, done_text(done, sizeof done), 15, TEXT);
     progress_bar(82);
-    if (!cs.sounding) text_mid(TEXT_X + 12, 109, LEFT, text_fit(cs.note, 15, WIDE - 56, fit, sizeof fit), 15, TEXT);
-    else if (cs.vol.level >= 0) text_mid(TEXT_X + 12, 109, LEFT, "< and >: volume", 15, TEXT);
+    for (int i = 0; i < lines; ++i) text_mid(TEXT_X + 12, 103 + i * 18, LEFT, why[i], 15, TEXT);
+    if (cs.sounding && cs.vol.level >= 0) text_mid(TEXT_X + 12, 109, LEFT, "< and >: volume", 15, TEXT);
     for (int i = 0; i < MENU; ++i) option_card(139 + i * 53, 47, i == cs.sel, NAME[i], 0);
 }
 
@@ -317,7 +318,7 @@ static void draw(void) {
     case ST_TEST: draw_test(); break;
     case ST_MENU: draw_menu(); break;
     case ST_RESULT: draw_result(); break;
-    default: fail_page("Calibrate", "Couldn't start", cs.note);
+    default: fail_page("Calibrate", "Couldn't start", cs.note, "Leave");
     }
     if (cs.rest) break_draw();
     if (cs.toast[0] && !cs.rest) popup(cs.toast);
