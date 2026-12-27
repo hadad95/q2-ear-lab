@@ -194,7 +194,10 @@ void out_stop(void) {
 }
 
 int out_running(void) { return running; }
-void out_gain(int level) { gain = level < 0 ? 1 : bt_gain(level); }
+void out_gain(int level) {
+    gain_level = level; /* the next out_start's too: Q2 Pod says a level only when it changes */
+    gain = level < 0 ? 1 : bt_gain(level);
+}
 const char *out_error(void) { return error; }
 unsigned out_underruns(void) { return underruns; }
 unsigned out_clips(void) { return clips; }

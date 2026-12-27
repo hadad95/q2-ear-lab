@@ -9,11 +9,12 @@
  * its start; a place at or past the end is the start. SONG is silent for 3 s, then a tone.
  *   q2_preview OUT.raw SONG loop
  * And Calibrate's signals through the same output: the reference at REF_DBFS, the gaps silent,
- * the test band at its level.
+ * the test band at its level; and on Bluetooth, the volume from one sound to the next.
  *   q2_preview OUT.raw tones */
 #include "earlab.h"
 #include "output.h"
 #include "preview.h"
+#include "sound.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -53,6 +54,32 @@ static int tones(const char *out) {
     int ok = o > 0 && fabs(ref - REF_DBFS) < 0.2 && fabs(test - (REF_DBFS + 3)) < 0.2 && gap < -900 && after < -900;
     printf("%s tones: silence first (%zu frames), reference %.2f dB, test %.2f dB (want %.1f, %.1f), gap and after %s\n",
            ok ? "ok  " : "FAIL", o, ref, test, REF_DBFS, REF_DBFS + 3, gap < -900 && after < -900 ? "silent" : "not silent");
+    return !ok;
+}
+
+/* On Bluetooth and USB the volume is Ear Lab's to apply: turned down while one sound plays, it holds for
+ * the next one too, the output having been closed in between as between two training clips. */
+static int volume_kept(const char *out) {
+    static tones_t t;
+    static short pcm[2 * TONE_RATE * 10];
+    t.ref = tone_burst(CAL_REF_HZ);
+    gain_level = 60;
+    if (!tones_start(&t)) return printf("FAIL volume: didn't start: %s\n", preview_error()), 1;
+    out_gain(30);
+    preview_stop();
+    unlink(out);
+    if (!tones_start(&t)) return printf("FAIL volume: didn't start again: %s\n", preview_error()), 1;
+    t.kind = T_REF, ++t.req;
+    usleep(BURST * 1000000ll / TONE_RATE + 500000);
+    preview_stop();
+    FILE *f = fopen(out, "rb");
+    size_t n = f ? fread(pcm, 4, TONE_RATE * 10, f) : 0, from = 0;
+    if (f) fclose(f);
+    while (from < n && !pcm[2 * from]) ++from;
+    if (n < from + BURST) return printf("FAIL volume: %zu frames out, the sound at %zu\n", n, from), 1;
+    double got = rms_db(pcm, (int)from + RAMP, (int)from + BURST - 2 * RAMP), want = REF_DBFS + 20 * log10(bt_gain(30));
+    int ok = fabs(got - want) < 0.3;
+    printf("%s volume turned down on Bluetooth: the next sound at %.2f dB (want %.2f)\n", ok ? "ok  " : "FAIL", got, want);
     return !ok;
 }
 
@@ -109,7 +136,7 @@ int main(int argc, char **argv) {
         unlink(argv[1]);
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
         taken = 1, gain_level = -1;
-        return tones(argv[1]);
+        return tones(argv[1]) | volume_kept(argv[1]);
     }
     if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=step ...]\n"), 2;
     for (int a = 5; a < argc; ++a)
