@@ -138,7 +138,7 @@ The **Sliders** row pauses your music and plays your preview song, looping, thro
 
 The wheel moves between sliders. Centre takes one, the wheel steps it, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
 
-**EQ preview** switches your EQ off to compare. Both sides play at the same level, so you hear only what the EQ does. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
+**EQ preview** switches your EQ off to compare. The plain side is matched to the EQ's loudness, usually within 1 dB, so neither wins by being louder. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
 
 Each slider goes from −40 to +40 in single steps, and a step is always the same change in dB.
 

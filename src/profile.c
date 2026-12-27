@@ -9,6 +9,7 @@
 #include "profile.h"
 #include "earlab.h"
 #include "eq.h"
+#include "loud.h"
 #include <dirent.h>
 #include <errno.h>
 #include <math.h>
@@ -573,8 +574,13 @@ void profile_chain(const calib_t *c, const double v[SLIDERS], int bypass, int ra
     off.strength = 0;
     profile_bands(c, v, &p, 1);
     double pre = preset_auto_preamp(&p, rate);
-    /* the bands at 0 dB in their places: the player fades from one chain to the next band by band */
-    if (bypass) p.n = 0, profile_bands(&off, ZERO, &p, 1);
+    if (bypass) {
+        /* as loud as the EQ: its preamp and what the bands do to music's loudness, together 0 dB at
+         * most, as the preamp makes room for the bands' largest gain */
+        pre += loud_change(&p, rate);
+        /* the bands at 0 dB in their places: the player fades from one chain to the next band by band */
+        p.n = 0, profile_bands(&off, ZERO, &p, 1);
+    }
     chain_make(&p, rate, pre, out);
 }
 

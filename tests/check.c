@@ -2953,19 +2953,47 @@ static void check_import(void) {
     paths_init(dir);
 }
 
-/* EQ preview off: flat, at the gain the EQ has, whatever makes it; and when the volume goes back */
+/* Noise with real music's balance, as loud_change takes it: pink, falling off over 1 kHz and under 45 Hz */
+static short *music_noise(int frames) {
+    static float x[2 * 1024];
+    short *lr = malloc(sizeof(short) * 2 * (size_t)frames);
+    double k = tan(PI * 1000 / 48000), h = tan(PI * 45 / 48000), a0 = 1 + h * sqrt(2) + h * h;
+    chain_t c = { .n = 2, .g = 1 };
+    chain_mem_t mem;
+    memset(&mem, 0, sizeof mem);
+    c.c[0] = (coeff_t){ k / (1 + k), k / (1 + k), 0, (k - 1) / (1 + k), 0 };
+    c.c[1] = (coeff_t){ 1 / a0, -2 / a0, 1 / a0, 2 * (h * h - 1) / a0, (1 - h * sqrt(2) + h * h) / a0 };
+    pink_noise(lr, frames, -20, 7);
+    for (int at = 0; at + 1024 <= frames; at += 1024) {
+        for (int i = 0; i < 2048; ++i) x[i] = lr[2 * at + i] / 32768.0f;
+        chain_run(&c, &mem, x, 1024);
+        for (int i = 0; i < 2048; ++i) lr[2 * at + i] = (short)lrintf(x[i] * 32767);
+    }
+    return lr;
+}
+
+/* EQ preview off: flat, and as loud as the EQ, whatever makes it; and when the volume goes back */
 static void check_fair_preview(void) {
-    double boost[SLIDERS] = { 0, 24 }, cut[SLIDERS] = { 0 }, both[SLIDERS] = { 15, 0, -20, 0, 30 };
+    enum { FRAMES = 1024 * 480 };
+    short *music = music_noise(FRAMES);
+    double boost[SLIDERS] = { 0, 24 }, cut[SLIDERS] = { 0 }, both[SLIDERS] = { 15, 0, -20, 0, 30 },
+           warm[SLIDERS] = { 40 }, cool[SLIDERS] = { -40 }, flat_v[SLIDERS] = { 0 };
     cut[6] = -40;
     calib_t none = { 0 }, cal;
     make_cal(&cal, NEW_M, 100);
-    const struct { const calib_t *c; const double *v; } CASE[] = { { &none, boost }, { &none, cut }, { &cal, cut }, { &cal, both } };
+    const struct { const calib_t *c; const double *v; } CASE[] = { { &none, boost }, { &none, cut }, { &cal, cut }, { &cal, both },
+                 { &none, warm }, { &none, cool }, { &none, flat_v } };
     for (size_t i = 0; i < sizeof CASE / sizeof *CASE; ++i) {
         chain_t on, off;
         preset_t p = { 0 };
         profile_chain(CASE[i].c, CASE[i].v, 0, 48000, &on), profile_chain(CASE[i].c, CASE[i].v, 1, 48000, &off);
         profile_bands(CASE[i].c, CASE[i].v, &p, 1);
-        CHECK(on.n == p.n && off.n == p.n && off.g == on.g); /* the bands in the same places, for the fade */
+        CHECK(on.n == p.n && off.n == p.n); /* the bands in the same places, for the fade */
+        /* equally loud, and never turned up: the plain song can't clip */
+        CHECK(NEAR(loudness(music, FRAMES, 48000, &on).lufs, loudness(music, FRAMES, 48000, &off).lufs, 0.3));
+        CHECK(off.g <= 1 && off.g > 0);
+        CHECK(CASE[i].v == flat_v ? off.g == 1 && on.g == 1 : 1);
+        CHECK(CASE[i].v == warm ? off.g < 0.7 : 1); /* Warm turns nearly everything down */
         CHECK(NEAR(on.g, pow(10, preset_auto_preamp(&p, 48000) / 20), 1e-6));
         CHECK(CASE[i].v == boost ? on.g < 0.51 : 1);
         CHECK(CASE[i].c == &none && CASE[i].v == cut ? on.g == 1 : 1); /* only cuts: none needed */
@@ -2978,6 +3006,7 @@ static void check_fair_preview(void) {
         for (int k = 2; k < 512; ++k) flat &= NEAR(x[k], 0, 1e-6);
         CHECK(flat);
     }
+    free(music);
     CHECK(volume_too_high(40, 50, 0) && !volume_too_high(40, 50, 1)); /* turned up: back, unless applied */
     CHECK(!volume_too_high(40, 30, 0) && !volume_too_high(40, 40, 0)); /* never raised */
     CHECK(!volume_too_high(-1, 50, 0) && !volume_too_high(40, -1, 0)); /* unknown */

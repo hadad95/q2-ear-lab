@@ -63,3 +63,18 @@ loud_t loudness(const short *lr, int frames, double rate, const chain_t *c) {
     free(z);
     return r;
 }
+
+double loud_change(const preset_t *p, double rate) {
+    enum { POINTS = 61 }; /* 20 Hz to 20 kHz, six an octave */
+    double f[POINTS], db[POINTS], flat = 0, with = 0;
+    coeff_t k[2];
+    kweight(rate, k);
+    for (int i = 0; i < POINTS; ++i) f[i] = 20 * pow(2, i / 6.0);
+    preset_response(p, rate, f, db, POINTS);
+    for (int i = 0; i < POINTS; ++i) {
+        /* pink noise, falling off over 1 kHz and under 45 Hz as music does */
+        double music = 1 / (1 + pow(f[i] / 1000, 2)) / (1 + pow(45 / f[i], 4)), w = music * power_all(k, 2, f[i], rate);
+        flat += w, with += w * pow(10, db[i] / 10);
+    }
+    return 10 * log10(with / flat);
+}

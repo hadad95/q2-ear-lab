@@ -76,6 +76,8 @@ typedef struct {
 
 /* p's bands at rate, then gain_db. */
 void chain_make(const preset_t *p, double rate, double gain_db, chain_t *c);
+/* |H|^2 of n biquads in a row at f */
+double power_all(const coeff_t *k, int n, double f, double rate);
 /* lr, frames of interleaved left and right, filtered in place. */
 void chain_run(const chain_t *c, chain_mem_t *m, float *lr, int frames);
 /* As chain_run, from the chain from to the chain to over the block (4096 frames at most): both

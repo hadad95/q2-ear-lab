@@ -21,4 +21,9 @@ typedef struct loud {
  * gain, memory from zero) when c isn't 0. */
 loud_t loudness(const short *lr, int frames, double rate, const chain_t *c);
 
+/* About how many dB louder p makes music, worked out without a song: K-weighted, over noise with
+ * music's usual balance. Never more than p's largest gain. Within 1 dB of loudness() for about 95% of
+ * 56 songs with 60 slider settings each. */
+double loud_change(const preset_t *p, double rate);
+
 #endif

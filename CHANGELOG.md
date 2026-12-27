@@ -5,7 +5,7 @@
   - Attune is now part of Ear Lab, as **Tuning**: Calibrate, the sliders, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
   - Ten new sliders based on HiBy's MSEB replace Attune's eight, from Temperature and Bass extension to Air. They start at 0: your old sound is saved in the card's EQ folder as `Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Calibrations carry over.
   - EQs are saved as `Ear Lab - <profile>.txt`, and the EQ you had before Apply as `before_ear_lab.txt`.
-  - EQ preview, in Sliders, compares at the same level: switching it off no longer makes everything else louder.
+  - EQ preview, in Sliders, compares at about the same loudness: switching it off no longer makes the song louder.
   - Leaving Sliders without applying puts the volume back if you had turned it up.
   - Time in Calibrate and Sliders counts towards the break reminder.
   - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.

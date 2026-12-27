@@ -58,7 +58,7 @@ static void coeffs(const preset_t *p, double rate, coeff_t *k) {
 }
 
 /* |H|^2 of the n biquads in a row at f; the sines are the same for each, so taken once */
-static double power_all(const coeff_t *k, int n, double f, double rate) {
+double power_all(const coeff_t *k, int n, double f, double rate) {
     double pw = 1, w = 2 * PI * f / rate;
     double c1 = cos(w), s1 = sin(w), c2 = cos(2 * w), s2 = sin(2 * w);
     for (; n > 0; --n, ++k) {

@@ -45,8 +45,8 @@ static void toast(const char *msg) {
 
 /* ---- The filters ------------------------------------------------------------------------------- */
 
-/* EQ preview off keeps the preamp, though Pod's EQ off has none: without it everything the EQ leaves
- * alone would jump up, and the plain song seem better for being louder. */
+/* EQ preview off plays the plain song as loud as the EQ: louder or quieter would sound better or worse
+ * for that alone. */
 static void chain_update(void) {
     chain_t c;
     profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &c);
