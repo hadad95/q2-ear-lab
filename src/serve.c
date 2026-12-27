@@ -543,7 +543,7 @@ static void tune(rep_t *r) {
     row(r, "screen", "tuning", "Sliders", set || unread ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
-    if (unsure) row(r, "info", "", "Last Apply not confirmed", "Q2 Pod gave no answer in time: Apply again", "");
+    if (unsure) row(r, "info", "", "Last Apply not confirmed", "It may not be on Pod's EQ: Apply again", "");
     int left = attune_left();
     if (left) {
         char files[48];
