@@ -9,7 +9,7 @@
   - **Calibrate** keeps your answers when you leave halfway or the sound is lost, until the Q2 restarts.
   - Discard, Reset calibration and Reset all sliders ask for a second press.
   - A run that ends at the smallest change with no mistakes now gets a score. Runs already in your history are scored again the same way.
-  - Wired headphones no longer pop or hiss while a song loads, and sounds end without a tick. Bluetooth and USB outputs can connect, drop or change during a run.
+  - Wired headphones no longer pop or hiss while a song loads, nor pop when you leave a page that plays sound. Bluetooth and USB outputs can connect, drop or change during a run.
   - Mono songs play as loud as in Q2 Pod: they were 3 dB quieter.
   - Many smaller fixes, most of them for full, failing or slow cards, and for tracks of an album in one file with a CUE sheet.
 - **1.2.0**:

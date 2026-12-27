@@ -14,7 +14,7 @@
  * And the output itself: Mono Audio and Swap L/R as Pod has them, a switch file still empty, and an output
  * that takes no more sound without saying so (a pipe nobody reads).
  *   q2_preview OUT.raw output
- * And the headphone jack: muted from Pod's answer until the output is set up.
+ * And the headphone jack: muted from Pod's answer until the output is set up, and before it is closed.
  *   q2_preview OUT.raw jack
  * And a slow card: a song's first sound faded in however late it is, and leaving without waiting for it.
  *   q2_preview OUT.raw slow
@@ -191,12 +191,16 @@ static int stalled(const char *out) {
  * 100 ms later unless it is muted again by then. Everything below goes through the link's --wrap. */
 #define DAC_FD 7777
 static volatile int dac_muted = 1, dac_refuses, dac_calls;
-static volatile long long dac_open_at;
+static volatile long long dac_open_at, dac_muted_at;
 static volatile int set_up_heard = -1; /* whether the headphones were on as the PCM was set up, which resets the DAC */
+static volatile int closed_heard = -1; /* whether they still were as it stopped, which stops the DAC's clock */
+static volatile int closed_after, closed_blocks; /* how long they had been muted then, ms, and blocks played since */
+static volatile int blocks;            /* written since the mute */
 static const char *jack_file;          /* what "plughw:0,0" plays into */
 
 static void dac_mute(int mute) {
     if (!mute && dac_muted) dac_open_at = mono_ms() + 100;
+    if (mute && !dac_muted) dac_muted_at = mono_ms(), blocks = 0;
     dac_muted = mute != 0;
 }
 static int dac_heard(void) { return !dac_muted && mono_ms() >= dac_open_at; }
@@ -235,12 +239,19 @@ int __wrap_snd_pcm_set_params(void *pcm, int format, int access, unsigned channe
     return __real_snd_pcm_set_params(pcm, format, access, channels, rate, soft, latency);
 }
 
+int __real_snd_pcm_drop(void *pcm);
+int __wrap_snd_pcm_drop(void *pcm) {
+    closed_heard = dac_heard(), closed_after = dac_muted ? (int)(mono_ms() - dac_muted_at) : -1, closed_blocks = blocks;
+    return __real_snd_pcm_drop(pcm);
+}
+
 /* ---- Pod's output changes ---- */
 
 /* the output's writes come through here (the link's --wrap): one that is gone says so */
 static volatile int broken;
 long __real_snd_pcm_writei(void *pcm, const void *lr, unsigned long frames);
 long __wrap_snd_pcm_writei(void *pcm, const void *lr, unsigned long frames) {
+    ++blocks;
     return broken ? -ENODEV : __real_snd_pcm_writei(pcm, lr, frames);
 }
 
@@ -601,8 +612,14 @@ static int jack(const char *out) {
     printf("%s jack: muted as the output is set up\n", ok ? "ok  " : "FAIL"), bad |= !ok;
     usleep(250000), ok = dac_heard();
     printf("%s jack: heard once it plays\n", ok ? "ok  " : "FAIL"), bad |= !ok;
-    out_stop(), ok = dac_muted;
-    printf("%s jack: muted after it\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+    out_stop(), ok = dac_muted && !closed_heard && closed_after >= 95 && closed_blocks > 1;
+    printf("%s jack: muted before it is closed, by %d ms, %d blocks played meanwhile\n", ok ? "ok  " : "FAIL", closed_after, closed_blocks), bad |= !ok;
+    ok = silent_for(300);
+    printf("%s jack: and stays muted\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+
+    /* left within the 100 ms the unmute takes: it never comes through */
+    ok = out_start(sides), out_stop(), ok = ok && !closed_heard && silent_for(300);
+    printf("%s jack: closed as soon as it opened: never heard\n", ok ? "ok  " : "FAIL"), bad |= !ok;
 
     /* the other jack's plug, in while a song loads: the driver unmutes by itself */
     dac_mute(0), usleep(150000);

@@ -2,7 +2,7 @@
 /* The shared output (output.h). Its handling is Attune's, from q2-groovebox's audio.c (GPL-3.0),
  * which follows q2-pod's q2video: "usb" is the USB DAC's card in /proc/asound/cards; hciplayer lets
  * go of the PCM, muting the DAC, a moment after the take, so the open is retried, and on the jack
- * the DAC is unmuted after it and muted again at the end; Mono Audio and Swap L/R are Q2 Pod's
+ * the DAC is unmuted after it and muted again before the end; Mono Audio and Swap L/R are Q2 Pod's
  * /tmp/q2mono and /tmp/q2swap. alsa-lib 1.1 deadlocks unless LIBASOUND_THREAD_SAFE=0. */
 #include "output.h"
 #include "earlab.h"
@@ -28,6 +28,7 @@
 #define DAC "/dev/shanling_dac"
 #define DAC_PCM 0xc0044d1bu
 #define DAC_MUTE 0xc0044d1fu
+#define DAC_MUTE_MS 100 /* between a mute and what would pop, as the DAC's driver has it */
 /* The device and gain handover.c was given */
 extern char device[64];
 extern int taken, gain_level;
@@ -219,6 +220,10 @@ void out_fade_wait(void) {
 }
 
 void out_stop(void) {
+    if (pcm && jack) { /* closing it stops the DAC's clock, a pop when heard: muted first, with the sound still going */
+        dac_set(DAC_MUTE, 1);
+        if (running) usleep(DAC_MUTE_MS * 1000);
+    }
     if (running) {
         running = 0;
         /* a write can wait for ever on an output that is gone without an error, as Bluetooth out of reach */
@@ -227,8 +232,7 @@ void out_stop(void) {
         if (stuck) LOG("output: its last block hasn't ended: left till it does, or the run's end");
     }
     if (pcm && !stuck) {
-        snd_pcm_drop(pcm), snd_pcm_close(pcm), pcm = 0;
-        if (jack) dac_set(DAC_MUTE, 1); /* as q2video's end: quiet till Q2 Pod takes it */
+        snd_pcm_drop(pcm), snd_pcm_close(pcm), pcm = 0; /* the jack stays quiet till Q2 Pod takes it */
     }
 }
 
