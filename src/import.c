@@ -35,6 +35,19 @@ static void gather_clear(const char *dir, int depth) {
     rmdir(dir);
 }
 
+static int unread; /* files this import left out */
+
+static void left_path(char *path) { snprintf(path, PATH_N, "%s/q2-ear-lab.attune-left", tmp_dir); }
+
+int attune_left(void) {
+    char path[PATH_N];
+    left_path(path);
+    char *text = file_get(path, 0);
+    int left = text ? atoi(text) : 0;
+    free(text);
+    return left;
+}
+
 /* from/file to to/file, when there is one: 0 only when it can't be written. One that can't be read is
  * left out: it would never come, however often it was tried. */
 static int copy(const char *from, const char *to, const char *file, int *copied) {
@@ -42,8 +55,9 @@ static int copy(const char *from, const char *to, const char *file, int *copied)
     size_t len;
     snprintf(path, sizeof path, "%.500s/%s", from, file);
     if (access(path, F_OK)) return 1;
-    char *data = file_get(path, &len);
-    if (!data) return LOG("import: can't read %s: left out", path), 1;
+    char *data = 0;
+    for (int tries = 0; tries < 3 && !data; ++tries) data = file_get(path, &len);
+    if (!data) return LOG("import: can't read %s: left out", path), ++unread, 1;
     snprintf(path, sizeof path, "%.500s/%s", to, file);
     int ok = file_put(path, data, len, 0); /* on the card by the syncfs before the last rename */
     free(data);
@@ -106,7 +120,7 @@ int attune_import(void) {
     for (size_t i = 0; i < sizeof AT / sizeof *AT; ++i) {
         snprintf(from, sizeof from, "%s/%s", card_dir, AT[i]);
         if (!is_dir(from)) continue;
-        gather_clear(gather, 0);
+        gather_clear(gather, 0), unread = 0;
         int count = card_full() ? -1 : gather_profiles(from, gather);
         if (!count) continue; /* never used: nothing in it */
         /* not its applied.txt: what Pod plays can differ from the sliders saved, so the first Apply keeps a copy */
@@ -119,6 +133,10 @@ int attune_import(void) {
         }
         card_sync();
         LOG("import: %d profile%s brought from %s", count, count == 1 ? "" : "s", from);
+        if (unread) {
+            char left[16];
+            snprintf(left, sizeof left, "%d\n", unread), left_path(from), file_put(from, left, strlen(left), 0);
+        }
         store_recover();
         return 1;
     }

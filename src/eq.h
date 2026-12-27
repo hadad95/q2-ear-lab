@@ -23,6 +23,7 @@ typedef struct {
     int get;            /* the request out is "get": its answer logged in one line, no PEQ */
     int apply;          /* an eq_apply under way: its get, then its preset */
     char *pending;      /* eq_apply's preset, sent once its get is answered */
+    int was_3eq;        /* the EQ an eq_apply replaces was Pod's Simple (3EQ), which only Pod can turn on again */
     char backed_up[32]; /* the file in the card's EQ folder with Pod's PEQ before eq_apply's; "" none */
 } eq_t;
 
@@ -43,8 +44,11 @@ int eq_cancel(eq_t *eq);
  * applied; unsaved: why its sliders or calibration aren't on the card, 0 when they are. */
 void eq_outcome(const eq_t *eq, const char *profile, const char *unsaved, char *out, size_t room);
 /* Before a run exits: polls until the answer (an Apply's preset too) is in, or EQ_FINISH_MS has
- * passed, so the preset isn't left unsent. */
+ * passed, so the preset isn't left unsent. An Apply without an ok by then is noted for the page. */
 void eq_finish(eq_t *eq);
+/* 1 while the last Apply, its run gone, isn't known to be on Pod: till Q2 Pod's ok to it, or the next Apply's.
+ * Asked before anything else is sent, which replaces the answer. */
+int eq_unsure(void);
 /* The keeping, in profile.c: peq_backup saves peq as EQ/before_ear_lab.txt, or "before_ear_lab 2.txt" and
  * so on when that holds another EQ, unless it is one of the EQs peq_applied recorded or is empty: 1, the
  * file's name in saved ("" none); peq_applied records a PEQ an Apply sends, or Pod's answer to it, ahead

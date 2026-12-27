@@ -75,6 +75,31 @@ int eq_answer(eq_t *eq, const char *done) {
     return 1;
 }
 
+/* tmp_dir/q2-ear-lab.eq.unsure: the preset's seq, or "-" when it never went (eq_unsure) */
+static void unsure_clear(void) {
+    char path[PATH_N];
+    eq_path(path, ".unsure"), unlink(path);
+}
+
+static void unsure_note(const char *seq) {
+    char path[PATH_N];
+    eq_path(path, ".unsure"), file_put(path, seq, strlen(seq), 0);
+}
+
+int eq_unsure(void) {
+    char path[PATH_N];
+    eq_path(path, ".unsure");
+    char *seq = file_get(path, 0);
+    if (!seq) return 0;
+    eq_path(path, ".done");
+    char *done = file_get(path, 0);
+    size_t len = strlen(seq);
+    int took = done && !strncmp(done, seq, len) && !strncmp(done + len, " ok", 3);
+    if (took) LOG("eq: %s was taken after all", seq), unsure_clear();
+    free(seq), free(done);
+    return !took;
+}
+
 /* An eq_apply's step, once an answer is in: after the get, keep the PEQ and send the preset;
  * after the preset, record what Pod now has. */
 static void apply_next(eq_t *eq) {
@@ -82,10 +107,11 @@ static void apply_next(eq_t *eq) {
     eq->pending = 0;
     if (!eq->get) { /* the preset's answer */
         eq->apply = 0;
-        if (eq->state == EQ_OK) peq_applied(eq->text); /* as Pod gives it, should that differ from what went */
+        if (eq->state == EQ_OK) unsure_clear(), peq_applied(eq->text); /* as Pod gives it, should that differ from what went */
         return;
     }
     if (eq->state == EQ_OK && preset) {
+        eq->was_3eq = !strcmp(eq->mode, "3eq");
         if (!peq_backup(eq->text, eq->backed_up, sizeof eq->backed_up)) {
             eq->state = EQ_ERROR, eq->apply = 0;
             snprintf(eq->why, sizeof eq->why, "unchanged, as a copy of it couldn't be saved");
@@ -105,7 +131,7 @@ static void apply_next(eq_t *eq) {
 int eq_apply(eq_t *eq, const char *preset) {
     char *copy = strdup(preset);
     if (!copy || !eq_send(eq, "get")) return free(copy), 0;
-    free(eq->pending), eq->pending = copy, eq->apply = 1, eq->backed_up[0] = 0;
+    free(eq->pending), eq->pending = copy, eq->apply = 1, eq->was_3eq = 0, eq->backed_up[0] = 0;
     return 1;
 }
 
@@ -124,6 +150,7 @@ void eq_outcome(const eq_t *eq, const char *profile, const char *unsaved, char *
     else if (*eq->backed_up)
         len = snprintf(out, room, "Applied%s%s\nOld EQ saved: EQ/%s", unsaved ? "" : " ", unsaved ? "" : profile, eq->backed_up);
     else len = snprintf(out, room, "Applied %s to Pod's EQ", unsaved ? "it" : profile);
+    if (!unsaved && eq->state == EQ_OK && eq->was_3eq) unsaved = "Simple (3EQ) is now off";
     if (unsaved && len > 0 && (size_t)len < room) snprintf(out + len, room - (size_t)len, "\n%s", unsaved);
 }
 
@@ -150,8 +177,10 @@ int eq_poll(eq_t *eq) {
 
 void eq_finish(eq_t *eq) {
     long long end = mono_ms() + EQ_FINISH_MS;
+    int apply = eq->state == EQ_WAITING && eq->apply;
     while (eq_poll(eq) == EQ_WAITING && mono_ms() < end) usleep(20000);
     if (eq->state == EQ_WAITING) LOG("eq: %s left unanswered as the run ends", eq->seq);
+    if (apply && eq->state != EQ_OK) unsure_note(eq->state == EQ_WAITING && !eq->get ? eq->seq : "-");
 }
 
 int peq_bands_on(const char *text) {

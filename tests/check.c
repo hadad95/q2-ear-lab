@@ -2144,6 +2144,15 @@ static void touch(const char *path) {
     if (f) fclose(f);
 }
 
+/* the context of the row that has part in it, as Q2 Pod keeps it: 0 when there is none, or it is too long */
+static int row_ctx(const char *from, const char *part, char *out, size_t room) {
+    const char *at = strstr(from, part);
+    for (int i = 0; at && i < 4; ++i) at = strchr(at, '\t'), at += at != 0;
+    size_t len = at ? strcspn(at, "\t") : 0;
+    snprintf(out, room, "%.*s", (int)len, at ? at : "");
+    return len && len <= 398;
+}
+
 static void check_preview_song(const char *folder) {
     char app[PATH_N + 32], card[PATH_N], p[PATH_N + 64], want[PATH_N + 128];
     snprintf(card, sizeof card, "%s/tcard", dir);
@@ -2252,23 +2261,48 @@ static void check_preview_song(const char *folder) {
         CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tPreview song\t50%25 Seven\t"));
         CHECK(strstr(ask("Q2SPOT/1\n23\tsong\n"), "action\tpick\tz\t\t"));
     }
-    /* a title too long for what Q2 Pod sends back with the row (398 bytes, escaped): as much of it as fits,
-     * its last character whole, and the track itself is still the one picked */
+    /* what is too long for Q2 Pod to send back with the row (398 bytes, escaped) comes back whole all the same:
+     * a title, and folders deep in others, their songs and the song playing among them */
     {
-        char longest[256] = "";
+        char longest[256] = "", deep[PATH_N], ctx[400], *row;
         for (int i = 0; i < 80; ++i) strcat(longest, "%\xc3\xa9");
         snprintf(want, sizeof want, "status=playing\npath=%.200s/z.flac\ntitle=%s\ncuestart=60500\ncueend=240000\nsec=30\n", card, longest);
         put("q2-player", want);
-        ask("Q2SPOT/1\n25\tsong\n");
-        char *ctx = strstr(reply, "action\tpick\tUse the song playing now\t");
-        CHECK(ctx != 0);
-        for (int i = 0; ctx && i < 4; ++i) ctx = strchr(ctx, '\t') + 1;
-        int len = ctx ? (int)strcspn(ctx, "\t") : 0;
-        CHECK(len > 390 && len <= 398);
-        snprintf(want, sizeof want, "Q2SPOT/1\n26\tpick\t%.*s\n", len, ctx ? ctx : "");
+        CHECK(row_ctx(ask("Q2SPOT/1\n25\tsong\n"), "\tpick\tUse the song playing now\t", ctx, sizeof ctx));
+        snprintf(want, sizeof want, "Q2SPOT/1\n26\tpick\t%s\n", ctx);
         CHECK(strstr(ask(want), "\n26\tok\t"));
-        size_t kept = preview_song(song, sizeof song, title, sizeof title, &at) ? strlen(title) : 0;
-        CHECK(kept > 60 && !strncmp(title, longest, kept) && ((unsigned char)longest[kept] & 0xc0) != 0x80 && at.start_s == 60.5 && at.end_s == 240);
+        CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(title, longest) && at.start_s == 60.5 && at.end_s == 240);
+
+        size_t len = (size_t)snprintf(deep, sizeof deep, "%s/B Folder", card);
+        for (int i = 0; len < 410; ++i) {
+            len += (size_t)snprintf(deep + len, sizeof deep - len, "/%c100%% a folder with a long name of its own", 'a' + i);
+            CHECK(!mkdir(deep, 0755) || errno == EEXIST);
+        }
+        snprintf(p, sizeof p, "%s/deep.flac", deep);
+        CHECK(file_put(p, "x", 1, 0));
+        snprintf(want, sizeof want, "%s/B Folder", card);
+        for (int i = 0; strcmp(want, deep); ++i) { /* down to it, each folder's row as Q2 Pod sends it back */
+            char ask_for[600], name[64];
+            if (!i) snprintf(ctx, sizeof ctx, "%.390s", want);
+            snprintf(ask_for, sizeof ask_for, "Q2SPOT/1\n27\tsong\t%s\n", ctx), snprintf(name, sizeof name, "\tsong\t%c100%%25 a folder", 'a' + i);
+            CHECK(row_ctx(ask(ask_for), name, ctx, sizeof ctx));
+            size_t so_far = strlen(want);
+            snprintf(want + so_far, sizeof want - so_far, "%.*s", 1 + (int)strcspn(deep + so_far + 1, "/"), deep + so_far);
+        }
+        char last[600];
+        snprintf(last, sizeof last, "Q2SPOT/1\n28\tsong\t%s\n", ctx);
+        CHECK(row_ctx(ask(last), "\tpick\tdeep\t", ctx, sizeof ctx));
+        snprintf(last, sizeof last, "Q2SPOT/1\n29\tpick\t%s\n", ctx);
+        CHECK(strstr(ask(last), "\n29\tok\t") && preview_song(song, sizeof song, title, sizeof title, 0) && !strcmp(song, p));
+        snprintf(want, sizeof want, "status=playing\npath=%s\ntitle=Deep\n", p);
+        put("q2-player", want);
+        CHECK(row_ctx(ask("Q2SPOT/1\n25\tsong\n"), "\tpick\tUse the song playing now\t", ctx, sizeof ctx));
+        snprintf(last, sizeof last, "Q2SPOT/1\n30\tpick\t%s\n", ctx);
+        CHECK(strstr(ask(last), "\n30\tok\t") && preview_song(song, sizeof song, title, sizeof title, 0) && !strcmp(song, p));
+        CHECK(strstr(ask("Q2SPOT/1\n31\tsong\t/#0123456789abcdef\n"), "\terror\tGo back"));
+        unlink(p);
+        while ((row = strrchr(deep, '/')) && strcmp(row, "/B Folder")) rmdir(deep), *row = 0;
+        snprintf(want, sizeof want, "status=playing\npath=%.200s/z.flac\ntitle=T\n", card), put("q2-player", want);
     }
     /* what isn't a place: the song from its start, or no song */
     snprintf(want, sizeof want, "Q2SPOT/1\n24\tpick\t%s/z.flac%%0Anan -5%%0AT\n", card);
@@ -2626,6 +2660,19 @@ static void check_leave(const char *folder) {
     eq_finish(&n);
     long long took = mono_ms() - t0;
     CHECK(took >= 1900 && took < 3000 && n.state != EQ_OK);
+    CHECK(eq_unsure()); /* and the page says so, till an Apply gets its ok */
+    put("q2-addon.caps", "eq screen audio2 volume player\n");
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tLast Apply not confirmed\t"));
+    reset_eq();
+    free(n.text), free(n.pending), memset(&n, 0, sizeof n);
+    /* the preset gone out as the run ended: not confirmed till Pod's ok to it, however late */
+    n.state = EQ_IDLE;
+    CHECK(eq_send(&n, P1) && (n.apply = 1));
+    eq_finish(&n);
+    CHECK(eq_unsure() && eq_unsure());
+    char late[128];
+    snprintf(late, sizeof late, "%s ok\nmode peq\n%s", n.seq, P1);
+    CHECK(file_put(done, late, strlen(late), 0) && !eq_unsure() && !unlink(done) && !eq_unsure());
     free(n.text), free(n.pending);
     paths_init(dir);
 }
@@ -2832,6 +2879,8 @@ static void check_eq_keep(void) {
     char said[200];
     eq_outcome(&drop, "Aria", 0, said, sizeof said);
     CHECK(!strcmp(said, "Applied Aria\nOld EQ saved: EQ/before_ear_lab.txt"));
+    drop.was_3eq = 1, eq_outcome(&drop, "Aria", 0, said, sizeof said), drop.was_3eq = 0;
+    CHECK(!strcmp(said, "Applied Aria\nOld EQ saved: EQ/before_ear_lab.txt\nSimple (3EQ) is now off"));
     eq_outcome(&drop, "Aria", "Not saved: the card is full", said, sizeof said);
     CHECK(!strcmp(said, "Applied\nOld EQ saved: EQ/before_ear_lab.txt\nNot saved: the card is full"));
     drop.backed_up[0] = 0, eq_outcome(&drop, "Aria", 0, said, sizeof said);
@@ -3385,7 +3434,7 @@ static void check_import(void) {
     /* one that can't be read: not taken for an Attune without profiles, which would keep them out for good.
      * The page says so, and offers to go on without them */
     attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
-    char profs[PATH_N + 16];
+    char profs[PATH_N + 64];
     snprintf(profs, sizeof profs, "%s/profiles", from);
     CHECK(!chmod(profs, 0));
     if (access(profs, R_OK)) {
@@ -3398,6 +3447,18 @@ static void check_import(void) {
         CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "list\tprofiles\tProfile\tDefault\t") && there(app, "profiles/Default"));
     }
     CHECK(!chmod(profs, 0755));
+
+    /* a file of it that can't be read: the rest comes, and the page says how many didn't */
+    attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
+    CHECK(attune_import() == 1 && !attune_left());
+    attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
+    snprintf(profs, sizeof profs, "%s/profiles/Zero/tuning.txt", from);
+    CHECK(!unlink(profs) && !mkdir(profs, 0755)); /* a folder in its place reads as damaged, for root too */
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tNot all came from Attune\t1 of Attune's files couldn't be read\t"));
+    CHECK(there(app, "profiles/Zero") && !there(app, "profiles/Zero/tuning.txt") && holds(app, "profile.txt", "My IEMs\n"));
+    CHECK(!rmdir(profs));
+    snprintf(profs, sizeof profs, "%s/q2-ear-lab.attune-left", dir), unlink(profs);
+    reset_eq();
 
     /* the EQ Attune applied last can differ from the sliders it saved, so it is the user's at the first Apply */
     attune_card(app, sizeof app, from, sizeof from, AT[0], 2);

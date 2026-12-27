@@ -96,13 +96,76 @@ static int q2_unescape(char *s) {
     return 1;
 }
 
+/* ---- Contexts too long for Q2 Pod ----------------------------------------------------------- */
+
+/* It drops a row's context past CTX_MAX. Such a one goes as a short name, "/#" and its hash, which no file of the
+ * card's has, and is kept in tmp_dir/q2-ear-lab.contexts, "<name> <context, escaped>" a line, for the request
+ * that brings it back, to a later server too. */
+#define LONG_FILE_MAX (256 * 1024) /* the file starts again past this: many times a page */
+
+static void long_path(char *path) { snprintf(path, PATH_N, "%s/q2-ear-lab.contexts", tmp_dir); }
+
+/* the line of name in all, or 0 */
+static char *long_line(char *all, const char *name) {
+    size_t len = strlen(name);
+    for (char *line = all; line && *line; line = strchr(line, '\n'), line += line != 0)
+        if (!strncmp(line, name, len) && line[len] == ' ') return line;
+    return 0;
+}
+
+static const char *long_keep(const char *ctx, char *name, size_t room) {
+    static char line[3 * REQ_MAX];
+    char path[PATH_N];
+    unsigned long long hash = 14695981039346656037ull; /* FNV-1a */
+    size_t size = 0;
+    for (const char *c = ctx; *c; ++c) hash = (hash ^ (unsigned char)*c) * 1099511628211ull;
+    snprintf(name, room, "/#%016llx", hash);
+    int head = snprintf(line, sizeof line, "%s ", name), len = q2_escape(ctx, line + head, sizeof line - (size_t)head - 1, REQ_MAX);
+    if (len < 0) return ctx;
+    len += head, line[len++] = '\n';
+    long_path(path);
+    char *all = file_get(path, &size);
+    int there = long_line(all, name) != 0, add = all && size < LONG_FILE_MAX;
+    free(all);
+    if (there) return name;
+    FILE *file = fopen(path, add ? "a" : "w");
+    int ok = file && fwrite(line, 1, (size_t)len, file) == (size_t)len;
+    if (file) ok &= !fclose(file);
+    return ok ? name : ctx;
+}
+
+/* arg as it was given to a row: 0 for a short name whose context isn't there any more */
+static char *long_back(char *arg) {
+    static char back[2][REQ_MAX + 1]; /* an op has two arguments at most */
+    static int turn;
+    char path[PATH_N], *line;
+    if (strncmp(arg, "/#", 2)) return arg;
+    long_path(path);
+    char *all = file_get(path, 0), *out = 0;
+    if ((line = long_line(all, arg))) {
+        out = back[turn = !turn], line = strchr(line, ' ') + 1;
+        snprintf(out, sizeof back[0], "%.*s", (int)strcspn(line, "\n"), line);
+        if (!q2_unescape(out)) out = 0;
+    }
+    free(all);
+    return out;
+}
+
+static size_t escaped_len(const char *s) {
+    size_t len = 0;
+    for (; *s; ++s) len += escaped(*s) ? 3 : 1;
+    return len;
+}
+
 /* A row added to the reply, with its position field (a field row's text to open with); 0 when it
  * has no room for it. */
 static int row_at(rep_t *r, const char *kind, const char *uri, const char *title, const char *sub,
                   const char *ctx, const char *pos) {
-    const char *f[] = { kind, uri, title, sub, ctx, pos };
+    char name[24];
     size_t at = r->len;
     if (r->count == ROWS_MAX) return 0;
+    if (escaped_len(ctx) > CTX_MAX) ctx = long_keep(ctx, name, sizeof name);
+    const char *f[] = { kind, uri, title, sub, ctx, pos };
     for (int i = 0; i < 6; ++i) {
         int k = at < sizeof r->rows ? q2_escape(f[i], r->rows + at, sizeof r->rows - at - 1,
                                                 i == 2 || i == 3 ? TEXT_MAX : REQ_MAX)
@@ -442,7 +505,7 @@ static void fresh(rep_t *r) {
  * page it is on. */
 static void tune(rep_t *r) {
     char eq[160];
-    int kept = 1;
+    int kept = 1, unsure = eq_unsure();
     if (!has_cap("eq")) {
         row(r, "info", "", "Needs a newer Q2 Pod", "Update to Q2 Pod 2.0.0 or later", "");
         return;
@@ -480,6 +543,13 @@ static void tune(rep_t *r) {
     row(r, "screen", "tuning", "Sliders", set || unread ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
+    if (unsure) row(r, "info", "", "Last Apply not confirmed", "Q2 Pod gave no answer in time: Apply again", "");
+    int left = attune_left();
+    if (left) {
+        char files[48];
+        snprintf(files, sizeof files, "%d of Attune's files couldn't be read", left);
+        row(r, "info", "", "Not all came from Attune", files, "");
+    }
     row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
@@ -583,7 +653,9 @@ static void apply(rep_t *r) {
     if (eq->state == EQ_OK) {
         prof_t profile;
         profile_active(&profile);
-        if (*eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/%.24s", eq->backed_up);
+        if (eq->was_3eq && *eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied, 3EQ off. Old EQ: EQ/%.24s", eq->backed_up);
+        else if (eq->was_3eq) snprintf(r->msg, sizeof r->msg, "Applied. Simple (3EQ) is now off");
+        else if (*eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/%.24s", eq->backed_up);
         else snprintf(r->msg, sizeof r->msg, "Applied %.40s to Pod's EQ", profile.name);
     }
     else if (eq->state == EQ_ERROR)
@@ -638,13 +710,7 @@ static void song_level(rep_t *r, int args, char **args_in) {
         song_name(path, name, sizeof name);
         /* a CUE track: its place and title go with it, as pick takes them */
         int cue = at.start_s > 0 || at.end_s > 0;
-        snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n" : "%s", path, at.start_s, at.end_s);
-        if (cue) { /* as much of the title as Q2 Pod sends back: a context too long isn't sent at all */
-            size_t len = strlen(ctx), sent = len, more = 0;
-            for (const char *c = ctx; *c; ++c) sent += 2 * (size_t)escaped(*c);
-            while (title[more] && sent + (escaped(title[more]) ? 3 : 1) <= CTX_MAX) sent += escaped(title[more++]) ? 3 : 1;
-            snprintf(ctx + len, sizeof ctx - len, "%.*s", (int)cut(title, more), title);
-        }
+        snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n%s" : "%s", path, at.start_s, at.end_s, title);
         row(r, "action", "pick", "Use the song playing now", *title ? title : name, ctx);
     }
     songs(r, dir ? dir : card_dir, from < 0 ? 0 : from);
@@ -747,6 +813,8 @@ static const struct {
 static void handle(rep_t *r, const char *op, int args, char **a) {
     for (size_t i = 0; i < sizeof OPS / sizeof *OPS; ++i) {
         if (strcmp(op, OPS[i].op)) continue;
+        for (int k = 0; k < args; ++k)
+            if (!(a[k] = long_back(a[k]))) return fail(r, "error", "Go back and open the list again");
         int brought = OPS[i].caps == 2 && has_cap("eq") ? attune_import() : 1;
         if (brought != 1) return fail(r, "error", import_error(brought));
         if (args >= OPS[i].min && args <= OPS[i].max && (!OPS[i].caps || !missing_cap()) &&

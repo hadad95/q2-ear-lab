@@ -48,6 +48,7 @@ void store_recover(void);
  * 1 when there is nothing (more) to bring, 0 when the card couldn't take it, -1 when it couldn't be read:
  * nothing is brought then, and the next call tries again. */
 int attune_import(void);
+int attune_left(void); /* how many of its files the import left out as unreadable, till the Q2 restarts */
 
 void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */
 int tuning_save(const double values[SLIDERS]);       /* 1 when written */
