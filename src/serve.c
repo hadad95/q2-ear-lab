@@ -458,7 +458,7 @@ static void tune(rep_t *r) {
     double values[SLIDERS];
     char sub[64], cal_sub[96];
     calib_t cal;
-    int set = 0;
+    int set = 0, unread = profile_unread();
     tuning_load(values);
     for (int i = 0; i < SLIDERS; ++i) set += values[i] != 0;
     if (set) snprintf(sub, sizeof sub, "%d slider%s set", set, set == 1 ? "" : "s");
@@ -466,6 +466,7 @@ static void tune(rep_t *r) {
         snprintf(cal_sub, sizeof cal_sub, "%.10s, strength %d%%", cal.date, cal.strength);
     else
         snprintf(cal_sub, sizeof cal_sub, "Not yet: about 5 minutes, IEMs in");
+    if (unread) snprintf(sub, sizeof sub, UNREAD_MSG), snprintf(cal_sub, sizeof cal_sub, UNREAD_MSG);
     row(r, "info", "", "Pod's EQ", eq_line(r, eq, sizeof eq), "");
     prof_t prof;
     profile_active(&prof);
@@ -476,7 +477,7 @@ static void tune(rep_t *r) {
     row(r, "screen", "calibrate", "Calibrate", cal_sub, "");
     if (cal.have) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
     row(r, "list", "song", "Preview song", chosen ? name : "None: plays the song that's on", "");
-    row(r, "screen", "tuning", "Sliders", set ? sub : "Flat", "");
+    row(r, "screen", "tuning", "Sliders", set || unread ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
     row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
@@ -572,6 +573,7 @@ static void apply(rep_t *r) {
     char text[4096];
     eq_t *eq = &serve_eq;
     calib_t cal;
+    if (profile_unread()) return fail(r, "error", UNREAD_MSG);
     tuning_load(values), calib_load(&cal);
     if (eq->state == EQ_WAITING) /* the page's own get: its answer first */
         while (eq_poll(eq) == EQ_WAITING) usleep(50000);
@@ -593,6 +595,7 @@ static void apply(rep_t *r) {
 static void save(rep_t *r) {
     double values[SLIDERS];
     calib_t cal;
+    if (profile_unread()) return fail(r, "error", UNREAD_MSG);
     tuning_load(values), calib_load(&cal);
     if (profile_export(&cal, values))
         snprintf(r->msg, sizeof r->msg, "Saved %.56s", export_name());

@@ -306,14 +306,16 @@ static int fairly(const char *out, const char *song) {
     struct stat st = { 0 }; /* how far it is, however fast this machine is: 5 s with the EQ, then 2 s without */
     for (int i = 0; i < 1000 && st.st_size < 4 * PREVIEW_RATE * 5; ++i) usleep(5000), stat(out, &st);
     preview_bypass(1);
-    for (off_t from = st.st_size; st.st_size < from + 4 * PREVIEW_RATE * 2;) usleep(5000), stat(out, &st);
+    off_t from = st.st_size;
+    for (int i = 0; i < 1000 && st.st_size < from + 4 * PREVIEW_RATE * 2; ++i) usleep(5000), stat(out, &st);
     preview_stop(), preview_bypass(0);
     FILE *file = fopen(out, "rb");
     size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, first = OUT_LEAD * OUT_PERIOD + 4800, at;
     if (file) fclose(file);
-    double on = rms_db(pcm, (int)first, (int)first + 4800), off = on, before = on, flat = 0;
-    /* the last whole stretch, before the fade out and the silence after it */
-    for (at = first; at + 4800 < frames && off > -60; at += 4800) flat = before, before = off, off = rms_db(pcm, (int)at, (int)at + 4800);
+    double on = rms_db(pcm, (int)first, (int)first + 4800), flat = 0;
+    for (at = first; at + 4800 < frames && rms_db(pcm, (int)at, (int)at + 4800) > -60;) at += 4800;
+    /* a stretch well before the silence at the end: the fade out can reach into the two before it */
+    if (at >= first + 5 * 4800) flat = rms_db(pcm, (int)at - 4 * 4800, (int)at - 3 * 4800);
     int ok = at < frames && fabs(flat - on) < 0.1;
     printf("%s EQ preview off: %.2f dB, with it %.2f\n", ok ? "ok  " : "FAIL", flat, on);
     return !ok;

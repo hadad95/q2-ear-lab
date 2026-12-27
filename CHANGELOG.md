@@ -76,6 +76,7 @@
   - *EQ preview* off is as loud as on for every song: it is matched to the song that plays. With the sliders far out it could be 3 dB off.
   - Up to 40 profiles, from 20. Folders in `profiles` that can't be shown are counted at the end of the list, and `Thumbs.db` or `desktop.ini` in one no longer stops its deletion.
   - No copy of your old EQ is ever written over: past 99 the last one was. Files of Ear Lab's edited on a computer are read whatever its editor adds.
+  - Sliders or a calibration that the card can't read are no longer taken for none: the page says so, and nothing is applied or saved over them.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

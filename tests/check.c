@@ -1896,6 +1896,14 @@ static void check_page_tuning(void) {
     ask("Q2SPOT/1\n1\ttune\n");
     CHECK(strstr(reply, "screen\ttuning\tSliders\tFlat\t"));
     CHECK(strstr(reply, "action\tapply\tApply\t") && strstr(reply, "action\tsave\tSave to EQ folder\t"));
+    /* sliders the card won't give (here a folder in their place) aren't shown, sent or saved as 0 */
+    char kept[PATH_N + 64], gone[PATH_N + 64];
+    snprintf(kept, sizeof kept, "%s/profiles/Default/sliders.txt", app), snprintf(gone, sizeof gone, "%s/away", app);
+    CHECK(!rename(kept, gone) && !mkdir(kept, 0755));
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Sliders\tCouldn't read your sliders or calibration\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\tapply\n"), "\terror\tCouldn't read your sliders or calibration\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\tsave\n"), "\terror\tCouldn't read your sliders or calibration\t"));
+    CHECK(!rmdir(kept) && !rename(gone, kept));
     v[1] = 2, v[4] = -1, tuning_save(v);
     ask("Q2SPOT/1\n2\ttune\n");
     CHECK(strstr(reply, "screen\ttuning\tSliders\t2 sliders set\t"));

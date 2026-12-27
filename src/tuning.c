@@ -292,8 +292,21 @@ static void applied(void) {
     toast(message);
 }
 
+/* The sliders or the calibration can't be read: said, and nothing else to do. At 0 they would look lost, and a
+ * change would be saved over them. */
+static int unread_main(int argc, char **argv) {
+    if (!run_begin("tuning", argc, argv, 0)) return 1;
+    fill(0, 0, VIEW_W, VIEW_H, BG), header("Sliders", 0, 0);
+    note_draw(140, UNREAD_MSG " from the card. They are left as they are.");
+    footer("Return: leave"), screen_show();
+    for (long long end = mono_ms() + IDLE_MS; !run_quit && mono_ms() < end;) run_quit |= screen_returned(1000);
+    run_end("tuning");
+    return 0;
+}
+
 int tuning_main(int argc, char **argv) {
     int sound;
+    if (profile_unread()) return unread_main(argc, argv);
     memset(&vs, 0, sizeof vs);
     vs.vol.level = vs.vol.start = -1;
     tuning_load(vs.values);

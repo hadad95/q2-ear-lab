@@ -637,6 +637,21 @@ void session_forget(void) {
     unlink(path);
 }
 
+int profile_unread(void) {
+    static const char *const NEED[] = { SLIDERS_FILE, CALIB_FILE };
+    int bad = 0;
+    for (size_t i = 0; i < sizeof NEED / sizeof *NEED && !bad; ++i) {
+        char path[PATH_N], *text = 0;
+        struct stat st;
+        file_path(NEED[i], path, sizeof path);
+        for (int tries = 0; tries < 3 && (!tries || bad); ++tries) /* a card's read can fail once */
+            bad = stat(path, &st) ? errno != ENOENT : !(text = file_get(path, 0));
+        free(text);
+        if (bad) LOG("profile: can't read %s", path);
+    }
+    return bad;
+}
+
 int calib_writable(void) {
     char path[PATH_N];
     file_path(CALIB_FILE ".next.new", path, sizeof path); /* as a save cut short leaves it, should this be */

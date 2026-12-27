@@ -357,6 +357,7 @@ static void apply(void) {
     double values[SLIDERS];
     if (cs.apply.state == EQ_WAITING) return;
     strength_save();
+    if (profile_unread()) return toast(UNREAD_MSG "\nNothing was applied");
     tuning_load(values);
     if (!profile_text(&cs.res, values, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
     else {
