@@ -21,6 +21,7 @@
   - Fixed from Attune: deleting a profile whose folder was named on a computer with a % in it asks first, as any other.
   - Fixed from Attune: leaving Calibrate during a tone no longer plays the rest of it at your music's volume.
   - Fixed from Attune: Apply no longer writes its copy of your EQ over an earlier one, such as another output's. Each EQ gets a file of its own: `before_ear_lab.txt`, `before_ear_lab 2.txt` and so on.
+  - Fixed from Attune: Calibrate says so before you leave when the card couldn't save a new Strength.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

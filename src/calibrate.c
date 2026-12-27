@@ -261,7 +261,7 @@ static void draw_result(void) {
     static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
     static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
     const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
-    para(ROW_Y + RESULT * ROW_H + 8, cs.applied ? ON : cs.res.saved ? SAVED : UNSAVED, 2, 15, HINT);
+    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.applied ? ON : SAVED, 2, 15, HINT);
     footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
 }
 
@@ -286,14 +286,15 @@ static void draw(void) {
  * retried); never one Discard took. */
 static void strength_save(void) {
     if (cs.discarded || !(cs.strength_changed || !cs.res.saved)) return;
-    if (calib_save(&cs.res, 0)) cs.strength_changed = 0, cs.dirty = 1;
+    if (calib_save(&cs.res, 0)) cs.strength_changed = cs.warned = 0, cs.dirty = 1;
+    else toast(unsaved_msg());
 }
 
-/* Done or Return on the result: a calibration not on the card is said first; the next press tries
- * again, then leaves whatever the outcome */
+/* Done or Return on the result: a calibration, or its strength, not on the card is said first; the next
+ * press tries again, then leaves whatever the outcome */
 static void leave_result(void) {
     strength_save();
-    if (cs.res.saved || cs.warned) run_quit = 1;
+    if ((cs.res.saved && !cs.strength_changed) || cs.warned) run_quit = 1;
     else {
         char t[160];
         snprintf(t, sizeof t, "%s\nPress again to leave without it", unsaved_msg());
