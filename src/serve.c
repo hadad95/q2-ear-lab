@@ -491,7 +491,8 @@ static void profiles(rep_t *r) {
 }
 
 static void use(rep_t *r, const char *name) {
-    if (!profile_use(name)) fail(r, "error", "That profile is gone");
+    int used = profile_use(name);
+    if (used != 1) fail(r, "error", used ? write_error() : "That profile is gone");
     /* no toast: the list is asked again at once, its mark moved */
 }
 

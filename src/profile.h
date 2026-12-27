@@ -25,7 +25,7 @@
 typedef struct { char name[PROFILE_NAME + 8]; } prof_t; /* its name, its folder's too */
 int profile_list(prof_t *out, int max);       /* by name, case aside; how many */
 int profile_active(prof_t *p);                 /* the one in use; makes "Default" when none */
-int profile_use(const char *name);             /* 1 when it's now in use */
+int profile_use(const char *name);             /* 1 when it's now in use; 0 no such profile, -1 can't write */
 /* A name fit for the page and for a FAT folder and file name: no / \ : * ? " < > | %, control
  * characters, leading dot or doubled spaces, PROFILE_NAME bytes at most, cut on a character; 0
  * when nothing is left. */

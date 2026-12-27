@@ -2252,6 +2252,10 @@ static void check_profiles(void) {
     CHECK(profile_rename("Zero", "Zero Red", made, sizeof made) == 0);
     CHECK(profile_new("IEM", made, sizeof made) == 0 && !listed("IEM")); /* none left behind */
     CHECK(profile_active(&p) && !strcmp(p.name, "Zero"));
+    CHECK(profile_use("Aria") == -1);
+    put("q2-addon.caps", "eq screen audio2 volume player field fieldtext\n");
+    CHECK(strstr(ask("Q2SPOT/1\n1\tuse\tAria\n"), "\terror\tCouldn't write to the card\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\tuse\tGone\n"), "\terror\tThat profile is gone\t"));
     CHECK(profile_active(&p) && !strcmp(p.name, "Zero") && (tuning_load(v), v[2] == 3));
     CHECK(listed("Zero") && !listed("Zero Red"));
     CHECK(profile_rename("Zero", "ZERO", made, sizeof made) == 0);

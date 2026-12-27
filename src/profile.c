@@ -108,7 +108,7 @@ int profile_use(const char *name) {
     if (!exists(name)) return 0;
     int ok = set_active(name);
     LOG("profile: %s %s", name, ok ? "in use" : "not set: can't write");
-    return ok;
+    return ok ? 1 : -1;
 }
 
 int profile_clean_name(const char *in, char *out, size_t n) {
