@@ -2479,7 +2479,23 @@ static void check_eq_keep(void) {
     CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1", &saved) && saved == 0);
     CHECK(peq_backup("Filter 1: ON PK Fc 2500 Hz Gain 1 dB Q 1\n", &saved) && saved == 0);
 
-    /* (f) the run left before Pod took the preset, its answer never read: the next Apply knows that EQ
+    /* (f) a PEQ of only a balance or a preamp, as an imported file can be, is the user's too; an empty one
+     * has nothing to keep */
+    static const char *const NO_BANDS[] = {
+        "Preamp: -4 dB\nChannel: L\nPreamp: -3 dB\nChannel: R\nPreamp: 0 dB\nChannel: all\n", "Preamp: -6 dB\n" };
+    for (int i = 0; i < 2; ++i) {
+        unlink(bak), unlink(applied);
+        snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", NO_BANDS[i]);
+        apply_on(&q, JACK, P1);
+        CHECK(q.state == EQ_OK && q.backed_up == 1);
+        CHECK((b = file_get(bak, 0)) && !strcmp(b, NO_BANDS[i])); free(b);
+    }
+    unlink(bak), unlink(applied);
+    *pod_eq[JACK] = 0;
+    apply_on(&q, JACK, P1);
+    CHECK(q.state == EQ_OK && q.backed_up == 0 && access(bak, F_OK));
+
+    /* (g) the run left before Pod took the preset, its answer never read: the next Apply knows that EQ
      * as its own all the same, and the user's stays kept */
     unlink(bak), unlink(applied);
     snprintf(pod_eq[JACK], sizeof pod_eq[0], "%s", USER_PEQ);

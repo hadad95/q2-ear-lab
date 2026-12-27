@@ -335,7 +335,7 @@ static int same_eq(const char *e, size_t n, const char *peq) {
 int peq_backup(const char *peq, int *saved) {
     char path[PATH_N + 32], dir[PATH_N + 4];
     *saved = 0;
-    if (!strstr(peq, "Filter")) return 1; /* nothing to keep */
+    if (!*peq) return 1; /* nothing to keep; a PEQ with no bands can still have a preamp or a balance */
     snprintf(path, sizeof path, "%s/" APPLIED_FILE, app_dir);
     char *applied = file_get(path, 0);
     const char *p = applied, *e;

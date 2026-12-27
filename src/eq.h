@@ -39,7 +39,7 @@ int eq_apply(eq_t *q, const char *preset);
  * passed, so the preset isn't left unsent. */
 void eq_finish(eq_t *q);
 /* The keeping, in profile.c: peq_backup saves peq to EQ/before_ear_lab.txt unless it is one of the
- * EQs peq_applied recorded or has no filter (1, *saved when it wrote); peq_applied records a PEQ an
+ * EQs peq_applied recorded or is empty (1, *saved when it wrote); peq_applied records a PEQ an
  * Apply sends, or Pod's answer to it, ahead of the earlier ones. */
 int peq_backup(const char *peq, int *saved);
 void peq_applied(const char *peq);
