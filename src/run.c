@@ -112,6 +112,21 @@ void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol) {
     if (vol->level >= 0) centred(ROW_Y + count * ROW_H + 12, "< and >: volume", 15, HINT, 290);
 }
 
+void lost_draw(const char *why, const char *const *rows, int count, int sel, const vol_t *vol) {
+    note_draw(62, why);
+    menu_draw(rows, count, sel, vol);
+    footer("Centre: choose \xc2\xb7 Return: resume");
+}
+
+int play_again(const short *lr, int loop, const ab_cfg_t *cfg, int b, vol_t *vol, char *why, size_t room) {
+    popup("Starting\xe2\x80\xa6"), screen_show(); /* opening an output can take seconds */
+    int ok = play_start(lr, loop, cfg);
+    if (ok) play_side(b);
+    else snprintf(why, room, "%s", *play_error() ? play_error() : "The output didn't open");
+    run_drain(vol); /* pressed meanwhile */
+    return ok;
+}
+
 int out_watch(const char *name) {
     static unsigned u, c;
     static long long told;

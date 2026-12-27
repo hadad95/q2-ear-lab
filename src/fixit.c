@@ -56,6 +56,14 @@ static void note(const char *s) {
     fs.dirty = 1;
 }
 
+/* The output failed, and again when Pod was asked for it: the run waits in its menu, to go on from there */
+static void sound_lost(const char *why) {
+    snprintf(fs.note, sizeof fs.note, "%s", why);
+    LOG("fixit: %s", fs.note);
+    if (fs.playing) play_stop();
+    fs.playing = fs.rest = 0, fs.menu = 1, fs.msel = M_RESUME, fs.dirty = 1;
+}
+
 /* ---- The excerpt and the trials ---------------------------------------------------------------- */
 
 static int next_excerpt(void) {
@@ -101,7 +109,8 @@ static void new_trial(void) {
     fs.state = F_ADJUST;
     if (fs.playing) play_side(fs.b);
     else if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
-    else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open");
+    else if (fs.tries) sound_lost(*play_error() ? play_error() : "The output didn't open");
+    else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
     if (fs.playing && break_due()) fs.rest = 1, play_pause(1);
     fs.dirty = 1;
 }
@@ -180,6 +189,9 @@ static void draw(void) {
         header(FIXIT_TITLE, "", 0);
         note_draw(150, fs.note);
         footer("Return: leave");
+    } else if (fs.menu && !fs.playing) {
+        header(FIXIT_TITLE, fs.song_name, 0);
+        lost_draw(fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
     } else {
         header(FIXIT_TITLE, fs.song_name, 0); /* the song where every run shows it */
         double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
@@ -231,6 +243,10 @@ static void draw(void) {
 /* ---- Input -------------------------------------------------------------------------------------- */
 
 static void menu_open(int open) {
+    if (!open && !fs.playing && !(fs.playing = play_again(fs.src.ex.lr, fs.src.loop, &fs.cfg, fs.b, &fs.vol, fs.note, sizeof fs.note))) {
+        fs.dirty = 1;
+        return;
+    }
     fs.menu = open, fs.msel = 0, fs.dirty = 1;
     if (fs.playing) play_pause(open);
 }
@@ -240,19 +256,19 @@ static void menu_pick(void) {
     case M_RESUME: menu_open(0); break;
     case M_RESTART: play_restart(), menu_open(0); break;
     case M_NEXT:
-        menu_open(0);
+        fs.menu = 0;
         if (next_excerpt()) {
             if (fs.state == F_ADJUST) { /* the same hidden change, on the new excerpt */
                 configure();
                 if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
-                else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open");
+                else sound_lost(*play_error() ? play_error() : "The output didn't open");
             } else
                 new_trial();
         } else
             fs.state = F_NOTHING;
         fs.dirty = 1; /* the new song's name, or why there's none */
         break;
-    case M_END: menu_open(0), end_run("ended"); break;
+    case M_END: fs.menu = 0, end_run("ended"); break;
     }
 }
 
@@ -331,7 +347,7 @@ int fixit_main(int argc, char **argv) {
         }
         if (fs.playing && out_watch("fixit")) fs.dirty = 1;
         if (fs.playing && !fs.menu && !fs.rest) break_tick();
-        if (fs.playing && *play_error()) fs.playing = 0, play_stop(), fs.state = F_NOTHING, note(play_error());
+        if (fs.playing && *play_error()) sound_lost(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("fixit: idle, leaving"), run_quit = 1;
     }
     if (fs.state == F_ADJUST || fs.state == F_SCORED) end_run("left");

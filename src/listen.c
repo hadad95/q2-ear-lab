@@ -91,8 +91,10 @@ static int curve_box(int y) {
 static void draw(void) {
     char line[200], a[24], b[24];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    header(title, ls.playing ? ls.src.name : "", 0);
-    if (!ls.playing) {
+    header(title, ls.playing || ls.menu ? ls.src.name : "", 0);
+    if (ls.menu && !ls.playing) {
+        lost_draw(ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
+    } else if (!ls.playing) {
         note_draw(150, ls.note);
         footer("Return: leave");
     } else {
@@ -154,7 +156,19 @@ static int start_excerpt(void) {
 
 /* ---- Input -------------------------------------------------------------------------------------- */
 
+/* The output failed, and again when Pod was asked for it: the run waits in its menu, to go on from there */
+static void sound_lost(const char *why) {
+    snprintf(ls.note, sizeof ls.note, "%s", why);
+    LOG("listen: %s", ls.note);
+    if (ls.playing) play_stop();
+    ls.playing = ls.rest = 0, ls.menu = 1, ls.sel = M_RESUME, ls.dirty = 1;
+}
+
 static void menu_open(int open) {
+    if (!open && !ls.playing && !(ls.playing = play_again(ls.src.ex.lr, ls.src.loop, &ls.cfg, ls.b, &ls.vol, ls.note, sizeof ls.note))) {
+        ls.dirty = 1;
+        return;
+    }
     ls.menu = open, ls.sel = 0, ls.dirty = 1;
     if (ls.playing) play_pause(open);
 }
@@ -163,7 +177,7 @@ static void menu_pick(void) {
     switch (ls.sel) {
     case M_RESUME: menu_open(0); break;
     case M_RESTART: play_restart(), menu_open(0); break;
-    case M_NEXT: menu_open(0), start_excerpt(), ls.dirty = 1; break;
+    case M_NEXT: ls.menu = 0, start_excerpt(), ls.dirty = 1; break;
     case M_END: run_quit = 1; break;
     }
 }
@@ -191,7 +205,7 @@ static void input(const event_t *e) {
             if (ls.menu) menu_pick();
             break;
         case KEY_RETURN:
-            if (!ls.playing) run_quit = 1;
+            if (!ls.playing && !ls.menu) run_quit = 1;
             else menu_open(!ls.menu);
             break;
         case KEY_PREV: vol_step(&ls.vol, -1), ls.dirty = 1; break;
@@ -226,7 +240,7 @@ int listen_main(int argc, char **argv) {
             break_tick();
             if (break_due()) ls.rest = 1, play_pause(1), ls.dirty = 1;
         }
-        if (ls.playing && *play_error()) ls.playing = 0, play_stop(), note(play_error());
+        if (ls.playing && *play_error()) sound_lost(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("%s: idle, leaving", who), run_quit = 1;
     }
     if (ls.playing) play_stop();

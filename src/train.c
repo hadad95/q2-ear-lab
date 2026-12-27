@@ -58,6 +58,14 @@ static void note(const char *s) {
     ts.dirty = 1;
 }
 
+/* The output failed, and again when Pod was asked for it: the run waits in its menu, to go on from there */
+static void sound_lost(const char *why) {
+    snprintf(ts.note, sizeof ts.note, "%s", why);
+    LOG("train: %s", ts.note);
+    if (ts.playing) play_stop();
+    ts.playing = ts.rest = 0, ts.menu = 1, ts.msel = M_RESUME, ts.dirty = 1;
+}
+
 /* the band [lo, hi] of band (or word) i */
 static void band_span(int i, double *lo, double *hi) {
     if (ts.m->kind == MODE_WORD) return word_span(ts.m->word[i], lo, hi);
@@ -141,7 +149,8 @@ static void new_trial(void) {
     ts.sel = ts.m->kind == MODE_BAND ? ts.nchoice / 2 : 0;
     if (ts.playing) play_side(0), play_config(&ts.cfg);
     else if (play_start(ts.src.ex.lr, ts.src.loop, &ts.cfg)) ts.playing = 1;
-    else note(*play_error() ? play_error() : "The output didn't open"), ts.state = T_NOTHING;
+    else if (ts.st.trials + ts.catches) sound_lost(*play_error() ? play_error() : "The output didn't open");
+    else note(*play_error() ? play_error() : "The output didn't open"), ts.state = T_NOTHING; /* nothing to go on with */
     if (ts.playing && break_due()) ts.rest = 1, play_pause(1);
     ts.dirty = 1;
 }
@@ -346,6 +355,9 @@ static void draw(void) {
         header(ts.m->title, ts.m->level, 0);
         note_draw(150, ts.note);
         footer("Return: leave");
+    } else if (ts.menu && !ts.playing) {
+        header(ts.m->title, ts.song_name, 0);
+        lost_draw(ts.note, MENU_ROW, MENU, ts.msel, &ts.vol);
     } else {
         header(ts.m->title, ts.song_name, 0); /* the song where every run shows it */
         double f = ts.fc, db = ts.gain;
@@ -382,6 +394,10 @@ static void draw(void) {
 /* ---- Input -------------------------------------------------------------------------------------- */
 
 static void menu_open(int open) {
+    if (!open && !ts.playing && !(ts.playing = play_again(ts.src.ex.lr, ts.src.loop, &ts.cfg, ts.b, &ts.vol, ts.note, sizeof ts.note))) {
+        ts.dirty = 1;
+        return;
+    }
     ts.menu = open, ts.msel = 0, ts.dirty = 1;
     if (ts.playing) play_pause(open);
 }
@@ -397,12 +413,12 @@ static void menu_pick(void) {
     case M_RESUME: menu_open(0); break;
     case M_RESTART: play_restart(), menu_open(0); break;
     case M_NEXT:
-        menu_open(0);
+        ts.menu = 0;
         if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
         else ts.state = T_NOTHING;
         ts.dirty = 1;
         break;
-    case M_END: menu_open(0), end_run("ended early"); break;
+    case M_END: ts.menu = 0, end_run("ended early"); break;
     }
 }
 
@@ -476,7 +492,7 @@ int train_main(int argc, char **argv) {
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
         if (ts.playing && out_watch("train")) ts.dirty = 1;
         if (ts.playing && !ts.menu && !ts.rest) break_tick();
-        if (ts.playing && *play_error()) ts.playing = 0, play_stop(), ts.state = T_NOTHING, note(play_error());
+        if (ts.playing && *play_error()) sound_lost(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("train: idle, leaving"), run_quit = 1;
     }
     if (ts.state == T_QUESTION || ts.state == T_FEEDBACK) result_log("left");
