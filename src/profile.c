@@ -73,7 +73,7 @@ static int make_dir(const char *name) {
     mkdir(path, 0755);
     prof_path(name, 0, path, sizeof path);
     struct stat st;
-    return !mkdir(path, 0755) || (!stat(path, &st) && S_ISDIR(st.st_mode));
+    return (!mkdir(path, 0755) && (folder_sync(path), 1)) || (!stat(path, &st) && S_ISDIR(st.st_mode));
 }
 
 /* The profile in use: profile.txt's, by its second name when a rename was cut short, else the first by
@@ -215,10 +215,10 @@ int profile_new(const char *name_in, char *made, size_t room) {
 static int move_profile(const char *from, const char *to) {
     char old[PATH_N], new[PATH_N], mid[PATH_N];
     prof_path(from, 0, old, sizeof old), prof_path(to, 0, new, sizeof new);
-    if (strcasecmp(from, to) && !same_folder(from, to)) return !rename(old, new);
+    if (strcasecmp(from, to) && !same_folder(from, to)) return !rename(old, new) && (folder_sync(new), 1);
     snprintf(mid, sizeof mid, "%s/profiles/.renaming-%s", app_dir, to);
     if (rename(old, mid)) return 0;
-    if (!rename(mid, new)) return 1;
+    if (!rename(mid, new)) return folder_sync(new), 1;
     if (rename(mid, old)) LOG("profile: %s left in %s: can't move it back", from, mid);
     return 0;
 }
@@ -300,6 +300,7 @@ int profile_delete(const char *name) {
         LOG("profile: %s not deleted: can't write", keep);
         return -1;
     }
+    folder_sync(gone);
     if (!strcmp(cur.name, keep))
         for (int i = 0; i < count; ++i)
             if (strcmp(list[i].name, keep)) { set_active(list[i].name, 0); break; }
@@ -575,6 +576,7 @@ int calib_save(calib_t *cal, int fresh) {
         if (!ok && moved && !rename(old, path)) cal->replaced = 0; /* the one in use stays in use */
         /* with neither in place, the new one is left for store_recover to put there */
         if (!ok && !access(path, F_OK)) unlink(next);
+        if (ok) folder_sync(path);
     } else
         ok = file_put(path, text, len, 1);
     if (!ok) LOG("profile: can't write %s", path);
@@ -591,6 +593,7 @@ int calib_reset(void) {
     if (!access(path, F_OK)) unlink(next); /* a save cut short: store_recover would put it in the place left */
     /* kept, though nothing brings it back: Discard only undoes its own session */
     int done = !rename(path, old) ? 1 : errno == ENOENT ? 0 : -1;
+    if (done > 0) folder_sync(path);
     LOG("profile: calibration %s", done > 0 ? "reset, kept as calib.txt.1" : done ? "not reset: can't write" : "not reset: none");
     return done;
 }
@@ -607,7 +610,7 @@ int calib_discard(const calib_t *cal) {
         return gone;
     }
     int ok = cal->replaced && !access(old, F_OK) ? !rename(old, path) : !unlink(path) || errno == ENOENT;
-    if (ok) unlink(next); /* left when the save failed halfway */
+    if (ok) unlink(next), folder_sync(path); /* .next: left when the save failed halfway */
     LOG("profile: calibration %s", !ok ? "not discarded: can't write" : access(path, F_OK) ? "discarded, none kept" : "discarded, the one before back");
     return ok;
 }

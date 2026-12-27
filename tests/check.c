@@ -27,6 +27,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -64,6 +65,7 @@ static const char *ask(const char *req) {
 
 /* a card that fails: rename() below */
 static int rename_fails; /* a card that fails instead: this many renames from now, 1 the next, one doesn't happen */
+static int unsynced;     /* a rename whose folder hasn't been synced since: a power cut can undo it */
 static int rename_more;  /* and this many right after it don't either */
 
 /* ---- The page, the log, the server ------------------------------------------------------------- */
@@ -2723,7 +2725,14 @@ static int cut_at, calls;
 int rename(const char *a, const char *b) {
     if (cut_at && ++calls == cut_at) _exit(CUT_EXIT);
     if (rename_fails && !--rename_fails) return rename_fails = rename_more > 0, rename_more -= rename_more > 0, errno = EIO, -1;
+    unsynced = 1;
     return renameat(AT_FDCWD, a, AT_FDCWD, b);
+}
+
+int fsync(int fd) {
+    struct stat st;
+    if (!fstat(fd, &st) && S_ISDIR(st.st_mode)) unsynced = 0;
+    return (int)syscall(SYS_fsync, fd);
 }
 
 typedef int (*op_t)(void *);
@@ -2878,6 +2887,25 @@ static void cut_rename(void) {
         CHECK(!done || !strcmp(used.name, "Zero Red"));
     }
     CHECK(done && cuts == 2);
+}
+
+/* what the screen or the page says is done stays done when the power goes right after */
+static void check_synced(void) {
+    char app[PATH_N], made[64];
+    double values[SLIDERS] = { 1 };
+    calib_t cal, again;
+    make_cal(&cal, OLD_M, OLD_STRENGTH), make_cal(&again, NEW_M, NEW_STRENGTH);
+    fresh_app(app, sizeof app);
+    CHECK(profile_new("Aria", made, sizeof made) == 1 && !unsynced);
+    CHECK(tuning_save(values) && !unsynced);
+    CHECK(calib_save(&cal, 1) && !unsynced);
+    CHECK(calib_save(&again, 1) && !unsynced);
+    CHECK(calib_discard(&again) && !unsynced);
+    CHECK(calib_reset() == 1 && !unsynced);
+    CHECK(profile_rename("Aria", "Aria 2", made, sizeof made) == 1 && !unsynced);
+    CHECK(profile_rename("Aria 2", "ARIA 2", made, sizeof made) == 1 && !unsynced);
+    CHECK(profile_new("Zero", made, sizeof made) == 1 && profile_use("ARIA 2") == 1 && !unsynced);
+    CHECK(profile_delete("Zero") == 1 && !unsynced);
 }
 
 /* the store_recover cases that need no cut: an old-style .renaming, a .renaming-<name> for a name
@@ -3085,6 +3113,7 @@ static void check_recover(void) {
     cut_save(0);
     cut_case();
     cut_rename();
+    check_synced();
     check_recover_cases();
     paths_init(dir);
 }

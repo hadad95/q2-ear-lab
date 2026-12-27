@@ -41,6 +41,7 @@
   - Fixed from Attune: a delete that is cut short no longer leaves the profile in the list with some of its data gone.
   - Fixed from Attune: a new profile whose name the card already uses for something else gets a number, instead of leaving another profile in use.
   - Profiles can be called Aux, Con and other names the card keeps for itself: they get a dash.
+  - What Ear Lab says it saved is still there if the Q2 loses power right after.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

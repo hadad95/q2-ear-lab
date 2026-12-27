@@ -42,6 +42,13 @@ char *file_get(const char *path, size_t *n) {
     return s;
 }
 
+void folder_sync(const char *path) {
+    char folder[PATH_N];
+    snprintf(folder, sizeof folder, "%.*s", (int)(strrchr(path, '/') - path), path);
+    int fd = open(folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd >= 0) fsync(fd), close(fd);
+}
+
 int file_put(const char *path, const void *data, size_t n, int sync) {
     char tmp[PATH_N];
     if (snprintf(tmp, sizeof tmp, "%s.new", path) >= (int)sizeof tmp) return 0;
@@ -52,7 +59,7 @@ int file_put(const char *path, const void *data, size_t n, int sync) {
     while (done < n && (k = write(fd, (const char *)data + done, n - done)) > 0) done += (size_t)k;
     int ok = done == n && (!sync || !fsync(fd));
     if (close(fd)) ok = 0;
-    if (ok && !rename(tmp, path)) return 1;
+    if (ok && !rename(tmp, path)) return sync ? folder_sync(path), 1 : 1;
     unlink(tmp);
     return 0;
 }
