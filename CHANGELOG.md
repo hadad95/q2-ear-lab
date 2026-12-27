@@ -93,6 +93,7 @@
   - Calibrate has the same new look as Sliders. On its result, Centre opens **Strength** on a page of its own.
   - The volume box, messages and the 20-minute break reminder have the new look too. The screen behind a box turns grey while it shows.
   - How it works has the new look. On a mode's page, shown the first time you open it, Return now leaves instead of starting the run.
+  - Text is sharper on Ear Lab's own screens: its strokes line up with the screen's pixels, and letters are evenly spaced.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

@@ -265,9 +265,18 @@ typedef struct {
     unsigned char *bits;
 } glyph_t;
 
-static struct { stbtt_fontinfo info; int ok, up; } face[2]; /* regular, bold */
+static struct {
+    stbtt_fontinfo info;
+    int ok, up;
+    int low, capital, tall, round; /* how high x, H and l stand, and how far o goes past x; the font's units */
+} face[2];                         /* regular, bold */
 static glyph_t cache[GLYPHS];
 static int cached;
+
+static int height(const stbtt_fontinfo *font, int cp) {
+    int x0, y0, x1, y1 = 0;
+    return stbtt_GetCodepointBox(font, cp, &x0, &y0, &x1, &y1) ? y1 : 0;
+}
 
 static int face_open(int bold, const char *path) {
     struct stat st;
@@ -280,6 +289,9 @@ static int face_open(int bold, const char *path) {
     if (!stbtt_InitFont(&face[bold].info, data, stbtt_GetFontOffsetForIndex(data, 0)))
         return munmap(data, (size_t)st.st_size), 0;
     stbtt_GetFontVMetrics(&face[bold].info, &face[bold].up, &down, &gap);
+    const stbtt_fontinfo *font = &face[bold].info;
+    face[bold].low = height(font, 'x'), face[bold].capital = height(font, 'H'), face[bold].tall = height(font, 'l');
+    face[bold].round = height(font, 'o') - face[bold].low;
     return face[bold].ok = 1;
 }
 
@@ -307,12 +319,110 @@ static unsigned utf8_next(const char **s) {
     return *s += 1, c;
 }
 
+/* Letters fitted to the pixels. At these sizes a stroke is a pixel or two wide: left where the outline has it, it
+ * smears over its neighbours. So the heights letters share (the line, x's, H's, l's) are moved to whole pixels, and
+ * each upright stem to start on one and to be a whole number wide where that is near. What lies between moves
+ * along with them. */
+#define FITS 12
+typedef struct {
+    float from[FITS], to[FITS];
+    int n;
+} fit_t;
+
+static void fit_add(fit_t *fit, float from, float to) { /* in order, and never folding back */
+    if (fit->n == FITS || (fit->n && from < fit->from[fit->n - 1] + 0.01f)) return;
+    if (fit->n && to < fit->to[fit->n - 1]) to = fit->to[fit->n - 1];
+    fit->from[fit->n] = from, fit->to[fit->n++] = to;
+}
+
+static float fit_at(const fit_t *fit, float v) { /* past either end, moved as the end is */
+    int last = fit->n - 1, i = 0;
+    if (last < 0) return v;
+    if (v <= fit->from[0]) return v + fit->to[0] - fit->from[0];
+    if (v >= fit->from[last]) return v + fit->to[last] - fit->from[last];
+    while (v > fit->from[i + 1]) ++i;
+    return fit->to[i] + (v - fit->from[i]) * (fit->to[i + 1] - fit->to[i]) / (fit->from[i + 1] - fit->from[i]);
+}
+
+static fit_t fit_heights(int bold, float sc) {
+    fit_t fit = { .n = 0 };
+    float low = (float)face[bold].low * sc, capital = (float)face[bold].capital * sc, tall = (float)face[bold].tall * sc;
+    float past = (float)face[bold].round * sc * 1.05f; /* a round letter's: flattened onto the straight ones' */
+    fit_add(&fit, -past, 0), fit_add(&fit, 0, 0);
+    fit_add(&fit, low, roundf(low)), fit_add(&fit, low + past, roundf(low));
+    fit_add(&fit, capital, roundf(capital));
+    if (tall > capital + 0.3f) fit_add(&fit, tall, roundf(tall));
+    else fit_add(&fit, capital + past, roundf(capital));
+    return fit;
+}
+
+static int by_value(const void *a, const void *b) {
+    float left = *(const float *)a, right = *(const float *)b;
+    return (left > right) - (left < right);
+}
+
+/* The upright stems: a TrueType outline goes up a stroke's left side and down its right one. low: x's height. */
+static fit_t fit_stems(const stbtt_vertex *v, int n, float sc, float low) {
+    enum { SIDES = 16 };
+    fit_t fit = { .n = 0 };
+    float left[SIDES], right[SIDES], x = 0, y = 0, end = -1e9f;
+    int lefts = 0, rights = 0;
+    for (int i = 0; i < n; ++i) {
+        float was_x = x, was_y = y;
+        x = (float)v[i].x * sc, y = (float)v[i].y * sc;
+        if (v[i].type != STBTT_vline || fabsf(x - was_x) > 0.05f || fabsf(y - was_y) < low * 0.45f) continue;
+        if (y > was_y && lefts < SIDES) left[lefts++] = x;
+        if (y < was_y && rights < SIDES) right[rights++] = x;
+    }
+    qsort(left, (size_t)lefts, sizeof *left, by_value), qsort(right, (size_t)rights, sizeof *right, by_value);
+    for (int i = 0, k = 0; i < lefts; ++i) {
+        while (k < rights && right[k] <= left[i]) ++k;
+        if (k == rights) break;
+        float wide = right[k] - left[i], at = roundf(left[i]);
+        if (left[i] < end || wide > low * 0.45f) continue; /* inside the last stem, or a letter's width, not a stroke's */
+        if (fit.n) at = fmaxf(at, fit.to[fit.n - 1] + 1);  /* a pixel between two stems at least */
+        fit_add(&fit, left[i], at);
+        fit_add(&fit, right[k], at + (wide < 1.35f ? 1 : wide < 1.6f ? wide : roundf(wide)));
+        end = right[k];
+    }
+    return fit;
+}
+
+/* the glyph drawn from its fitted outline */
+static void glyph_draw(glyph_t *g, int bold, int index, float sc) {
+    enum { FINE = 16 }; /* a pixel's parts, in the outline's whole numbers: 255 px of them fit */
+    const stbtt_fontinfo *font = &face[bold].info;
+    stbtt_vertex *v;
+    int n = stbtt_GetGlyphShape(font, index, &v);
+    if (n <= 0) return;
+    fit_t across = fit_stems(v, n, sc, (float)face[bold].low * sc), up = fit_heights(bold, sc);
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    for (int i = 0; i < n; ++i) {
+        for (int k = 0; k < (v[i].type == STBTT_vcurve ? 2 : 1); ++k) { /* the point, and a curve's control */
+            stbtt_vertex_type *px = k ? &v[i].cx : &v[i].x, *py = k ? &v[i].cy : &v[i].y;
+            float x = fit_at(&across, (float)*px * sc), y = fit_at(&up, (float)*py * sc);
+            x0 = fminf(x0, x), x1 = fmaxf(x1, x), y0 = fminf(y0, y), y1 = fmaxf(y1, y);
+            *px = (stbtt_vertex_type)lroundf(x * FINE), *py = (stbtt_vertex_type)lroundf(y * FINE);
+        }
+    }
+    int left = (int)floorf(x0 + 0.02f), top = (int)floorf(-y1 + 0.02f);
+    g->x0 = (short)left, g->top = (short)top;
+    g->w = (short)((int)ceilf(x1 - 0.02f) - left), g->h = (short)((int)ceilf(-y0 - 0.02f) - top);
+    if (g->w > 0 && g->h > 0 && (g->bits = calloc((size_t)g->w * (size_t)g->h, 1))) {
+        stbtt__bitmap to = { g->w, g->h, g->w, g->bits };
+        stbtt_Rasterize(&to, 0.2f, v, n, 1.0f / FINE, 1.0f / FINE, 0, 0, left, top, 1, 0);
+    } else
+        g->w = g->h = 0;
+    stbtt_FreeShape(font, v);
+}
+
 static const glyph_t *glyph(unsigned cp, int px) {
     static const glyph_t none;
     int bold = face_of(px);
     const stbtt_fontinfo *font = &face[bold].info;
     px &= ~BOLD;
     if (!face[bold].ok || px < 4 || px > 255) return &none;
+    if (bold && !stbtt_FindGlyphIndex(font, (int)cp)) return glyph(cp, px); /* the bold face has no Chinese, Japanese or Korean */
     unsigned key = cp | (unsigned)px << 21 | (unsigned)bold << 30 | 1u << 31, at = key * 2654435761u % GLYPHS;
     for (; cache[at].key; at = (at + 1) % GLYPHS)
         if (cache[at].key == key) return &cache[at];
@@ -323,15 +433,10 @@ static const glyph_t *glyph(unsigned cp, int px) {
     }
     glyph_t *g = &cache[at];
     float sc = stbtt_ScaleForPixelHeight(font, (float)px);
-    int index = stbtt_FindGlyphIndex(font, (int)cp), adv, lsb, x0, y0_, x1, y1;
+    int index = stbtt_FindGlyphIndex(font, (int)cp), adv, lsb;
     stbtt_GetGlyphHMetrics(font, index, &adv, &lsb);
-    stbtt_GetGlyphBitmapBox(font, index, sc, sc, &x0, &y0_, &x1, &y1);
-    g->key = key, g->advance = (float)adv * sc;
-    g->x0 = (short)x0, g->top = (short)y0_, g->w = (short)(x1 - x0), g->h = (short)(y1 - y0_);
-    if (g->w > 0 && g->h > 0 && (g->bits = malloc((size_t)(g->w * g->h))))
-        stbtt_MakeGlyphBitmap(font, g->bits, g->w, g->h, g->w, sc, sc, index);
-    else
-        g->w = g->h = 0;
+    g->key = key, g->advance = roundf((float)adv * sc); /* whole pixels, as Q2 Pod's: letters stand evenly apart */
+    glyph_draw(g, bold, index, sc);
     ++cached;
     return g;
 }
