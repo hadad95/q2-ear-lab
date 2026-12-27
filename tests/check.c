@@ -54,6 +54,8 @@ static void put(const char *name, const char *text) {
     CHECK(file_put(path, text, strlen(text), 0));
 }
 
+static int holds(const char *folder, const char *file, const char *text); /* the file has just that text */
+
 static const char *ask(const char *req) {
     size_t n = serve_reply(req, strlen(req), reply);
     reply[n] = 0;
@@ -2234,6 +2236,13 @@ static void check_profiles(void) {
                              "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9x", name, sizeof name) &&
           strlen(name) == 40 && (name[39] & 0xc0) == 0x80);
     CHECK(profile_clean_name("a\tb\x80" "c", name, sizeof name) && !strcmp(name, "a b-c"));
+    /* names FAT keeps for devices, alone or before a dot */
+    CHECK(profile_clean_name("Aux", name, sizeof name) && !strcmp(name, "Aux-"));
+    CHECK(profile_clean_name("com1.5 mm", name, sizeof name) && !strcmp(name, "com1-.5 mm"));
+    CHECK(profile_clean_name("con.4567890123456789012345678901234567890", name, sizeof name) &&
+          !strcmp(name, "con-.45678901234567890123456789012345678"));
+    CHECK(profile_clean_name("Auxiliary", name, sizeof name) && !strcmp(name, "Auxiliary"));
+    CHECK(profile_clean_name("Com10", name, sizeof name) && !strcmp(name, "Com10"));
     /* new: its folder, in use from now, its own sliders and export; a name made unique, case aside */
     char made[64];
     CHECK(profile_new("Blessing 3", made, sizeof made) == 1 && !strcmp(made, "Blessing 3"));
@@ -2399,6 +2408,13 @@ static void check_profiles(void) {
         store_recover();
         CHECK(access(hidden, 0) && !listed("Half"));
     }
+    /* a name something else on the card has already: another is made, for a new one and for a rename */
+    snprintf(path, sizeof path, "%s/profiles/Taken", app);
+    CHECK(file_put(path, "mine", 4, 0) && profile_new("Taken", made, sizeof made) == 1 && !strcmp(made, "Taken 2"));
+    CHECK(profile_active(&p) && !strcmp(p.name, "Taken 2") && holds(app, "profiles/Taken", "mine"));
+    CHECK(profile_rename("Taken 2", "taken 2", made, sizeof made) == 1 && !strcmp(made, "taken 2"));
+    CHECK(profile_rename("taken 2", "Taken", made, sizeof made) == 1 && !strcmp(made, "Taken 2"));
+    CHECK(profile_delete("Taken 2") == 1 && !unlink(path));
     /* what an earlier one left isn't in the way of the next */
     CHECK(!mkdir(hidden, 0755) && profile_new("Next", made, sizeof made) == 1 && tuning_save(za));
     snprintf(kept, sizeof kept, "%s/profiles/.deleting/calib.txt", app);

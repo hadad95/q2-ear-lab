@@ -72,7 +72,8 @@ static int make_dir(const char *name) {
     snprintf(path, sizeof path, "%s/profiles", app_dir);
     mkdir(path, 0755);
     prof_path(name, 0, path, sizeof path);
-    return !mkdir(path, 0755) || errno == EEXIST;
+    struct stat st;
+    return !mkdir(path, 0755) || (!stat(path, &st) && S_ISDIR(st.st_mode));
 }
 
 /* The profile in use: profile.txt's, by its second name when a rename was cut short, else the first by
@@ -132,13 +133,34 @@ int profile_clean_name(const char *in, char *out, size_t room) {
         else out[k] = (char)(ch >= 0x80 ? '-' : ch); /* a stray byte of no character */
         k += len, from += len;
     }
+    /* a name FAT keeps for a device, alone or before a dot: the card would refuse its folder */
+    static const char *const DEVICE[] = { "aux", "con", "nul", "prn", "com", "lpt" };
+    out[k] = 0;
+    size_t base = strcspn(out, ".");
+    for (size_t i = 0; i < sizeof DEVICE / sizeof *DEVICE; ++i) {
+        int port = i > 3; /* com1 to com9 */
+        if (base != (port ? 4u : 3u) || strncasecmp(out, DEVICE[i], 3) || (port && (out[3] < '1' || out[3] > '9'))) continue;
+        if (k == max) /* its last character makes room */
+            while (((unsigned char)out[--k] & 0xc0) == 0x80) {
+            }
+        memmove(out + base + 1, out + base, k - base), out[base] = '-', ++k;
+        break;
+    }
     while (k && (out[k - 1] == ' ' || out[k - 1] == '.')) --k; /* nor a trailing one; FAT drops dots */
     out[k] = 0;
     return k > 0;
 }
 
-/* name, made unique among the profiles (but not against skip's own): "Name 2", "Name 3"... The
- * card's FAT doesn't tell case apart, so neither does this. */
+/* the two names are one folder: to a card that doesn't tell case apart, in letters strcasecmp doesn't know too */
+static int same_folder(const char *one, const char *other) {
+    char path[PATH_N], path2[PATH_N];
+    struct stat st, st2;
+    prof_path(one, 0, path, sizeof path), prof_path(other, 0, path2, sizeof path2);
+    return !stat(path, &st) && !stat(path2, &st2) && st.st_dev == st2.st_dev && st.st_ino == st2.st_ino;
+}
+
+/* name, made unique among the profiles and whatever else is in their folder (but not against skip's own):
+ * "Name 2", "Name 3"... The card's FAT doesn't tell case apart, so neither does this. */
 static void unique(char *name, size_t size, const char *skip) {
     prof_t list[PROFILES_MAX];
     int count = profile_list(list, PROFILES_MAX);
@@ -146,7 +168,9 @@ static void unique(char *name, size_t size, const char *skip) {
     snprintf(base, sizeof base, "%s", name);
     snprintf(try, sizeof try, "%s", base);
     for (int k = 2;; ++k) {
-        int clash = 0;
+        char path[PATH_N];
+        prof_path(try, 0, path, sizeof path);
+        int clash = !access(path, F_OK) && !(skip && same_folder(try, skip));
         for (int i = 0; i < count; ++i)
             if ((!skip || strcasecmp(list[i].name, skip)) && !strcasecmp(list[i].name, try)) clash = 1;
         if (!clash) break;
@@ -191,7 +215,7 @@ int profile_new(const char *name_in, char *made, size_t room) {
 static int move_profile(const char *from, const char *to) {
     char old[PATH_N], new[PATH_N], mid[PATH_N];
     prof_path(from, 0, old, sizeof old), prof_path(to, 0, new, sizeof new);
-    if (strcasecmp(from, to)) return !rename(old, new);
+    if (strcasecmp(from, to) && !same_folder(from, to)) return !rename(old, new);
     snprintf(mid, sizeof mid, "%s/profiles/.renaming-%s", app_dir, to);
     if (rename(old, mid)) return 0;
     if (!rename(mid, new)) return 1;
