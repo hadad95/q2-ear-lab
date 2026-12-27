@@ -99,6 +99,8 @@ void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *withou
 void line_over(int x, int y, int w, int h, int strength);
 /* The line through y[0..w) from x, half as thick as half says, smooth */
 void trace(int x, const float *y, int w, float half, pix rgb, int strength);
+/* A bar's knob or a graph's dot, white; in Light Mode in a ring of the accent */
+void knob_at(float cx, float cy, float r);
 /* A bar round cy, thick high; a knob on it of that radius, 0 none */
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
 #define EDGE 16 /* the cards' left, which the glass's corners leave free from CARDS_TOP to 296 */

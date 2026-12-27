@@ -89,6 +89,16 @@ void trace(int x, const float *y, int w, float half, pix rgb, int strength) {
     }
 }
 
+void knob_at(float cx, float cy, float r) {
+    if (theme_contrast(BG, 0) > theme_contrast(BG, 0xffffff)) { /* white wouldn't show on Light Mode's paper: a ring round it */
+        round_rect(cx - r, cy - r, 2 * r, 2 * r, r, CARD_ACCENT);
+        r -= r > 5 ? 2.5f : 1.25f;
+        round_rect(cx - r, cy - r, 2 * r, 2 * r, r, 0xffffff);
+    } else {
+        round_rect(cx - r, cy - r, 2 * r, 2 * r, r, TEXT);
+    }
+}
+
 #define GRAPH_DB 9.0
 void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey,
            const double *f, const double *db_at, int n) {
@@ -125,7 +135,7 @@ void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *withou
     }
     trace(x, line, w, 1.25f, grey ? DIM : CARD_ACCENT, 255);
     for (int i = 0; i < n; ++i)
-        round_rect((float)(x + log10(f[i] / 20) / 3 * (w - 1)) - 2.5f, (float)(mid - db_at[i] * scale) - 2.5f, 6, 6, 3, TEXT);
+        knob_at((float)(x + log10(f[i] / 20) / 3 * (w - 1)) + 0.5f, (float)(mid - db_at[i] * scale) + 0.5f, 3);
 }
 
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
@@ -134,7 +144,7 @@ void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *b) {
     round_rect((float)x, top, (float)w, (float)thick, (float)thick / 2, theme.track);
     if (fabsf(at - zero) > 1) round_rect(fminf(at, zero), top, fabsf(at - zero), (float)thick, (float)thick / 2, CARD_ACCENT);
     if (b->zero > b->lo) line_over((int)zero, cy - thick / 2 - 3, 2, thick + 6, 128);
-    if (knob) round_rect(at - (float)knob, (float)(cy - knob), 2 * (float)knob, 2 * (float)knob, (float)knob, TEXT);
+    if (knob) knob_at(at, (float)cy, (float)knob);
 }
 
 void page_title(const char *title, const char *corner) {

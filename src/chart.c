@@ -61,7 +61,7 @@ static void draw(const level_sum_t *l) {
         }
         trace(PLOT_X + first, path + first, last - first + 1, 1.25f, CARD_ACCENT, 255);
     }
-    for (int i = 0; i < dots; ++i) round_rect((float)PLOT_X + dot_x[i] - 3, dot_y[i] - 3, 7, 7, 3.5f, TEXT);
+    for (int i = 0; i < dots; ++i) knob_at((float)PLOT_X + dot_x[i] + 0.5f, dot_y[i] + 0.5f, 3.5f);
     const run_sum_t *best = results_best(l);
     snprintf(text, sizeof text, "%d", l->runs);
     fact(VIEW_W / 6 + 8, "Runs", text);
