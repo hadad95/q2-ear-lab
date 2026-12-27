@@ -673,8 +673,9 @@ static void op_song(rep_t *r, int args, char **args_in) { song_level(r, args, ar
 static void op_pick(rep_t *r, int args, char **args_in) { pick(r, args_in[0]); }
 static void op_tune(rep_t *r, int args, char **args_in) { tune(r); }
 static void op_uncal(rep_t *r, int args, char **args_in) {
-    if (calib_reset()) snprintf(r->msg, sizeof r->msg, "Calibration reset. Apply to update Pod's EQ");
-    else fail(r, "error", "There's no calibration");
+    int done = calib_reset();
+    if (done > 0) snprintf(r->msg, sizeof r->msg, "Calibration reset. Apply to update Pod's EQ");
+    else fail(r, "error", done ? write_error() : "There's no calibration");
 }
 static void op_profiles(rep_t *r, int args, char **args_in) { profiles(r); }
 static void op_use(rep_t *r, int args, char **args_in) { use(r, args_in[0]); }

@@ -70,10 +70,12 @@ int calib_load_of(const char *name, calib_t *cal);
 /* Written. fresh: a new session's, dated now, the one before moved to calib.txt.1; so is one not
  * on the card yet (cal->saved 0), which keeps the one in use as calib.txt.1. cal->saved is 1 once written. */
 int calib_save(calib_t *cal, int fresh);
-/* calib.txt.1 back as calib.txt, or none. A calibration never saved (cal->saved 0) touches no file. 0 when
+/* calib.txt.1 back as calib.txt, or none. One never saved (cal->saved 0) leaves calib.txt as it is. 0 when
  * the card refuses, the files as they were. */
 int calib_discard(const calib_t *cal);
-int calib_reset(void);                         /* none from now: calib.txt moved to calib.txt.1 */
+/* None from now: calib.txt moved to calib.txt.1. 1 when it was, 0 when there is none, -1 when the card
+ * refuses. */
+int calib_reset(void);
 /* What the sliders' screen plays: the preset above through the chain, or with bypass (EQ preview off)
  * flat, turned to about the EQ's loudness (loud_change). The EQ's own level is what Apply gives. */
 void profile_chain(const calib_t *cal, const double values[SLIDERS], int bypass, int rate, chain_t *out);

@@ -35,6 +35,8 @@
   - The break reminder no longer counts a silent pause just before you leave a run as listening.
   - Fixed from Attune: when you can't hear 10 kHz in Calibrate, the result now says that 12.5 kHz, which is only compared with it, isn't corrected either.
   - Fixed from Attune: discarding a calibration you had applied says that it's still on Pod's EQ until you apply again.
+  - Fixed from Attune: when the card fails partway through saving a calibration, the one in use is never lost, and one you discard or reset no longer comes back at the next start.
+  - Reset calibration says so when the card couldn't be written, not that there's no calibration.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

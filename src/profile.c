@@ -529,6 +529,7 @@ int calib_save(calib_t *cal, int fresh) {
     if (fresh || !cal->saved) {
         ok = file_put(next, text, len, 1);
         int moved = ok && !rename(path, old);
+        ok = ok && (moved || errno == ENOENT); /* one that can't be set aside isn't written over */
         if (moved) cal->replaced = 1;
         ok = ok && !rename(next, path);
         if (!ok && moved && !rename(old, path)) cal->replaced = 0; /* the one in use stays in use */
@@ -543,23 +544,30 @@ int calib_save(calib_t *cal, int fresh) {
 }
 
 int calib_reset(void) {
-    char path[PATH_N], old[PATH_N + 4];
+    char path[PATH_N], old[PATH_N + 4], next[PATH_N + 8];
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
-    int ok = !rename(path, old); /* kept, though nothing brings it back: Discard only undoes its own session */
-    LOG("profile: calibration %s", ok ? "reset, kept as calib.txt.1" : "not reset: none");
-    return ok;
+    snprintf(next, sizeof next, "%s.next", path);
+    if (!access(path, F_OK)) unlink(next); /* a save cut short: store_recover would put it in the place left */
+    /* kept, though nothing brings it back: Discard only undoes its own session */
+    int done = !rename(path, old) ? 1 : errno == ENOENT ? 0 : -1;
+    LOG("profile: calibration %s", done > 0 ? "reset, kept as calib.txt.1" : done ? "not reset: can't write" : "not reset: none");
+    return done;
 }
 
 int calib_discard(const calib_t *cal) {
-    char path[PATH_N], old[PATH_N + 4];
-    if (!cal->saved) { /* never on the card: calib.txt is the one in use, so nothing to bring back */
-        LOG("profile: calibration discarded, it was never saved");
-        return 1;
-    }
+    char path[PATH_N], old[PATH_N + 4], next[PATH_N + 8];
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
+    snprintf(next, sizeof next, "%s.next", path);
+    if (!cal->saved && !cal->replaced) { /* never in calib.txt's place: nothing to bring back */
+        unlink(next); /* or store_recover would put it there, when there is no other */
+        int gone = !access(path, F_OK) || access(next, F_OK);
+        LOG("profile: calibration %s", gone ? "discarded, it was never saved" : "not discarded: can't write");
+        return gone;
+    }
     int ok = cal->replaced && !access(old, F_OK) ? !rename(old, path) : !unlink(path) || errno == ENOENT;
+    if (ok) unlink(next); /* left when the save failed halfway */
     LOG("profile: calibration %s", !ok ? "not discarded: can't write" : access(path, F_OK) ? "discarded, none kept" : "discarded, the one before back");
     return ok;
 }

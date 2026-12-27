@@ -2683,9 +2683,10 @@ static void check_eq_keep(void) {
 #define CUT_EXIT 77
 static int cut_at, calls;
 static int rename_fails; /* a card that fails instead: this many renames from now, 1 the next, one doesn't happen */
+static int rename_more;  /* and this many right after it don't either */
 int rename(const char *a, const char *b) {
     if (cut_at && ++calls == cut_at) _exit(CUT_EXIT);
-    if (rename_fails && !--rename_fails) return errno = EIO, -1;
+    if (rename_fails && !--rename_fails) return rename_fails = rename_more > 0, rename_more -= rename_more > 0, errno = EIO, -1;
     return renameat(AT_FDCWD, a, AT_FDCWD, b);
 }
 
@@ -2879,6 +2880,32 @@ static void check_recover_cases(void) {
     rename_fails = 1;
     CHECK(!calib_discard(&fresh) && !rename_fails && calib_load(&now) && now.strength == NEW_STRENGTH);
     CHECK(calib_discard(&fresh) && calib_load(&now) && now.strength == OLD_STRENGTH);
+    /* one that fails to set the one in use aside, its second rename: not written over it */
+    make_cal(&fresh, NEW_M, NEW_STRENGTH);
+    rename_fails = 2;
+    CHECK(!calib_save(&fresh, 1) && !rename_fails && calib_load(&now) && now.strength == OLD_STRENGTH);
+    CHECK(calib_discard(&fresh) && calib_load(&now) && now.strength == OLD_STRENGTH);
+    /* one that fails halfway and can't undo it either: Discard brings the one before back, for good */
+    make_cal(&fresh, NEW_M, NEW_STRENGTH);
+    rename_fails = 3, rename_more = 1;
+    CHECK(!calib_save(&fresh, 1) && !rename_fails && !calib_load(&now));
+    rename_fails = 1;
+    CHECK(!calib_discard(&fresh) && !rename_fails);
+    CHECK(calib_discard(&fresh) && calib_load(&now) && now.strength == OLD_STRENGTH);
+    CHECK((store_recover(), calib_load(&now)) && now.strength == OLD_STRENGTH);
+    /* a first calibration that fails so, discarded: none comes back at the next start */
+    CHECK(calib_reset() == 1 && !calib_load(&now));
+    make_cal(&fresh, NEW_M, NEW_STRENGTH);
+    rename_fails = 3;
+    CHECK(!calib_save(&fresh, 1) && !rename_fails && calib_discard(&fresh));
+    CHECK((store_recover(), !calib_load(&now)));
+    /* Reset: a card that refuses isn't a profile without one; and a save cut short doesn't bring one back */
+    CHECK(calib_reset() == 0 && calib_save(&d, 1));
+    rename_fails = 1;
+    CHECK(calib_reset() == -1 && !rename_fails && calib_load(&now));
+    rename_fails = 1;
+    CHECK(strstr(ask("Q2SPOT/1\n1\tuncal\n"), "\terror\tCouldn't write to the card\t") && !rename_fails);
+    CHECK(file_put(path2, "date=x\n", 7, 0) && calib_reset() == 1 && access(path2, F_OK) != 0);
 
     /* nothing to recover: the calibration, its one before and profile.txt are unchanged */
     fresh_app(app, sizeof app);
