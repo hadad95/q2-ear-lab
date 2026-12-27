@@ -3122,6 +3122,14 @@ static void check_old_sliders(void) {
     if (access(eq, W_OK)) {
         CHECK(!old_sliders_save() && !there(app, "profiles/Aria/sliders.txt") && there(app, "profiles/Flat/sliders.txt"));
         CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders not backed up yet\tCouldn't write to the card\t"));
+        /* Sliders used meanwhile: its values are kept, the copy still owed and the page still says so */
+        memset(v, 0, sizeof v), v[1] = 7;
+        CHECK(tuning_save(v) && tuning_save(v) && (tuning_load(v), v[1] == 7) && !tuning_new());
+        CHECK(!old_sliders_save() && strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders not backed up yet\t"));
+        CHECK(!chmod(eq, 0755) && old_sliders_save() == 1 && holds(card_dir, "EQ/Ear Lab old - Aria.txt", OLD_E1));
+        CHECK((tuning_load(v), v[1] == 7) && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders"));
+        old_card(app, sizeof app);
+        CHECK(!mkdir(eq, 0555) && !old_sliders_save());
     }
     CHECK(!chmod(eq, 0755) && old_sliders_save() == 1 && all_kept(app));
     /* a damaged file: what can be read of it */

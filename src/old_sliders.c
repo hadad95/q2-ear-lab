@@ -48,11 +48,18 @@ static int old_bands(char *text, preset_t *p) {
     return set;
 }
 
-/* one profile's: its backup, then its sliders.txt, whose being there says this is done */
+/* one profile's: its backup, then its sliders.txt, whose being there says this is done, unless Sliders
+ * saved it while the backup was still owed (SLIDERS_OWED): its values are then kept */
 static int save_one(const char *name) {
-    char path[PATH_N + 80], text[4096];
+    char path[PATH_N + 80], text[4096], used[1024] = "";
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
-    if (!access(path, F_OK)) return 1;
+    if (!access(path, F_OK)) {
+        char *s = file_get(path, 0);
+        int owed = s && !strncmp(s, SLIDERS_OWED "\n", sizeof SLIDERS_OWED);
+        if (owed) snprintf(used, sizeof used, "%s", s + sizeof SLIDERS_OWED);
+        free(s);
+        if (!owed) return 1;
+    }
     snprintf(path, sizeof path, "%s/profiles/%s/" OLD_FILE, app_dir, name);
     if (access(path, F_OK)) return 1; /* never had any */
     char *old = file_get(path, 0);
@@ -71,7 +78,7 @@ static int save_one(const char *name) {
         LOG("old sliders: %s's sound %s %s", name, ok ? "kept in" : "not kept: can't write", path);
     }
     snprintf(path, sizeof path, "%s/profiles/%s/" SLIDERS_FILE, app_dir, name);
-    snprintf(text, sizeof text, "%s", set ? SLIDERS_NEW "\n" : "\n");
+    snprintf(text, sizeof text, "%s", *used ? used : set ? SLIDERS_NEW "\n" : "\n");
     if (ok && !file_put(path, text, strlen(text), 1)) ok = 0, LOG("old sliders: can't write %s", path);
     return ok;
 }

@@ -277,9 +277,21 @@ void tuning_load(double v[SLIDERS]) {
     free(s);
 }
 
+/* the profile's old sliders have no copy in the EQ folder yet (old_sliders.c) */
+static int old_owed(void) {
+    char path[PATH_N], *s;
+    file_path(SLIDERS_FILE, path, sizeof path);
+    if ((s = file_get(path, 0))) {
+        int is = !strncmp(s, SLIDERS_OWED "\n", sizeof SLIDERS_OWED);
+        return free(s), is;
+    }
+    file_path(TUNING_FILE, path, sizeof path);
+    return !access(path, F_OK);
+}
+
 int tuning_save(const double v[SLIDERS]) {
     char path[PATH_N], text[512];
-    size_t n = 0;
+    size_t n = old_owed() ? (size_t)snprintf(text, sizeof text, SLIDERS_OWED "\n") : 0;
     for (int i = 0; i < SLIDERS; ++i)
         n += (size_t)snprintf(text + n, sizeof text - n, "%s=%g\n", SLIDER[i].key, v[i]);
     file_path(SLIDERS_FILE, path, sizeof path);

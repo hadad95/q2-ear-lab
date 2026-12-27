@@ -10,6 +10,7 @@
 /* in a profile's folder; a save's next calibration and the one before it have .next and .1 after */
 #define SLIDERS_FILE "sliders.txt" /* "key=step" a line */
 #define SLIDERS_NEW "new=1"        /* a line there till Sliders is opened, after old ones were kept */
+#define SLIDERS_OWED "old=1" /* its first line while the old sliders still have no copy in the EQ folder */
 #define TUNING_FILE "tuning.txt"   /* the sliders before those, in dB: old_sliders.c */
 #define CALIB_FILE "calib.txt"
 /* in app_dir: the profile in use, the preview song, and the EQs Ear Lab's Applies left, newest first */
