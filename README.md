@@ -17,7 +17,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, B playing, its name and how A and B are matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +5.3 dB, You heard changes down to +5.3 dB, 18 trials, its no-change trial spotted, and under it what Centre and Return do"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold over 14 runs, falling from about 8 dB to under 5 dB, and under it the runs, the last and the best"></td>
-    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Tuning sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 6.3 kHz against 5 kHz, 48% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
@@ -69,15 +69,17 @@ Ear Lab opens on three rows:
 
 | Row | What it does |
 |---|---|
-| **Sound source** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
-| **Peak or dip?** | Part of the sound is turned up or down: which? |
-| **Find the peak** | Find the range that's turned up: low, mid or high, the 10 octave bands, or the bass, mids or treble in fine steps (third octaves). |
-| **Find the dip** | The same with a range turned down, which is much harder to hear. |
+| **Find the range** | Opens these three: |
+| → **Peak or dip?** | Part of the sound is turned up or down: which? |
+| → **Find the peak** | Find the range that's turned up: low, mid or high, the 10 octave bands, or the bass, mids or treble in fine steps (third octaves). |
+| → **Find the dip** | The same with a range turned down, which is much harder to hear. |
 | **Name the change** | Warmer, brighter, more air, boxy, sibilant…: pick the word. Four levels: 4 basic words, 8 in opposite pairs, 9 for boosts, 8 for cuts. |
 | **Spot and fix the EQ change** | A hidden peak or dip is applied: find it, then undo it with your own EQ. Scored on the error left. |
-| **Hear a graph** | Hear what EQ curves sound like (V, U, bass shelf, a peak, a tilt) against flat; the wheel changes the curve. Practice, no score. |
-| **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
+| **Just listen** | Opens these two, which have no score: |
+| → **Hear a graph** | Hear what EQ curves sound like (V, U, bass shelf, a peak, a tilt) against flat; the wheel changes the curve. |
+| → **A/B check** | Switch between flat and a test EQ, matched in loudness; the wheel changes the EQ. The first, No change, checks that switching is silent. |
 | **Results** | Each level you've run: its last and best score, a progress chart, and your hardest bands or words. |
+| **Sound source** | What the training plays: random songs from the whole card (the default) or a folder, the last song played, or pink noise (the easiest). |
 | **How it works** | Getting started, and a page on each mode. Each also shows by itself the first time. |
 
 #### In a run
@@ -102,16 +104,14 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 
 | Row | What it does |
 |---|---|
-| **Pod's EQ** | Shows what Pod's EQ is set to now. |
-| **Profile** | The profile in use: one per IEM, each with its own calibration and sliders. Opens the list to switch, add, rename or delete. |
+| **Profile** | The profile in use: one per IEM, each with its own calibration and sliders. Opens the list to switch, add, rename or delete, and to **reset the calibration**: it's no longer used, but kept as the one before. Both deleting and resetting ask for a second press. |
 | **Calibrate** | The listening test for the profile in use, with the date and strength of its calibration. |
-| **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
-| **Preview song** | The song the sliders play on: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. |
-| **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
-| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
-| **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
+| **Tuning sliders** | Ten sliders named for what you hear: see [Tuning sliders](#tuning-sliders). |
+| **Apply** | Sends your calibration and sliders to Pod's EQ, and shows what that is set to now. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
+| **Sound source** | The song the sliders play, apart from Training's own Sound source: browse the card, or use the song playing now. **Play the song that's on instead** stops using the one you chose. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
+| **Put the old EQ back** | Sends that EQ back as it was, with the preamp you had picked, and turns it off again if it was off. Pod's own import sets the preamp to Auto, which can play louder. If Simple (3EQ) was on, turn it on again in Pod's EQ: an app can't. Shown while Pod plays an EQ from Ear Lab. |
 
 #### Calibrate
 
@@ -135,9 +135,9 @@ About 5 minutes. Sit somewhere quiet, with your IEMs seated as usual. It's a lou
 
 How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there because many people can barely hear 16 kHz, and a tone that faint always seems quieter. Most pairs are neighbouring bands, which are easy to judge; 2, 4, 8 and 10 kHz are also compared with a 1 kHz reference, so errors can't add up along the chain. Each pair runs its own adaptive staircase, and all 12 results are solved together by least squares, so one misjudged pair is outvoted. The tones are sines with a gentle warble and a trace of narrow-band noise: steady and easy to judge, yet no single narrow dip in your IEMs decides a band. The correction is fitted with at most 8 peaking filters, boosts halved and capped at ±6 dB.
 
-#### Sliders
+#### Tuning sliders
 
-The **Sliders** row pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
+The **Tuning sliders** row pauses your music and plays the song chosen in **Sound source**, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
 
 The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** after the last. Centre opens the slider on a page of its own: the wheel steps it, a thin line on the curve shows the sound without it, and Centre or Return goes back. Play/Pause pauses the preview, and `<` and `>` set the volume.
 
@@ -171,12 +171,12 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 |---|---|
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `seen.txt` | Which help pages have been shown, so each shows by itself only once |
-| `material.txt` | The material chosen on the Sound source row |
+| `material.txt` | The choice in Training's Sound source |
 | `profiles/<name>/sliders.txt` | A profile's sliders, in steps; its folder is named after it |
 | `profiles/<name>/tuning.txt` | Its sliders in Attune, if it came from there. Kept, but no longer used. |
 | `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it; `calib_old.txt` is there only while your old Attune sound isn't in the EQ folder yet. |
 | `profile.txt` | Which profile is in use |
-| `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
+| `preview.txt` | The path of the song chosen in Tuning's Sound source (shared by all profiles), and for a track of an album in one file, its place there and its title |
 | `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't save one of its own as if it were yours |
 | `before.txt` | Which file in the EQ folder holds the EQ you had before Ear Lab's, and whether it was on: for **Put the old EQ back** |
 | `attune.txt` | Which of Attune's profiles have been brought, and as they were then |

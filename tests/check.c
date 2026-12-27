@@ -95,6 +95,20 @@ static void check_requests(void) {
           strstr(reply, "GPL-3.0"));
 }
 
+/* the reply's rows are these, "OP TITLE" each, in this order and no others */
+static int rows_are(const char *const *want, int count) {
+    const char *line = strchr(reply, '\n'); /* past Q2SPOT/1, then the head */
+    int at = 0;
+    for (line = line ? strchr(line + 1, '\n') : 0; line && line[1]; line = strchr(line + 1, '\n'), ++at) {
+        char kind[16], op[32], title[128], got[200];
+        if (sscanf(line + 1, "%15[^\t]\t%31[^\t]\t%127[^\t]", kind, op, title) != 3) return 0;
+        snprintf(got, sizeof got, "%s %s", op, title);
+        if (at >= count || strcmp(got, want[at])) return fprintf(stderr, "row %d is \"%s\"\n", at, got), 0;
+    }
+    return at == count;
+}
+#define ROWS_ARE(...) rows_are((const char *const[]){ __VA_ARGS__ }, (int)(sizeof((const char *const[]){ __VA_ARGS__ }) / sizeof(char *)))
+
 static void check_menu(void) {
     put("q2-addon.caps", "screen audio2");
     ask("Q2SPOT/1\n4\tmenu\n");
@@ -109,7 +123,12 @@ static void check_menu(void) {
     for (const char *s = reply; (s = strchr(s, '\n')); ++s) ++lines;
     CHECK(tu && tr && ab && tu < tr && tr < ab && lines == 5); /* and the reply's own two */
     ask("Q2SPOT/1\n6\ttraining\n");
-    CHECK(strstr(reply, "screen\tlisten\tA/B check\t") && !strstr(reply, "\tabout\t") && !strstr(reply, "\ttune\t"));
+    CHECK(ROWS_ARE("ranges Find the range", "words Name the change", "fixit " FIXIT_TITLE, "listening Just listen",
+                   "results Results", "material Sound source", "howto How it works"));
+    ask("Q2SPOT/1\n7\tranges\n");
+    CHECK(ROWS_ARE("train Peak or dip?", "peaks Find the peak", "dips Find the dip"));
+    ask("Q2SPOT/1\n8\tlistening\n");
+    CHECK(ROWS_ARE("listen Hear a graph", "listen A/B check"));
 }
 
 static void check_log(void) {
@@ -1648,10 +1667,14 @@ static void check_rest(void) {
 static void check_page2(void) {
     put("q2-addon.caps", "screen audio2 volume player pages");
     ask("Q2SPOT/1\n20\ttraining\n");
-    CHECK(strstr(reply, "list\tmaterial\tSound source\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
-          strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tFind the peak\t") &&
-          strstr(reply, "screen\tfixit\t" FIXIT_TITLE "\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
-          strstr(reply, "\tgraph\t\n"));
+    CHECK(strstr(reply, "list\tmaterial\tSound source\tWhole card\t") && strstr(reply, "screen\tfixit\t" FIXIT_TITLE "\t") &&
+          strstr(reply, "list\tranges\t") && strstr(reply, "list\twords\t") && strstr(reply, "list\tlistening\t"));
+    ask("Q2SPOT/1\n22\tranges\n");
+    CHECK(strstr(reply, "screen\ttrain\tPeak or dip?\t") && strstr(reply, "\tpeakdip\t\n") &&
+          strstr(reply, "list\tpeaks\tFind the peak\t") && strstr(reply, "list\tdips\tFind the dip\t"));
+    ask("Q2SPOT/1\n23\tlistening\n");
+    CHECK(strstr(reply, "screen\tlisten\tHear a graph\t") && strstr(reply, "\tgraph\t\n") &&
+          strstr(reply, "screen\tlisten\tA/B check\t") && strstr(reply, "\t\t\n"));
     ask("Q2SPOT/1\n21\tpeaks\n");
     CHECK(strstr(reply, "screen\ttrain\tLow, mid or high\t\tpeak3\t") && strstr(reply, "\tpeakoct\t") &&
           strstr(reply, "\tpeak3lo\t") && strstr(reply, "\tpeak3mid\t") && strstr(reply, "\tpeak3hi\t") &&
@@ -1847,7 +1870,7 @@ static void check_tune_page(void) {
     put("q2-addon.caps", "playlist eq screen audio2 volume dim\n");
     ask("Q2SPOT/1\n2\ttune\n");
     CHECK(!strncmp(reply, "Q2SPOT/1\n2\tok\trefresh\t\n", 23));
-    CHECK(strstr(reply, "Pod's EQ\tReading\xe2\x80\xa6"));
+    CHECK(strstr(reply, "Apply\tPod's EQ: Reading\xe2\x80\xa6"));
     CHECK(serve_eq.state == EQ_WAITING);
     snprintf(path, sizeof path, "%s/q2-ear-lab.eq", dir);
     CHECK((req = file_get(path, 0)) && !strncmp(req, serve_eq.seq, strlen(serve_eq.seq)) &&
@@ -1873,7 +1896,7 @@ static void check_tune_page(void) {
     char logp[PATH_N + 16], want[64], *lg;
     snprintf(logp, sizeof logp, "%s/ear-lab.log", app), unlink(logp);
     ask("Q2SPOT/1\n5\ttune\n");
-    CHECK(strstr(reply, "Pod's EQ\tAdvanced (PEQ) on, 2 bands\t") && !strstr(reply, "refresh"));
+    CHECK(strstr(reply, "Apply\tPod's EQ: Advanced (PEQ) on, 2 bands\t") && !strstr(reply, "refresh"));
     /* a page's "get": its answer one line in the log, without the PEQ */
     snprintf(want, sizeof want, "eq: %s get ok, mode peq, 2 bands on", seq);
     CHECK((lg = file_get(logp, 0)) && strstr(lg, want) && !strstr(lg, "Fc 8000"));
@@ -1944,13 +1967,13 @@ static void check_page_tuning(void) {
     double v[SLIDERS] = { 0 };
     tuning_save(v);
     ask("Q2SPOT/1\n1\ttune\n");
-    CHECK(strstr(reply, "screen\ttuning\tSliders\tFlat\t"));
+    CHECK(strstr(reply, "screen\ttuning\tTuning sliders\tFlat\t"));
     CHECK(strstr(reply, "action\tapply\tApply\t") && strstr(reply, "action\tsave\tSave to EQ folder\t"));
     /* sliders the card won't give (here a folder in their place) aren't shown, sent or saved as 0 */
     char kept[PATH_N + 64], gone[PATH_N + 64];
     snprintf(kept, sizeof kept, "%s/profiles/Default/sliders.txt", app), snprintf(gone, sizeof gone, "%s/away", app);
     CHECK(!rename(kept, gone) && !mkdir(kept, 0755));
-    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Sliders\tCouldn't read your sliders or calibration\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Tuning sliders\tCouldn't read your sliders or calibration\t"));
     CHECK(strstr(ask("Q2SPOT/1\n1\tapply\n"), "\terror\tCouldn't read your sliders or calibration\t"));
     CHECK(strstr(ask("Q2SPOT/1\n1\tsave\n"), "\terror\tCouldn't read your sliders or calibration\t"));
     CHECK(!rmdir(kept) && !rename(gone, kept));
@@ -1974,7 +1997,7 @@ static void check_page_tuning(void) {
     snprintf(mine, sizeof mine, "%s/before.txt", app), unlink(mine);
     v[1] = 2, v[4] = -1, tuning_save(v);
     ask("Q2SPOT/1\n2\ttune\n");
-    CHECK(strstr(reply, "screen\ttuning\tSliders\t2 sliders set\t"));
+    CHECK(strstr(reply, "screen\ttuning\tTuning sliders\t2 sliders set\t"));
 
     /* Q2 Pod: each new request answered; it keeps its PEQ, the user's at first, which a preset
      * replaces and a get gives back */
@@ -2188,18 +2211,32 @@ static void check_calib_store(void) {
     ask("Q2SPOT/1\n1\ttune\n");
     char want[96];
     snprintf(want, sizeof want, "screen\tcalibrate\tCalibrate\t%.10s, strength 50%%25\t", c.date); /* %25: %, escaped */
-    CHECK(strstr(reply, want) && strstr(reply, "Send calibration and sliders to Pod's EQ"));
+    CHECK(strstr(reply, want) && !strstr(reply, "uncal"));
+    CHECK(ROWS_ARE("profiles Profile", "calibrate Calibrate", "tuning Tuning sliders", "apply Apply", "save Save to EQ folder",
+                   "song Sound source", "howto How it works"));
     double v[SLIDERS] = { 0 };
     char text[4096];
     calib_fit(&c);
     CHECK(profile_text(&c, v, text, sizeof text) && pod_accepts(text) && strstr(text, "ON PK Fc"));
     /* Reset: the row only with a calibration; after it none, the one reset kept as the one before */
-    CHECK(strstr(reply, "action\tuncal\tReset calibration\t"));
+    ask("Q2SPOT/1\n1\tprofiles\n");
+    CHECK(strstr(reply, "action\tuncal\tReset calibration\tStop using this calibration\t"));
+    /* it asks first, for the profile in use: not for one picked since, nor on a Delete's first press */
+    const char *const RESET_ASKS = "\tok\tPress again to reset this calibration\t";
+    calib_t still;
+    char other_name[PROFILE_NAME];
+    CHECK(profile_new("Other", other_name, sizeof other_name) == 1 && profile_use("Other") == 1 && calib_save(&c, 1) &&
+          profile_use("Default") == 1);
+    CHECK(strstr(ask("Q2SPOT/1\n2\tuncal\n"), RESET_ASKS) && calib_load(&still));
+    CHECK(profile_use("Other") == 1 && strstr(ask("Q2SPOT/1\n2\tuncal\n"), RESET_ASKS) && calib_load(&still));
+    CHECK(strstr(ask("Q2SPOT/1\n2\tpdel\tDefault\n"), "\tPress again to delete Default\t"));
+    CHECK(profile_use("Default") == 1 && strstr(ask("Q2SPOT/1\n2\tuncal\n"), RESET_ASKS) && calib_load(&still));
     CHECK(strstr(ask("Q2SPOT/1\n2\tuncal\n"), "\n2\tok\tCalibration reset. Apply to update Pod's EQ\t"));
+    CHECK(profile_use("Other") == 1 && calib_load(&still) && profile_use("Default") == 1 && profile_delete("Other") > 0);
     calib_t gone;
     CHECK(!calib_load(&gone) && calib_load_prev(&gone) && !memcmp(gone.match, M, sizeof M));
     ask("Q2SPOT/1\n3\ttune\n");
-    CHECK(!strstr(reply, "uncal") && strstr(reply, "Calibrate\tNot yet") && strstr(reply, "Send your sliders to Pod's EQ"));
+    CHECK(strstr(reply, "Calibrate\tNot yet") && !strstr(ask("Q2SPOT/1\n3\tprofiles\n"), "uncal"));
     CHECK(strstr(ask("Q2SPOT/1\n4\tuncal\n"), "\terror\tThere's no calibration"));
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt", app), unlink(path);
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt.1", app), unlink(path);
@@ -2245,7 +2282,7 @@ static void check_preview_song(const char *folder) {
     unlink(strcat(strcpy(p, dir), "/q2-player"));
 
     ask("Q2SPOT/1\n1\ttune\n");
-    CHECK(strstr(reply, "list\tsong\tPreview song\tNone: plays the song that's on\t"));
+    CHECK(strstr(reply, "list\tsong\tSound source\tThe song that's on\t"));
     /* the card's root: folders, then songs, no hidden folder, no other file, nothing playing */
     ask("Q2SPOT/1\n2\tsong\n");
     char *a = strstr(reply, "\ta folder\t"), *b = strstr(reply, "\tB Folder\t"), *c = strstr(reply, "\tA\t"),
@@ -2301,16 +2338,16 @@ static void check_preview_song(const char *folder) {
     snprintf(want, sizeof want, "Q2SPOT/1\n10\tsong\t%s/..\n", card);
     CHECK(strstr(ask(want), "\terror\t"));
     snprintf(want, sizeof want, "Q2SPOT/1\n11\tpick\t%s/B Folder/07 song.flac\n", card);
-    CHECK(!strncmp(ask(want), "Q2SPOT/1\n11\tok\tPreview song: 07 song\t", 37));
+    CHECK(!strncmp(ask(want), "Q2SPOT/1\n11\tok\tSound source: 07 song\t", 37));
     char song[PATH_N];
     snprintf(want, sizeof want, "%s/B Folder/07 song.flac", card);
     char title[256] = "x";
     place_t at = { 1, 1, 1 };
     CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(song, want) && !*title && !at.start_s && !at.end_s && !at.at_s);
     ask("Q2SPOT/1\n12\ttune\n");
-    CHECK(strstr(reply, "list\tsong\tPreview song\t07 song\t"));
+    CHECK(strstr(reply, "list\tsong\tSound source\t07 song\t"));
     snprintf(want, sizeof want, "Q2SPOT/1\n13\tsong\t%s/B Folder\n", card);
-    CHECK(strstr(ask(want), "action\tpick\t07 song\tPreview song\t"));
+    CHECK(strstr(ask(want), "action\tpick\t07 song\tIn use\t"));
     /* a CUE track playing: the row picks that track, not the album's file from its first one, even when
      * the player has gone on since; the file's own row isn't marked as the one chosen */
     for (int last = 0; last < 2; ++last) {
@@ -2324,20 +2361,20 @@ static void check_preview_song(const char *folder) {
         snprintf(want, sizeof want, "Q2SPOT/1\n21\tpick\t%.*s\n", (int)strcspn(ctx, "\t"), ctx);
         snprintf(p, sizeof p, "status=playing\npath=%s/z.flac\ntitle=Eight\ncuestart=240000\nsec=1\n", card);
         put("q2-player", p);
-        CHECK(strstr(ask(want), "\n21\tok\tPreview song: 50%25 Seven\t"));
+        CHECK(strstr(ask(want), "\n21\tok\tSound source: 50%25 Seven\t"));
         snprintf(want, sizeof want, "%s/z.flac", card);
         CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(song, want) && !strcmp(title, "50% Seven"));
         CHECK(at.start_s == 60.5 && at.end_s == (last ? 0 : 240) && at.at_s == 60.5);
-        CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tPreview song\t50%25 Seven\t"));
+        CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tSound source\t50%25 Seven\t"));
         CHECK(strstr(ask("Q2SPOT/1\n23\tsong\n"), "action\tpick\tz\t\t"));
     }
     /* back to the song that's on: offered while one is chosen, at the top only */
     CHECK(strstr(ask("Q2SPOT/1\n40\tsong\n"), "action\tunpick\tPlay the song that's on instead\t"));
     snprintf(want, sizeof want, "Q2SPOT/1\n41\tsong\t%s/B Folder\n", card);
     CHECK(!strstr(ask(want), "unpick"));
-    CHECK(strstr(ask("Q2SPOT/1\n42\tunpick\n"), "\n42\tok\tSliders plays the song that's on\t") && !preview_song(song, sizeof song, 0, 0, 0));
+    CHECK(strstr(ask("Q2SPOT/1\n42\tunpick\n"), "\n42\tok\tTuning sliders play the song that's on\t") && !preview_song(song, sizeof song, 0, 0, 0));
     CHECK(!strstr(ask("Q2SPOT/1\n43\tsong\n"), "unpick") && strstr(ask("Q2SPOT/1\n44\tunpick\n"), "\n44\tok\t"));
-    CHECK(strstr(ask("Q2SPOT/1\n45\ttune\n"), "Preview song\tNone: plays the song that's on\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n45\ttune\n"), "Sound source\tThe song that's on\t"));
     reset_eq();
     /* what is too long for Q2 Pod to send back with the row (398 bytes, escaped) comes back whole all the same:
      * a title, and folders deep in others, their songs and the song playing among them */
@@ -3298,6 +3335,7 @@ static void check_recover_cases(void) {
     CHECK(calib_reset() == 0 && calib_save(&d, 1));
     rename_fails = 1;
     CHECK(calib_reset() == -1 && !rename_fails && calib_load(&now));
+    CHECK(strstr(ask("Q2SPOT/1\n1\tuncal\n"), "\tPress again to reset"));
     rename_fails = 1;
     CHECK(strstr(ask("Q2SPOT/1\n1\tuncal\n"), "\terror\tCouldn't write to the card\t") && !rename_fails);
     CHECK(file_put(path2, "date=x\n", 7, 0) && calib_reset() == 1 && access(path2, F_OK) != 0);

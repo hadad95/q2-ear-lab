@@ -327,26 +327,36 @@ static void menu(rep_t *r) {
     row(r, "list", "about", "About", "", "");
 }
 
-/* "training": the modes, what they play, and their results and help */
+/* "training": the exercises, then their results, what they play and their help */
 static void training(rep_t *r) {
     char name[PATH_N + 16];
-    material_t m;
-    material_get(&m);
-    row(r, "list", "material", "Sound source", material_name(&m, name, sizeof name), "");
-    const drill_t *pd = mode_find("peakdip");
-    row(r, "screen", "train", pd->title, "Was a range turned up or down?", pd->key);
-    row(r, "list", "peaks", "Find the peak", "Which range was turned up?", "");
-    row(r, "list", "dips", "Find the dip", "Which range was turned down? Harder", "");
+    row(r, "list", "ranges", "Find the range", "Which part was turned up or down?", "");
     row(r, "list", "words", "Name the change", "Warmer? Brighter? Boxy? Pick the word", "");
     row(r, "screen", "fixit", FIXIT_TITLE, "A hidden peak or dip: undo it with your own EQ", "");
-    row(r, "screen", "listen", "Hear a graph", "Hear how EQ curves sound, no score", "graph");
-    row(r, "screen", "listen", "A/B check", "Switch between flat and a test EQ", "");
+    row(r, "list", "listening", "Just listen", "EQ curves and test EQs, no score", "");
     const results_t *res = results();
     int runs = 0;
     for (int i = 0; i < res->n; ++i) runs += res->level[i].runs;
     snprintf(name, sizeof name, runs ? "%d run%s so far: scores and progress" : "Nothing yet", runs, runs == 1 ? "" : "s");
     row(r, "list", "results", "Results", name, "");
+    material_t m;
+    material_get(&m);
+    row(r, "list", "material", "Sound source", material_name(&m, name, sizeof name), "");
     row(r, "list", "howto", "How it works", "Getting started, and each mode", "");
+}
+
+/* "ranges": Find the range */
+static void ranges(rep_t *r) {
+    const drill_t *pd = mode_find("peakdip");
+    row(r, "screen", "train", pd->title, "Was a range turned up or down?", pd->key);
+    row(r, "list", "peaks", "Find the peak", "Which range was turned up?", "");
+    row(r, "list", "dips", "Find the dip", "Which range was turned down? Harder", "");
+}
+
+/* "listening": Just listen */
+static void listening(rep_t *r) {
+    row(r, "screen", "listen", "Hear a graph", "Hear how EQ curves sound", "graph");
+    row(r, "screen", "listen", "A/B check", "Switch between flat and a test EQ", "");
 }
 
 /* "howto": the help's topics (help.h), each a screen: training's, or with "tuning" Tuning's */
@@ -504,7 +514,7 @@ static void fresh(rep_t *r) {
 /* "tune": Pod's EQ, the profile and what makes its EQ. Pod is asked for its EQ here alone, not for the
  * page it is on. */
 static void tune(rep_t *r) {
-    char eq[160];
+    char eq[160], apply_sub[176];
     int kept = 1, unsure = eq_unsure();
     if (!has_cap("eq")) {
         row(r, "info", "", "Needs a newer Q2 Pod", "Update to Q2 Pod 2.0.0 or later", "");
@@ -530,7 +540,6 @@ static void tune(rep_t *r) {
     else
         snprintf(cal_sub, sizeof cal_sub, "Not yet: about 5 minutes, IEMs in");
     if (unread) snprintf(sub, sizeof sub, UNREAD_MSG), snprintf(cal_sub, sizeof cal_sub, UNREAD_MSG);
-    row(r, "info", "", "Pod's EQ", eq_line(r, eq, sizeof eq), "");
     prof_t prof;
     profile_active(&prof);
     row(r, "list", "profiles", "Profile", prof.name, "");
@@ -538,9 +547,7 @@ static void tune(rep_t *r) {
     int chosen = preview_song(song, sizeof song, name, sizeof name, 0);
     if (!*name) song_name(song, name, sizeof name); /* no CUE track: the file's */
     row(r, "screen", "calibrate", "Calibrate", cal_sub, "");
-    if (cal.have) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
-    row(r, "list", "song", "Preview song", chosen ? name : "None: plays the song that's on", "");
-    row(r, "screen", "tuning", "Sliders", set || unread ? sub : "Flat", "");
+    row(r, "screen", "tuning", "Tuning sliders", set || unread ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
     if (unsure) row(r, "info", "", "Last Apply not confirmed", "It may not be on Pod's EQ: Apply again", "");
@@ -550,8 +557,10 @@ static void tune(rep_t *r) {
         snprintf(files, sizeof files, "%d of Attune's files couldn't be read", left);
         row(r, "info", "", "Not all came from Attune", files, "");
     }
-    row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
+    snprintf(apply_sub, sizeof apply_sub, "Pod's EQ: %s", eq_line(r, eq, sizeof eq));
+    row(r, "action", "apply", "Apply", apply_sub, "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
+    row(r, "list", "song", "Sound source", chosen ? name : "The song that's on", "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
     char file_name[BEFORE_NAME], mode[8], *before = peq_before(file_name, mode);
     /* only over an EQ of Ear Lab's: another output can have the user's own. Last, as it comes with Pod's answer,
@@ -566,9 +575,9 @@ static void tune(rep_t *r) {
 
 #define PROFILES_TEXT "40"
 _Static_assert(PROFILES_MAX == 40, "PROFILES_TEXT is it");
-#define DELETE_MS 10000 /* a delete's second press within this */
+#define ASK_MS 10000 /* the second press of a Delete or a Reset within this */
 
-/* "profiles": each profile, the one in use marked; New; Rename and Delete for the one in use. A
+/* "profiles": each profile, the one in use marked; New; Rename, Reset calibration and Delete for the one in use. A
  * row names its profile in its context: a row from before a rename finds it gone. */
 static void profiles(rep_t *r) {
     prof_t list[PROFILES_MAX], cur;
@@ -590,6 +599,8 @@ static void profiles(rep_t *r) {
         snprintf(title, sizeof title, "Rename %s", cur.name);
         row_at(r, "field", "pren", title, "", cur.name, has_cap("fieldtext") ? cur.name : "");
     }
+    calib_t cal;
+    if (calib_load(&cal)) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
     if (count > 1) {
         snprintf(title, sizeof title, "Delete %s", cur.name);
         row(r, "action", "pdel", title, "Its calibration and sliders too", cur.name);
@@ -639,21 +650,29 @@ static void pren(rep_t *r, const char *old, const char *name) {
     profiles(r);
 }
 
-static char del_armed[PROFILE_NAME + 8]; /* the profile a first Delete press named, "" none */
-static long long del_at;
+typedef struct {
+    char name[PROFILE_NAME + 8]; /* the profile the first press was for, "" none */
+    long long at;
+} asked_t;
+
+/* 1 on the second press for the profile called name; the first is to be answered with a question */
+static int confirmed(asked_t *asked, const char *name) {
+    int again = !strcmp(asked->name, name) && mono_ms() - asked->at <= ASK_MS;
+    snprintf(asked->name, sizeof asked->name, "%s", again ? "" : name), asked->at = mono_ms();
+    return again;
+}
 
 static void pdel(rep_t *r, const char *name) {
+    static asked_t asked;
     prof_t list[PROFILES_MAX];
     int count = profile_list(list, PROFILES_MAX), there = 0;
     for (int i = 0; i < count; ++i) there |= !strcmp(list[i].name, name);
     if (!there) return fail(r, "error", "That profile is gone");
     if (count < 2) return fail(r, "error", "The last profile stays");
-    if (strcmp(del_armed, name) || mono_ms() - del_at > DELETE_MS) {
-        snprintf(del_armed, sizeof del_armed, "%s", name), del_at = mono_ms();
+    if (!confirmed(&asked, name)) {
         snprintf(r->msg, sizeof r->msg, "Press again to delete %.40s", name);
         return;
     }
-    del_armed[0] = 0;
     int deleted = profile_delete(name);
     if (!deleted) return fail(r, "error", "Couldn't delete it: its folder has other files");
     if (deleted < 0) return fail(r, "error", write_error());
@@ -735,7 +754,7 @@ static void songs(rep_t *r, const char *dir, int from) {
         snprintf(path, sizeof path, "%s/%s", real, list[i].name);
         if (list[i].dir ? !row(r, "list", "song", list[i].name, "", path)
                      : (song_name(list[i].name, name, sizeof name),
-                        !row(r, "action", "pick", name, strcmp(path, chosen) ? "" : "Preview song", path)))
+                        !row(r, "action", "pick", name, strcmp(path, chosen) ? "" : "In use", path)))
             break;
     }
     if (i < count) more(r, i);
@@ -779,7 +798,7 @@ static void pick(rep_t *r, char *path) {
     if (!preview_song_set(real, title ? title : "", &at)) return fail(r, "error", write_error());
     if (title && *title) snprintf(name, sizeof name, "%s", title);
     else song_name(real, name, sizeof name);
-    say(r, "Preview song: ", name, 40);
+    say(r, "Sound source: ", name, 40);
 }
 
 /* The research the app is built on (PLAN.md, Research basis), as the About page lists it. */
@@ -809,6 +828,8 @@ static void about(rep_t *r) {
 
 static void op_menu(rep_t *r, int args, char **a) { menu(r); }
 static void op_training(rep_t *r, int args, char **args_in) { training(r); }
+static void op_ranges(rep_t *r, int args, char **args_in) { ranges(r); }
+static void op_listening(rep_t *r, int args, char **args_in) { listening(r); }
 static void op_about(rep_t *r, int args, char **a) { about(r); }
 static void op_howto(rep_t *r, int args, char **args_in) { howto(r, args && !strcmp(args_in[0], "tuning")); }
 static void op_peaks(rep_t *r, int args, char **a) { levels(r, MODE_BAND, 1); }
@@ -824,11 +845,18 @@ static void op_matdir(rep_t *r, int args, char **a) { matdir(r, a[0]); }
 static void op_song(rep_t *r, int args, char **args_in) { song_level(r, args, args_in); }
 static void op_pick(rep_t *r, int args, char **args_in) { pick(r, args_in[0]); }
 static void op_unpick(rep_t *r, int args, char **args_in) {
-    if (preview_song_clear()) say(r, "", "Sliders plays the song that's on", 60);
+    if (preview_song_clear()) say(r, "", "Tuning sliders play the song that's on", 60);
     else fail(r, "error", write_error());
 }
 static void op_tune(rep_t *r, int args, char **args_in) { tune(r); }
 static void op_uncal(rep_t *r, int args, char **args_in) {
+    static asked_t asked;
+    prof_t cur;
+    calib_t cal;
+    if (calib_load(&cal) && !confirmed(&asked, (profile_active(&cur), cur.name))) {
+        snprintf(r->msg, sizeof r->msg, "Press again to reset this calibration");
+        return;
+    }
     int done = calib_reset();
     if (done > 0) snprintf(r->msg, sizeof r->msg, "Calibration reset. Apply to update Pod's EQ");
     else fail(r, "error", done ? write_error() : "There's no calibration");
@@ -851,6 +879,7 @@ static const struct {
 } OPS[] = {
     { "menu", 0, 1, 0, op_menu },         { "about", 0, 0, 0, op_about },
     { "training", 0, 1, 1, op_training }, { "howto", 0, 1, 1, op_howto },
+    { "ranges", 0, 1, 1, op_ranges },     { "listening", 0, 1, 1, op_listening },
     { "peaks", 0, 1, 1, op_peaks },       { "dips", 0, 1, 1, op_dips },
     { "words", 0, 1, 1, op_words },       { "material", 0, 1, 1, op_material },
     { "results", 0, 1, 1, op_results },   { "level", 1, 1, 1, op_level },

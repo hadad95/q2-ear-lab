@@ -9,7 +9,7 @@ const help_t HELP[] = {
     { HELP_INTRO, "Getting started", "A and B, answering, your score, volume", 4, {
       { "A and B",
         "A is the music as it is. B usually has a change. Play/Pause switches between them at the same spot. "
-        "They're always equally loud, so listen to the tone, not the volume." },
+        "They're always equally loud, so listen to the tone, not the volume. Sound source, in Training, picks the music." },
       { "Answering",
         "Turn the wheel to pick, press Centre to answer. Hear no difference? Answer No change. A right "
         "answer makes the next change smaller, a wrong one bigger. About 7 in 10 right is normal." },
@@ -59,12 +59,12 @@ const help_t HELP[] = {
       { "What it changes",
         "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
         "much of it is used. Your music doesn't change until you choose Apply." } }, 1 },
-    { "tuning", "Sliders", "Shaping the sound with sliders", 2, {
-      { "Sliders",
-        "Each slider changes one quality, such as Vocals or Air, while your preview song plays. Centre "
+    { "tuning", "Tuning sliders", "Shaping the sound", 2, {
+      { "Tuning sliders",
+        "Each slider changes one quality, such as Vocals or Air, while your song plays. Centre "
         "opens one to set it. Apply, after the last, sends them to Pod's EQ, for all your music." },
       { "More options",
-        "Hold Play/Pause in Sliders. EQ preview switches your EQ off to compare, equally loud. You can "
+        "Hold Play/Pause in Tuning sliders. EQ preview switches your EQ off to compare, equally loud. You can "
         "also reset one slider or all of them, or save them to the EQ folder." } }, 1 },
 };
 const int HELP_COUNT = sizeof HELP / sizeof *HELP;

@@ -2,6 +2,8 @@
 
 - **2.0.0**:
   - Ear Lab opens on three rows: **Tuning**, **Training** and **About**. Everything it had before is under Training.
+  - The lists are shorter. In Training, Peak or dip?, Find the peak and Find the dip are under **Find the range**, and Hear a graph and the A/B check under **Just listen**. In Tuning, Pod's EQ is shown under **Apply**, and **Reset calibration** is in **Profile**, where it asks for a second press.
+  - Attune's Sliders is now **Tuning sliders**, and its Preview song is **Sound source**, as in Training. Each keeps its own choice.
   - Attune is now part of Ear Lab, as **Tuning**: Calibrate, the sliders, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
   - Ten new sliders based on HiBy's MSEB replace Attune's eight, from Temperature and Bass extension to Air. They start at 0: your old sound is saved in the card's EQ folder as `Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Calibrations carry over.
   - EQs are saved as `Ear Lab - <profile>.txt`, and the EQ you had before Apply as `before_ear_lab.txt`.

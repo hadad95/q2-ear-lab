@@ -164,7 +164,7 @@ static int row_of(int which) { return which < vs.cards ? which / 2 : (vs.cards +
 
 static void draw_cards(void) {
     char val[32];
-    page_title("Sliders", 0);
+    page_title("Tuning sliders", 0);
     draw_graph(GRAPH_H, -1);
     for (int i = 0; i <= vs.cards; ++i) {
         int row = row_of(i) - vs.top, y = CARDS_Y + row * (CARD_H + CARD_GAP), which = slider_of(i);
@@ -358,7 +358,7 @@ static void input(const event_t *event) {
             break;
         case KEY_PLAY:
             if (vs.previewing) vs.paused = !vs.paused, preview_pause(vs.paused), vs.dirty = 1;
-            else toast(vs.no_song ? "No preview song yet\nGo back, then choose one in Preview song" : vs.note);
+            else toast(vs.no_song ? "No song to play\nGo back to choose a Sound source" : vs.note);
             break;
         case KEY_PREV:
         case KEY_NEXT:
@@ -383,7 +383,7 @@ static int song_find(void) {
     if (!preview_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
         /* none chosen: the song that was playing, from where it was, within its track */
         if (!has_cap("player") || !playing_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
-            snprintf(vs.note, sizeof vs.note, "No preview song: choose one in Preview song");
+            snprintf(vs.note, sizeof vs.note, "No song: choose one in Sound source");
             vs.no_song = 1;
             return 0;
         }
@@ -391,7 +391,7 @@ static int song_find(void) {
         LOG("tuning: no preview song: the one playing, %s, from %.0f s", song.path, song.at.at_s);
     }
     if (access(song.path, R_OK)) {
-        snprintf(vs.note, sizeof vs.note, "No preview: the preview song isn't on the card");
+        snprintf(vs.note, sizeof vs.note, "No preview: your song isn't on the card");
         LOG("tuning: no preview: %s is gone", song.path);
         return 0;
     }
@@ -426,7 +426,7 @@ static void preview_begin(void) {
         return;
     }
     vs.previewing = 1;
-    if (song.current) toast("Playing the song that was on\nNo preview song is chosen");
+    if (song.current) toast("Playing the song that was on\nNone is chosen in Sound source");
     vol_init(&vs.vol);
 }
 
@@ -448,7 +448,7 @@ static void applied(void) {
 static int unread_main(int argc, char **argv) {
     if (!run_begin("tuning", argc, argv, 0)) return 1;
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    fail_page("Sliders", "Can't be opened", UNREAD_MSG " from the card. They are left as they are.", "Leave"), screen_show();
+    fail_page("Tuning sliders", "Can't be opened", UNREAD_MSG " from the card. They are left as they are.", "Leave"), screen_show();
     for (long long end = mono_ms() + IDLE_MS; !run_quit && mono_ms() < end;) {
         event_t event;
         if (screen_wait(1000, &event) && event.kind == 'k' && event.act == 'u') run_quit |= event.a == KEY_RETURN || event.a == KEY_CENTRE;

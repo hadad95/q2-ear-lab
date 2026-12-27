@@ -434,7 +434,7 @@ static void check_pressed_meanwhile(void) {
     wheel(3);
     CHECK(shown("Temperature 1/10") && !shown(" 0 dB "));
     wheel(-3), press(KEY_RETURN);
-    CHECK(shown("Sliders ") && !shown("Temperature 1/10"));
+    CHECK(shown("Tuning sliders ") && !shown("Temperature 1/10"));
     send(key('d', KEY_PLAY));
     CHANGE_OUTPUT(play); /* let go of meanwhile: neither a pause, nor the start of a hold */
     CHECK(!shown("Paused") && !shown("Reset all sliders"));
