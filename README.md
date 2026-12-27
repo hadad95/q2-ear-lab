@@ -171,7 +171,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `profiles/<name>/tuning.txt` | Its sliders in Attune, if it came from there. Kept, but no longer used. |
 | `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
 | `profile.txt` | Which profile is in use |
-| `preview.txt` | The path of your preview song (shared by all profiles) |
+| `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
 | `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't overwrite `before_ear_lab.txt` with one of its own |
 | `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 

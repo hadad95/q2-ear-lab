@@ -2076,11 +2076,36 @@ static void check_preview_song(const char *folder) {
     CHECK(!strncmp(ask(want), "Q2SPOT/1\n11\tok\tPreview song: 07 song\t", 37));
     char song[PATH_N];
     snprintf(want, sizeof want, "%s/B Folder/07 song.flac", card);
-    CHECK(preview_song(song, sizeof song) && !strcmp(song, want));
+    char title[256] = "x";
+    place_t at = { 1, 1, 1 };
+    CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(song, want) && !*title && !at.start_s && !at.end_s && !at.at_s);
     ask("Q2SPOT/1\n12\ttune\n");
     CHECK(strstr(reply, "list\tsong\tPreview song\t07 song\t"));
     snprintf(want, sizeof want, "Q2SPOT/1\n13\tsong\t%s/B Folder\n", card);
     CHECK(strstr(ask(want), "action\tpick\t07 song\tPreview song\t"));
+    /* a CUE track playing: the row picks that track, not the album's file from its first one, even when
+     * the player has gone on since; the file's own row isn't marked as the one chosen */
+    for (int last = 0; last < 2; ++last) {
+        snprintf(want, sizeof want, "status=playing\npath=%s/z.flac\ntitle=50%% Seven\ncuestart=60500\ncueend=%d\nsec=30\n", card, last ? 0 : 240000);
+        put("q2-player", want);
+        ask("Q2SPOT/1\n20\tsong\n");
+        char *ctx = strstr(reply, "action\tpick\tUse the song playing now\t50%25 Seven\t");
+        CHECK(ctx != 0);
+        if (!ctx) break;
+        for (int i = 0; i < 4; ++i) ctx = strchr(ctx, '\t') + 1;
+        snprintf(want, sizeof want, "Q2SPOT/1\n21\tpick\t%.*s\n", (int)strcspn(ctx, "\t"), ctx);
+        snprintf(p, sizeof p, "status=playing\npath=%s/z.flac\ntitle=Eight\ncuestart=240000\nsec=1\n", card);
+        put("q2-player", p);
+        CHECK(strstr(ask(want), "\n21\tok\tPreview song: 50  Seven\t"));
+        snprintf(want, sizeof want, "%s/z.flac", card);
+        CHECK(preview_song(song, sizeof song, title, sizeof title, &at) && !strcmp(song, want) && !strcmp(title, "50% Seven"));
+        CHECK(at.start_s == 60.5 && at.end_s == (last ? 0 : 240) && at.at_s == 60.5);
+        CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tPreview song\t50%25 Seven\t"));
+        CHECK(strstr(ask("Q2SPOT/1\n23\tsong\n"), "action\tpick\tz\t\t"));
+    }
+    /* what isn't a place: the song from its start, or no song */
+    snprintf(want, sizeof want, "Q2SPOT/1\n24\tpick\t%s/z.flac%%0Anan -5%%0AT\n", card);
+    CHECK(strstr(ask(want), "\n24\tok\t") && preview_song(song, sizeof song, title, sizeof title, &at) && !at.start_s && !at.end_s);
     put("q2-addon.caps", "eq screen audio2 volume player\n"); /* no pages: More… instead */
     snprintf(want, sizeof want, "Q2SPOT/1\n14\tsong\t%s/B Folder\n", card);
     CHECK(strstr(ask(want), "\n14\tok\t\t50\n"));

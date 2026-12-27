@@ -449,10 +449,11 @@ static void tune(rep_t *r) {
     profile_active(&prof);
     row(r, "list", "profiles", "Profile", prof.name, "");
     char song[PATH_N], name[256];
-    if (preview_song(song, sizeof song)) song_name(song, name, sizeof name);
+    int chosen = preview_song(song, sizeof song, name, sizeof name, 0);
+    if (!*name) song_name(song, name, sizeof name); /* no CUE track: the file's */
     row(r, "screen", "calibrate", "Calibrate", cal_sub, "");
     if (cal.have) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
-    row(r, "list", "song", "Preview song", preview_song(song, sizeof song) ? name : "None: plays the song that's on", "");
+    row(r, "list", "song", "Preview song", chosen ? name : "None: plays the song that's on", "");
     row(r, "screen", "tuning", "Sliders", set ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
@@ -574,7 +575,9 @@ static void songs(rep_t *r, const char *dir, int from) {
     if (!on_card(dir, real)) return fail(r, "error", "That folder isn't on the card");
     int n = entries(real, 1, &e), i = from;
     if (n < 0) return fail(r, "error", "Couldn't read that folder");
-    preview_song(chosen, sizeof chosen);
+    place_t at;
+    preview_song(chosen, sizeof chosen, 0, 0, &at);
+    if (at.start_s > 0 || at.end_s > 0) *chosen = 0; /* a track of it, not the file */
     for (; i < n; ++i) {
         char name[256];
         snprintf(path, sizeof path, "%s/%s", real, e[i].name);
@@ -590,25 +593,35 @@ static void songs(rep_t *r, const char *dir, int from) {
 
 /* "song": the song playing, then the card's root; "song DIR": that folder; a cursor last. */
 static void song_level(rep_t *r, int args, char **a) {
-    char path[PATH_N], title[256];
+    char path[PATH_N], title[256], ctx[PATH_N + 400];
+    place_t at;
     const char *dir = args && a[0][0] == '/' ? a[0] : 0;
     const char *cur = args && a[args - 1][0] != '/' ? a[args - 1] : 0;
     int from = cur ? atoi(cur) : 0;
-    if (!dir && !from && playing_song(path, sizeof path, title, sizeof title, 0)) {
+    if (!dir && !from && playing_song(path, sizeof path, title, sizeof title, &at)) {
         char name[256];
         song_name(path, name, sizeof name);
-        row(r, "action", "pick", "Use the song playing now", *title ? title : name, path);
+        /* a CUE track: its place and title go with it, as pick takes them */
+        int cue = at.start_s > 0 || at.end_s > 0;
+        snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n%s" : "%s", path, at.start_s, at.end_s, title);
+        row(r, "action", "pick", "Use the song playing now", *title ? title : name, ctx);
     }
     songs(r, dir ? dir : card_dir, from < 0 ? 0 : from);
 }
 
-static void pick(rep_t *r, const char *path) {
-    char real[PATH_MAX], name[256];
+/* "pick PATH", or a CUE track's "PATH\nSTART END\nTITLE" (song_level) */
+static void pick(rep_t *r, char *path) {
+    char real[PATH_MAX], name[256], *place = path, *title;
     struct stat st;
+    place_t at = { 0 };
+    strsep(&place, "\n"), title = place;
+    if (place) strsep(&title, "\n");
+    if (!place || !place_read(place, &at)) title = 0;
     if (!on_card(path, real) || stat(real, &st) || !S_ISREG(st.st_mode) || !song_file(real))
         return fail(r, "error", "That song isn't on the card");
-    if (!preview_song_set(real)) return fail(r, "error", write_error());
-    song_name(real, name, sizeof name);
+    if (!preview_song_set(real, title ? title : "", &at)) return fail(r, "error", write_error());
+    if (title && *title) snprintf(name, sizeof name, "%s", title);
+    else song_name(real, name, sizeof name);
     size_t n = strlen(name);
     if (n > 40) /* the toast's room, cut before a character's first byte */
         for (n = 40; n && ((unsigned char)name[n] & 0xc0) == 0x80;) --n;

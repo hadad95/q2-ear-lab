@@ -15,6 +15,7 @@
   - Fixed from Attune: deleting a profile whose folder holds other files failed, but still erased its calibration and sliders.
   - Fixed from Attune: discarding a new calibration no longer brings back one you had reset.
   - Fixed from Attune: with no preview song chosen, Sliders goes on from the song's start after its end, instead of repeating only what was left of it.
+  - Fixed from Attune: **Use the song playing now**, on a track of an album in one file with a CUE sheet, previews that track instead of the album from its first.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

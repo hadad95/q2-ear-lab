@@ -207,7 +207,7 @@ static struct {
  * was playing is read from the player's state. 0 when there is none, the note saying why. */
 static int song_find(void) {
     memset(&song, 0, sizeof song);
-    if (!preview_song(song.path, sizeof song.path)) {
+    if (!preview_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
         /* none chosen: the song that was playing, from where it was, within its track */
         if (!has_cap("player") || !playing_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
             snprintf(vs.note, sizeof vs.note, "No preview song: choose one in Preview song");
@@ -227,7 +227,7 @@ static int song_find(void) {
 static void preview_begin(void) {
     char name[256];
     song_name(song.path, name, sizeof name);
-    snprintf(vs.song, sizeof vs.song, "%s", song.current && *song.title ? song.title : name);
+    snprintf(vs.song, sizeof vs.song, "%s", *song.title ? song.title : name);
     snprintf(vs.note, sizeof vs.note, "Starting the preview\xe2\x80\xa6");
     draw();
     if (!preview_start(song.path, song.at)) {

@@ -314,25 +314,38 @@ int tuning_flat(const double v[SLIDERS]) {
     return 1;
 }
 
-/* ---- The preview song: app_dir/preview.txt, its path on the card ------------------------- */
+/* ---- The preview song: app_dir/preview.txt, its path on the card; for a CUE track, two lines
+ * more: where it starts and ends in that file, in seconds (0: the file's end), and its title ---- */
 
+int place_read(const char *s, place_t *at) {
+    double from, to;
+    int ok = sscanf(s, "%lf %lf", &from, &to) == 2 && from >= 0 && from < 1e6 && to >= 0 && to < 1e6;
+    *at = ok ? (place_t){ from, to, from } : (place_t){ 0 };
+    return ok;
+}
 
-int preview_song(char *out, size_t n) {
+int preview_song(char *out, size_t n, char *title, size_t tn, place_t *at) {
     char path[PATH_N];
     snprintf(path, sizeof path, "%s/" PREVIEW_FILE, app_dir);
-    char *s = file_get(path, 0);
-    if (s) s[strcspn(s, "\n")] = 0;
-    int ok = s && *s && strlen(s) < n;
-    snprintf(out, n, "%s", ok ? s : "");
+    char *s = file_get(path, 0), *line[3] = { "", "", "" }, *rest = s;
+    for (int i = 0; i < 3 && rest; ++i) line[i] = strsep(&rest, "\n");
+    int ok = *line[0] && strlen(line[0]) < n;
+    place_t place;
+    if (!place_read(ok ? line[1] : "", &place)) line[2] = "";
+    snprintf(out, n, "%s", ok ? line[0] : "");
+    if (title) snprintf(title, tn, "%s", line[2]);
+    if (at) *at = place;
     free(s);
     return ok;
 }
 
-int preview_song_set(const char *song) {
-    char path[PATH_N], text[PATH_N + 1];
+int preview_song_set(const char *song, const char *title, const place_t *at) {
+    char path[PATH_N], text[PATH_N + 400];
     snprintf(path, sizeof path, "%s/" PREVIEW_FILE, app_dir);
-    int n = snprintf(text, sizeof text, "%s\n", song);
-    int ok = n > 0 && n < (int)sizeof text && file_put(path, text, (size_t)n, 1);
+    int n = at->start_s > 0 || at->end_s > 0
+                ? snprintf(text, sizeof text, "%s\n%.3f %.3f\n%.255s\n", song, at->start_s, at->end_s, title)
+                : snprintf(text, sizeof text, "%s\n", song);
+    int ok = strlen(song) < PATH_N && n < (int)sizeof text && file_put(path, text, (size_t)n, 1);
     LOG("profile: preview song %s%s", ok ? "" : "not saved: ", song);
     return ok;
 }

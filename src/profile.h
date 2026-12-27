@@ -3,6 +3,7 @@
  * the preview song; and the EQs applied. */
 #ifndef PROFILE_H
 #define PROFILE_H
+#include "earlab.h"
 #include "calib.h"
 #include "dsp.h"
 #include <stddef.h>
@@ -52,9 +53,12 @@ int tuning_new(void); /* 1 while the profile in use has new sliders its user has
  * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when
  * the card couldn't take one: that profile is left for the next call. */
 int old_sliders_save(void);
-/* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. */
-int preview_song(char *out, size_t n);
-int preview_song_set(const char *path);
+/* "START END" in seconds into at; 0, and at all 0s, when it isn't one */
+int place_read(const char *s, place_t *at);
+/* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. A CUE track has its title and its
+ * place in the album's file too, else "" and 0s; both may be 0 when they aren't wanted. */
+int preview_song(char *out, size_t n, char *title, size_t tn, place_t *at);
+int preview_song_set(const char *path, const char *title, const place_t *at);
 /* The active profile's calib.txt: 1 when there is a whole one, its filters fitted (calib_fit). */
 int calib_load(calib_t *c);
 int calib_load_prev(calib_t *c);               /* the one before it, calib.txt.1 */
