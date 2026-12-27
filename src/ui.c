@@ -100,6 +100,7 @@ void knob_at(float cx, float cy, float r) {
 }
 
 #define GRAPH_DB 9.0
+#define LABELS_H 13 /* the labels' line under the plot: a dip or its dot doesn't reach it */
 void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey,
            const double *f, const double *db_at, int n) {
     static const double F[] = { 100, 1000, 10000 };
@@ -112,17 +113,17 @@ void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *withou
     if (without) preset_response(without, rate, hz, db[1], w);
     for (int i = 0; i < w; ++i) peak = fmax(peak, fmax(fabs(db[0][i]), without ? fabs(db[1][i]) : 0));
     for (int i = 0; i < n; ++i) peak = fmax(peak, fabs(db_at[i]));
-    double top = GRAPH_DB * fmax(1, ceil(peak / GRAPH_DB - 0.01)), mid = y + h / 2.0, scale = h / 2.0 / top;
+    double top = GRAPH_DB * fmax(1, ceil(peak / GRAPH_DB - 0.01)), plot = h - LABELS_H, mid = y + plot / 2, scale = plot / 2 / top;
     for (int k = -1; k <= 1; ++k) line_over(x, (int)lround(mid - k * top * 2 / 3 * scale), w, 1, k ? CARD_LINE : CARD_MID);
     for (int i = 0; i < 3; ++i) {
         int at = x + (int)lround(log10(F[i] / 20) / 3 * w);
-        line_over(at, y, 1, h, CARD_LINE);
-        text_mid(at + 4, y + h - 6, LEFT, L[i], 13, TEXT);
+        line_over(at, y, 1, h - LABELS_H, CARD_LINE);
+        text_mid(at, y + h - 5, MIDDLE, L[i], 13, TEXT);
     }
     if (top > GRAPH_DB) { /* another scale than usual is said */
         char said[24];
         snprintf(said, sizeof said, "\xc2\xb1%.0f dB", top);
-        text_mid(x + 2, y + h - 6, LEFT, said, 13, TEXT);
+        text_mid(x, y + h - 5, LEFT, said, 13, TEXT);
     }
     if (without) {
         for (int i = 0; i < w; ++i) line[i] = (float)(mid - db[1][i] * scale);
@@ -168,8 +169,8 @@ void value_card(const char *val, const bar_t *bar, const char *low, const char *
 
 void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb) {
     card(x, y, w, h, 14, 0);
-    text_mid(x + w / 2, y + h / 2 - 9, MIDDLE, name, 18 | BOLD, rgb);
-    text_mid(x + w / 2, y + h / 2 + 13, MIDDLE, key, 15, rgb);
+    text_mid(x + w / 2, y + h / 2 - 11, MIDDLE, name, 18 | BOLD, rgb);
+    text_mid(x + w / 2, y + h / 2 + 11, MIDDLE, key, 15, rgb);
 }
 
 int para(int y, const char *msg) {

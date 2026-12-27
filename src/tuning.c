@@ -99,10 +99,10 @@ static int action_of(int option) { return option + (slider_of(vs.sel) < 0 && opt
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-#define GRAPH_H 82
-#define CARD_GAP 7
+#define GRAPH_H 97
+#define CARD_GAP 6
 #define CARD_W ((WIDE - CARD_GAP) / 2)
-#define CARD_H 52
+#define CARD_H 48
 #define CARDS_Y (CARDS_TOP + GRAPH_H + CARD_GAP)
 #define ROWS 3 /* of cards shown */
 
@@ -152,7 +152,7 @@ static void draw_graph(int h, int which) {
     else if (which >= 0) values[which] = 0;
     profile_bands(&weak, values, &without, 0);
     card(EDGE, CARDS_TOP, WIDE, h, 14, 0);
-    graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, h - 16, &preset, which == -1 ? 0 : &without, rate, vs.bypass, 0, 0, 0);
+    graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, h - 12, &preset, which == -1 ? 0 : &without, rate, vs.bypass, 0, 0, 0);
     if (!*status()) return;
     text_fit(status(), 15, WIDE - 24, line, sizeof line);
     fill(EDGE + 10, CARDS_TOP + 5, text_w(line, 15) + 6, 17, CARD);
@@ -178,9 +178,9 @@ static void draw_cards(void) {
         int x = EDGE + i % 2 * (CARD_W + CARD_GAP);
         bar_t bar = card_value(which, 0, val, sizeof val);
         card(x, y, CARD_W, CARD_H, 14, i == vs.sel);
-        text_mid(x + 12, y + 16, LEFT, name_of(which), 15, TEXT);
-        text_mid(x + CARD_W - 12, y + 16, RIGHT, val, 17 | BOLD, TEXT);
-        value_bar(x + 13, y + CARD_H - 16, CARD_W - 26, 4, 0, &bar);
+        text_mid(x + 12, y + 15, LEFT, name_of(which), 15, TEXT);
+        text_mid(x + CARD_W - 12, y + 15, RIGHT, val, 17 | BOLD, TEXT);
+        value_bar(x + 13, y + CARD_H - 14, CARD_W - 26, 4, 0, &bar);
     }
     /* where in the list, short of the corners */
     float y = CARDS_Y + 6, h = 132, rows = (float)(row_of(vs.cards) + 1);

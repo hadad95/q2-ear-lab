@@ -71,7 +71,7 @@ static void draw(void) {
         page_title(title, 0);
         card(EDGE, CARDS_TOP, WIDE, 120, 14, 0);
         text_mid(VIEW_W / 2, 49, MIDDLE, text_fit(ls.src.name, 15, WIDE - 32, line, sizeof line), 15, TEXT);
-        graph(EDGE + 12, 62, WIDE - 24, 84, &TEST[ls.test].p, 0, AB_RATE, !ls.b, 0, 0, 0);
+        graph(EDGE + 12, 62, WIDE - 24, 88, &TEST[ls.test].p, 0, AB_RATE, !ls.b, 0, 0, 0);
         side_cards(160, 40, ls.b);
         card(EDGE, 206, WIDE, 58, 14, 1); /* outlined: the wheel changes it */
         text_mid(32, 225, LEFT, TEST[ls.test].name, 18 | BOLD, TEXT);

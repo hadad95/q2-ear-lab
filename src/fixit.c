@@ -145,7 +145,7 @@ static void end_run(const char *how) {
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
 /* As a training question's page: the graph, A and B, and under them the correction or what it did */
-enum { GRAPH_H = 92, SIDES_Y = 131, PART_Y = 172 };
+enum { GRAPH_H = 106, SIDES_Y = 144, PART_Y = 182 };
 
 /* Frequency or Gain: outlined when chosen, and filled, with arrows, while the wheel sets it */
 static void field(int focus, const char *name, const char *value) {
@@ -192,13 +192,13 @@ static void draw_attempt(void) {
     snprintf(line, sizeof line, "Try %d \xc2\xb7 %s", fs.tries + !scored, fs.song_name);
     text_mid(32, 48, LEFT, text_fit(line, 14, WIDE - 32 - text_w(aim, 14) - 12, fit, sizeof fit), 14, TEXT);
     /* the correction; or what is left with it, and thin behind it the hidden change */
-    graph(EDGE + 12, 58, WIDE - 24, 62, scored ? &fs.both : &mine, scored ? &hidden : 0, AB_RATE, 0, &hz, &db, !scored);
-    side_cards(SIDES_Y, 36, fs.b);
+    graph(EDGE + 12, 58, WIDE - 24, 79, scored ? &fs.both : &mine, scored ? &hidden : 0, AB_RATE, 0, &hz, &db, !scored);
+    side_cards(SIDES_Y, 34, fs.b);
     hz_text(hz, freq, sizeof freq), db_text(db, gain, sizeof gain);
     if (scored) draw_scored(freq, gain);
     else draw_adjust(freq, gain);
-    text_mid(VIEW_W / 2, 290, MIDDLE,
-             *fs.unsaved                     ? text_fit(fs.unsaved, 14, 300, line, sizeof line)
+    text_mid(VIEW_W / 2, 301, MIDDLE,
+             *fs.unsaved                     ? text_fit(fs.unsaved, 14, 285, line, sizeof line)
              : scored                        ? "Centre: next \xc2\xb7 Play/Pause: A or B"
              : fs.ctl.editing                ? "Wheel: set it \xc2\xb7 Centre: done"
              : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Play/Pause: A or B"

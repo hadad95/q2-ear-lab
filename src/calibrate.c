@@ -285,7 +285,7 @@ static void draw_result(void) {
     if (cs.taken) { /* the Strength's own page, as in Sliders */
         page_title("Strength", 0);
         card(EDGE, CARDS_TOP, WIDE, 142, 14, 0);
-        graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, 126, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
+        graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, 130, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
         value_card(val, &bar, "None", "Full");
         return;
     }
@@ -293,11 +293,11 @@ static void draw_result(void) {
     card(EDGE, CARDS_TOP, WIDE, 114, 14, 0);
     result_text(text, sizeof text);
     text_mid(EDGE + 12, CARDS_TOP + 14, LEFT, text_fit(text, 15, WIDE - 24, fit, sizeof fit), 15, TEXT);
-    graph(EDGE + 10, CARDS_TOP + 27, WIDE - 20, 80, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
+    graph(EDGE + 10, CARDS_TOP + 27, WIDE - 20, 83, &preset, 0, 48000, 0, hz, db, CAL_BANDS);
     card(EDGE, 154, WIDE, 44, 14, cs.sel == R_STRENGTH);
-    text_mid(32, 168, LEFT, "Strength", 15, TEXT);
-    text_mid(VIEW_W - 32, 168, RIGHT, val, 17 | BOLD, TEXT);
-    value_bar(32, 187, VIEW_W - 64, 4, 0, &bar);
+    text_mid(32, 166, LEFT, "Strength", 15, TEXT);
+    text_mid(VIEW_W - 32, 166, RIGHT, val, 17 | BOLD, TEXT);
+    value_bar(32, 185, VIEW_W - 64, 4, 6, &bar);
     option_card(204, 40, cs.sel == R_APPLY, "Apply to Pod's EQ",
                 cs.discarded ? 0
                 : cs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6"

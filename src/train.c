@@ -194,7 +194,7 @@ static void run_start(void) {
 
 /* A question's page and its feedback's are one: the graph, flat until the answer, then A and B, and under
  * them the answers or, once one is given, what it was. */
-enum { GRAPH_H = 92, SIDES_Y = 131, PART_Y = 172, PART_H = 107, HINT_LINE = 290 };
+enum { GRAPH_H = 106, SIDES_Y = 144, PART_Y = 182, PART_H = 107, HINT_LINE = 301 };
 
 /* The answers, No change under them on its own; the wheel's is outlined. Words in opposite pairs are two
  * pairs a row, each the boost, an arrow and the cut. */
@@ -238,8 +238,8 @@ static void band_card(void) {
     else freq_text(ts.sel, name, sizeof name), bar.zero = bar.v = ts.sel;
     card(EDGE, PART_Y, WIDE, PART_H, 18, 1);
     text_mid(VIEW_W / 2, PART_Y + 31, MIDDLE, name, 31 | BOLD, TEXT);
-    spin_arrows(VIEW_W - 42, PART_Y + 31, 18, TEXT);
-    value_bar(44, PART_Y + 63, VIEW_W - 88, 6, none ? 0 : 10, &bar);
+    spin_arrows(VIEW_W - 38, PART_Y + PART_H / 2, 18, TEXT);
+    value_bar(66, PART_Y + 63, VIEW_W - 132, 6, none ? 0 : 10, &bar); /* its knob clear of the arrows */
     text_mid(VIEW_W / 2, PART_Y + 89, MIDDLE, ts.m->level, 15, TEXT);
 }
 
@@ -292,8 +292,8 @@ static void draw_trial(void) {
     text_mid(VIEW_W - 32, 48, RIGHT, line, 14, TEXT);
     snprintf(line, sizeof line, "Trial %d \xc2\xb7 %s", ts.st.trials + ts.catches + asking, ts.song_name);
     text_mid(32, 48, LEFT, text_fit(line, 14, room, what, sizeof what), 14, TEXT);
-    graph(EDGE + 12, 58, WIDE - 24, 62, asking ? &(preset_t){ .n = 0 } : &ts.change, 0, AB_RATE, asking, &ts.fc, &ts.gain, marked);
-    side_cards(SIDES_Y, 36, ts.b);
+    graph(EDGE + 12, 58, WIDE - 24, 79, asking ? &(preset_t){ .n = 0 } : &ts.change, 0, AB_RATE, asking, &ts.fc, &ts.gain, marked);
+    side_cards(SIDES_Y, 34, ts.b);
     if (asking) {
         if (ts.m->kind == MODE_BAND) band_card();
         else choices();
@@ -311,7 +311,7 @@ static void draw_trial(void) {
         }
     }
     text_mid(VIEW_W / 2, HINT_LINE, MIDDLE,
-             *ts.unsaved ? text_fit(ts.unsaved, 14, 300, line, sizeof line)
+             *ts.unsaved ? text_fit(ts.unsaved, 14, 285, line, sizeof line)
              : asking    ? "Centre: answer \xc2\xb7 Play/Pause: A or B"
                          : "Centre: next \xc2\xb7 Play/Pause: A or B", 14, TEXT);
 }
