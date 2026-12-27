@@ -14,6 +14,8 @@
  * And the output itself: Mono Audio and Swap L/R as Pod has them, a switch file still empty, and an output
  * that takes no more sound without saying so (a pipe nobody reads).
  *   q2_preview OUT.raw output
+ * And the headphone jack: muted from Pod's answer until the output is set up.
+ *   q2_preview OUT.raw jack
  * And a slow card: a song's first sound faded in however late it is, and leaving without waiting for it.
  *   q2_preview OUT.raw slow
  * And a damaged one: a song whose bytes from FROM to TO, shares of its file, can't be read goes on after them,
@@ -36,6 +38,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -182,6 +185,56 @@ static int stalled(const char *out) {
     return !ok || !again;
 }
 
+/* ---- The headphone jack's DAC ---- */
+
+/* Its driver's mute (q2-kernel's four_cs43131.c, user_mute): a mute is at once, an unmute reaches the headphones
+ * 100 ms later unless it is muted again by then. Everything below goes through the link's --wrap. */
+#define DAC_FD 7777
+static volatile int dac_muted = 1, dac_refuses, dac_calls;
+static volatile long long dac_open_at;
+static volatile int set_up_heard = -1; /* whether the headphones were on as the PCM was set up, which resets the DAC */
+static const char *jack_file;          /* what "plughw:0,0" plays into */
+
+static void dac_mute(int mute) {
+    if (!mute && dac_muted) dac_open_at = mono_ms() + 100;
+    dac_muted = mute != 0;
+}
+static int dac_heard(void) { return !dac_muted && mono_ms() >= dac_open_at; }
+
+int __real_open64(const char *path, int flags, ...);
+int __wrap_open64(const char *path, int flags, ...) {
+    va_list args;
+    va_start(args, flags);
+    int mode = flags & O_CREAT ? va_arg(args, int) : 0;
+    va_end(args);
+    if (strcmp(path, "/dev/shanling_dac")) return __real_open64(path, flags, mode);
+    return dac_refuses ? errno = EACCES, -1 : DAC_FD;
+}
+int __real_close(int fd);
+int __wrap_close(int fd) { return fd == DAC_FD ? 0 : __real_close(fd); }
+int __real_ioctl(int fd, unsigned long req, ...);
+int __wrap_ioctl(int fd, unsigned long req, ...) {
+    va_list args;
+    va_start(args, req);
+    void *arg = va_arg(args, void *);
+    va_end(args);
+    if (fd != DAC_FD) return __real_ioctl(fd, req, arg);
+    ++dac_calls;
+    if (req == 0xc0044d1fu) dac_mute(*(int *)arg);
+    return 0;
+}
+int __real_snd_pcm_open(void **pcm, const char *name, int stream, int mode);
+int __wrap_snd_pcm_open(void **pcm, const char *name, int stream, int mode) {
+    char file[PATH_N];
+    snprintf(file, sizeof file, "file:FILE=%s,FORMAT=raw", jack_file ? jack_file : "");
+    return __real_snd_pcm_open(pcm, jack_file && !strcmp(name, "plughw:0,0") ? file : name, stream, mode);
+}
+int __real_snd_pcm_set_params(void *pcm, int format, int access, unsigned channels, unsigned rate, int soft, unsigned latency);
+int __wrap_snd_pcm_set_params(void *pcm, int format, int access, unsigned channels, unsigned rate, int soft, unsigned latency) {
+    set_up_heard = dac_heard();
+    return __real_snd_pcm_set_params(pcm, format, access, channels, rate, soft, latency);
+}
+
 /* ---- Pod's output changes ---- */
 
 /* the output's writes come through here (the link's --wrap): one that is gone says so */
@@ -191,13 +244,14 @@ long __wrap_snd_pcm_writei(void *pcm, const void *lr, unsigned long frames) {
     return broken ? -ENODEV : __real_snd_pcm_writei(pcm, lr, frames);
 }
 
-static volatile int pod_on;
+static volatile int pod_on, pod_readies; /* pod_readies: it unmutes the DAC first, as its dac_take */
 static char pod_answer[96];
 static void *pod(void *arg) { /* answers every "game" with pod_answer */
     char path[PATH_N];
     snprintf(path, sizeof path, "%s/q2-ear-lab.audio", tmp_dir);
     for (; pod_on; usleep(20000)) {
         char *text = file_get(path, 0);
+        if (text && !strcmp(text, "game\n") && pod_readies) dac_mute(0);
         if (text && !strcmp(text, "game\n")) file_put(path, pod_answer, strlen(pod_answer), 0);
         free(text);
     }
@@ -527,6 +581,51 @@ static int loops(const char *out, const char *song) {
     return bad;
 }
 
+/* 1 when the headphones were never on in ms */
+static int silent_for(int ms) {
+    int heard = 0;
+    for (long long end = mono_ms() + ms; mono_ms() < end; usleep(2000)) heard |= dac_heard();
+    return !heard;
+}
+
+static int jack(const char *out) {
+    pthread_t thread;
+    int bad = 0, ok;
+    jack_file = out, snprintf(pod_answer, sizeof pod_answer, "plughw:0,0\n");
+    pod_on = pod_readies = 1, pthread_create(&thread, 0, pod, 0);
+
+    ok = sound_take() && silent_for(500);
+    printf("%s jack: silent from Pod's answer, while a song loads\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+
+    ok = out_start(sides) && !set_up_heard;
+    printf("%s jack: muted as the output is set up\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+    usleep(250000), ok = dac_heard();
+    printf("%s jack: heard once it plays\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+    out_stop(), ok = dac_muted;
+    printf("%s jack: muted after it\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+
+    /* the other jack's plug, in while a song loads: the driver unmutes by itself */
+    dac_mute(0), usleep(150000);
+    ok = dac_heard() && out_start(sides) && !set_up_heard;
+    usleep(250000), ok = ok && dac_heard(), out_stop();
+    printf("%s jack: unmuted meanwhile: muted again before the output is set up\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+
+    /* a DAC that can't be reached is in the log, and the sound goes on */
+    char log[PATH_N];
+    snprintf(log, sizeof log, "%s/ear-lab.log", app_dir);
+    dac_refuses = 1, ok = out_start(sides), out_stop(), dac_refuses = 0;
+    char *text = file_get(log, 0);
+    ok = ok && text && strstr(text, "output: the DAC: Permission denied"), free(text);
+    printf("%s jack: a DAC that refuses is logged\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+
+    /* Bluetooth: the DAC isn't ours to touch */
+    snprintf(pod_answer, sizeof pod_answer, "plug:bluealsa 40\n"), pod_readies = 0, dac_calls = 0;
+    ok = sound_take() && !dac_calls;
+    printf("%s jack: left alone on Bluetooth\n", ok ? "ok  " : "FAIL"), bad |= !ok;
+    pod_on = 0, pthread_join(thread, 0);
+    return bad;
+}
+
 int main(int argc, char **argv) {
     double values[SLIDERS] = { 0 };
     if (argc == 4 && !strcmp(argv[3], "loop")) {
@@ -572,6 +671,16 @@ int main(int argc, char **argv) {
         taken = 1, gain_level = -1;
         int bad = output(argv[1]);
         rmdir(tmp), fflush(stdout), _exit(bad); /* the stalled output's thread never ends */
+    }
+    if (argc == 3 && !strcmp(argv[2], "jack")) {
+        char tmp[] = "build/jack.XXXXXX"; /* the handover's folder, and a log of its own */
+        if (!mkdtemp(tmp)) return perror("mkdtemp"), 1;
+        paths_init(tmp), snprintf(tmp_dir, sizeof tmp_dir, "%s", tmp);
+        setvbuf(stdout, 0, _IOLBF, 0);
+        int bad = jack(argv[1]);
+        char log[PATH_N];
+        snprintf(log, sizeof log, "%s/ear-lab.log", tmp), unlink(log), rmdir(tmp);
+        return bad;
     }
     if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=step ...]\n"), 2;
     for (int arg = 5; arg < argc; ++arg)

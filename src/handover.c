@@ -4,6 +4,7 @@
  * output device and, on Bluetooth or USB, the volume; "music", written once the PCM is closed,
  * gives it back, and Q2 Pod removes the file then. */
 #include "earlab.h"
+#include "output.h"
 #include "sound.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,10 +39,11 @@ static int sound_ask(int ms) {
     char path[PATH_N];
     audio_path(path);
     if (!file_put(path, "game\n", 5, 0)) return LOG("sound: can't write %s", path), 0;
-    for (long long end = mono_ms() + ms; mono_ms() < end; usleep(50000)) {
+    for (long long end = mono_ms() + ms; mono_ms() < end; usleep(10000)) { /* often: out_hush has 100 ms */
         char *a = file_get(path, 0);
         int ok = sound_answer(a, device, sizeof device, &gain_level);
         free(a);
+        if (ok) out_hush();
         if (ok) return LOG("sound: taken: device %s, gain %d", device, gain_level), 1;
     }
     return LOG("sound: no answer from Q2 Pod in %d ms", ms), 0;

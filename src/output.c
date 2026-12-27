@@ -53,9 +53,12 @@ static int open_err; /* pcm_open's last failure, so the screen can say what to d
 
 static void dac_set(unsigned long req, int value) {
     int fd = open(DAC, O_RDWR | O_CLOEXEC);
-    if (fd < 0) return;
-    ioctl(fd, req, &value);
-    close(fd);
+    if (fd < 0 || ioctl(fd, req, &value) < 0) LOG("output: the DAC: %s", strerror(errno));
+    if (fd >= 0) close(fd);
+}
+
+void out_hush(void) {
+    if (!strcmp(device, "plughw:0,0")) dac_set(DAC_MUTE, 1);
 }
 
 static const char *usb_device(char *out) {
@@ -169,6 +172,7 @@ static int pcm_open(void) {
     if (!pcm && !err) err = -EINTR; /* the run is ending */
     open_err = err;
     if (err) return LOG("output: can't open %s: %s", dev, snd_strerror(err)), err == -EBUSY ? pcm_holder(dev) : (void)0, 0;
+    out_hush(); /* setting it up resets the DAC, a loud pop when heard; and the driver unmutes when the jack changes */
     for (int i = 0; (err = snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
                                               2, OUT_RATE, 1, 4 * OUT_PERIOD * 1000000ll / OUT_RATE)) ==
                         -EBUSY &&

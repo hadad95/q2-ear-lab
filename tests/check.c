@@ -202,6 +202,9 @@ static void check_idle(void) {
 
 /* Q2 Pod's side of the handover, played by a child: it answers "game" with answer, and removes
  * the file on "music". */
+static int hushes; /* what sound_take mutes, on the jack, is output.c's to know (make check-q2-jack) */
+void out_hush(void) { ++hushes; }
+
 static pid_t fake_pod(const char *answer) {
     pid_t pid = fork();
     if (pid) return pid;
@@ -227,7 +230,7 @@ static void check_handover(void) {
     CHECK(NEAR(bt_gain(100), 1, 1e-6) && NEAR(bt_gain(50), 0.1, 1e-6) && bt_gain(-5) == 0);
     int status;
     pid_t pod = fake_pod("plug:bluealsa 35\n");
-    CHECK(sound_take());
+    CHECK(sound_take() && hushes == 1);
     sound_give();
     waitpid(pod, &status, 0);
     CHECK(WIFEXITED(status) && !WEXITSTATUS(status));

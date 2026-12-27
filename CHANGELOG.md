@@ -12,6 +12,7 @@
   - Leaving Sliders without applying puts the volume back if you had turned it up.
   - Time in Calibrate and Sliders counts towards the break reminder.
   - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.
+  - On wired headphones, training no longer pops and hisses while the song loads, nor Tuning sliders with no song to play.
   - The last song played: from an album in one file with a CUE sheet, the excerpt now stays in the track you played.
   - Fixed from Attune: leaving right after Apply could make the next Apply save Ear Lab's own EQ over the copy of yours.
   - Fixed from Attune: Apply now also keeps a copy of an EQ that has only a preamp or a balance, and no bands. **Put the old EQ back** returns it with its preamp.

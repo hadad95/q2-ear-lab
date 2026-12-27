@@ -75,7 +75,7 @@ SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.
         build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
 PREVIEWS = tone.flac tone.mp3 tone.wv tone96.flac tomo.mp3 most.mp3 rate.mp3
 DAMAGED = tone.mp3 tone.wv tone.wav tone.m4a
-check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
+check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-jack check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
 check-q2-ab: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_decoders $(SONGS)
 	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
@@ -85,6 +85,9 @@ check-q2-tones: build/q2/q2_preview
 check-q2-output: build/q2/q2_preview
 	@mkdir -p build/previews
 	$(QEMU) build/q2/q2_preview build/previews/output.raw output
+check-q2-jack: build/q2/q2_preview
+	@mkdir -p build/previews
+	$(QEMU) build/q2/q2_preview build/previews/jack.raw jack
 check-q2-slow: build/q2/q2_preview
 	@mkdir -p build/previews
 	$(QEMU) build/q2/q2_preview build/previews/slow.raw slow
@@ -109,7 +112,8 @@ build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o
 build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_preview: build/q2/q2_preview.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
-	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) --wrap=snd_pcm_writei --wrap=snd_pcm_delay -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) --wrap=snd_pcm_writei --wrap=snd_pcm_delay --wrap=snd_pcm_open --wrap=snd_pcm_set_params \
+	    --wrap=open64 --wrap=close --wrap=ioctl -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_%.o: tests/q2_%.c src/*.h $(FFMPEG)/include-q2/libavutil/avconfig.h
 	@mkdir -p build/q2
 	$(CC_Q2) $(LFS) $(CFLAGS) -Isrc -I$(FFMPEG)/include-q2 -c $< -o $@
@@ -171,4 +175,4 @@ build/previews/rate.mp3: build/previews/part-st.mp3 build/previews/part-st48.mp3
 
 clean:
 	rm -rf build dist
-.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%) clean
+.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-jack check-q2-slow check-q2-loop check-q2-fair check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%) clean

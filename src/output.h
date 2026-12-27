@@ -18,6 +18,10 @@ typedef void (*out_fill_fn)(float *lr, int frames);
 /* The output opened on the device sound_take was given, and fill asked for block after block. 1 when
  * it runs; 0 when it already did, the sound isn't held, or it couldn't be opened (out_error). */
 int out_start(out_fill_fn fill);
+/* The jack muted until out_start has set the output up; nothing on Bluetooth or USB. Pod hands the jack over
+ * unmuted, and with nothing playing the DAC hisses. The driver lets an unmute through after 100 ms, so
+ * a mute sooner than that leaves no pop either. */
+void out_hush(void);
 void out_fade_wait(void); /* once a player has set its fade out: until it has been heard */
 void out_stop(void);      /* the thread ended and the PCM closed; nothing when it isn't open */
 int out_running(void);    /* started and not stopped yet, an output that failed included */
