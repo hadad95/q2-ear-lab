@@ -594,11 +594,26 @@ static void profiles(rep_t *r) {
         snprintf(title, sizeof title, "Delete %s", cur.name);
         row(r, "action", "pdel", title, "Its calibration and sliders too", cur.name);
     }
+    int changed = attune_changed();
+    if (changed) {
+        snprintf(sub, sizeof sub, "%d new or changed there, as profile%s of %s own", changed, changed == 1 ? "" : "s",
+                 changed == 1 ? "its" : "their");
+        row(r, "action", "bring", "Bring from Attune", sub, "");
+    }
     int more_there = profiles_hidden();
     if (more_there) {
         snprintf(title, sizeof title, "%d folder%s not shown", more_there, more_there == 1 ? "" : "s");
         row(r, "info", "", title, "A name over 40 letters, or over " PROFILES_TEXT " profiles", "");
     }
+}
+
+static void bring(rep_t *r, int args, char **fields) {
+    prof_t list[PROFILES_MAX];
+    int refused, count = attune_bring(&refused);
+    if (count && !run_held()) store_recover(), old_sliders_save(); /* as at a start */
+    const char *why = !refused ? "" : profile_list(list, PROFILES_MAX) >= PROFILES_MAX ? PROFILES_TEXT " profiles at most" : write_error();
+    if (!count) return fail(r, "error", refused ? why : "Nothing new in Attune");
+    snprintf(r->msg, sizeof r->msg, "%d brought from Attune%s%.40s", count, refused ? ". " : "", why);
 }
 
 static void use(rep_t *r, const char *name) {
@@ -848,7 +863,7 @@ static const struct {
     { "use", 1, 1, 2, op_use },           { "pnew", 0, 1, 2, pnew },
     { "pren", 2, 2, 2, op_pren },         { "pdel", 1, 1, 2, op_pdel },
     { "apply", 0, 0, 2, op_apply },       { "save", 0, 0, 2, op_save },
-    { "putback", 0, 0, 2, op_putback },
+    { "putback", 0, 0, 2, op_putback },   { "bring", 0, 0, 2, bring },
 };
 
 static void handle(rep_t *r, const char *op, int args, char **a) {

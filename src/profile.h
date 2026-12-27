@@ -37,6 +37,7 @@ int profile_clean_name(const char *in, char *out, size_t room);
  * as made into made. 1; 0 when the card can't take it, -1 at PROFILES_MAX, -2 for an empty
  * name. */
 int profile_new(const char *name, char *made, size_t room);
+void profile_unique(char *name, size_t size); /* name as a new profile would have it: "Name 2" when it is taken */
 int profile_rename(const char *old, const char *name, char *made, size_t room); /* 1; 0 can't; -2 empty */
 /* Not the last one; another in use if it was. 1; 0 when it stays whole, as its folder holds something of the
  * user's (a Mac's hidden files aren't); -1 when the card can't be written. */
@@ -49,6 +50,10 @@ void store_recover(void);
  * 1 when there is nothing (more) to bring, 0 when the card couldn't take it, -1 when it couldn't be read:
  * nothing is brought then, and the next call tries again. */
 int attune_import(void);
+/* Attune's profiles that are new or were changed since they were brought: how many, and brought as new profiles, up
+ * to one that can't be (*refused). */
+int attune_changed(void);
+int attune_bring(int *refused);
 int attune_left(void); /* how many of its files the import left out as unreadable, till the Q2 restarts */
 
 void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */

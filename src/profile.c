@@ -201,6 +201,8 @@ static void unique(char *name, size_t size, const char *skip) {
     snprintf(name, size, "%s", try);
 }
 
+void profile_unique(char *name, size_t size) { unique(name, size, 0); }
+
 int profile_new(const char *name_in, char *made, size_t room) {
     prof_t list[PROFILES_MAX];
     char name[PROFILE_NAME + 8];

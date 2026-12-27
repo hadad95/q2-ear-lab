@@ -3448,6 +3448,11 @@ static int all_brought(const char *app) {
 
 static int op_import(void *arg) { return attune_import(); }
 
+static int op_bring(void *arg) {
+    int refused;
+    return attune_bring(&refused) == 1 && !refused;
+}
+
 static void check_import(void) {
     static const char *const AT[] = { ".attune", ".q2/apps/attune" };
     char app[PATH_N], from[PATH_N], card_was[256];
@@ -3521,6 +3526,44 @@ static void check_import(void) {
     snprintf(profs, sizeof profs, "%s/q2-ear-lab.attune-left", dir), unlink(profs);
     reset_eq();
 
+    /* changed in Attune since, or new there: offered, and brought as profiles of their own */
+    for (int i = 0; i < 2; ++i) {
+        attune_card(app, sizeof app, from, sizeof from, AT[i], 2);
+        CHECK(attune_import() == 1 && !attune_changed() && !strstr(ask("Q2SPOT/1\n1\tprofiles\n"), "bring"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\terror\tNothing new in Attune"));
+        put_in(app, "profiles/Zero/sliders.txt", "bass=5\n"); /* Ear Lab's own stay as they are */
+        CHECK(!attune_changed());
+        put_in(from, "profiles/Zero/tuning.txt", "air=3\n");
+        put_in(from, "profiles/My IEMs/calib.txt", "strength=60\nmatch3175=-7\n");
+        snprintf(profs, sizeof profs, "%s/profiles/Third", from);
+        CHECK(!mkdir(profs, 0755) && attune_changed() == 2); /* an empty one is nothing to bring */
+        put_in(from, "profiles/Third/tuning.txt", "air=1\n");
+        CHECK(attune_changed() == 3);
+        CHECK(strstr(ask("Q2SPOT/1\n1\tprofiles\n"), "action\tbring\tBring from Attune\t3 new or changed there, as profiles of their own\t"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\tok\t3 brought from Attune\t"));
+        CHECK(holds(app, "profiles/Zero/tuning.txt", "air=2\n") && holds(app, "profiles/Zero/sliders.txt", "bass=5\n"));
+        CHECK(holds(app, "profiles/Zero 2/tuning.txt", "air=3\n") && holds(app, "profiles/Third/tuning.txt", "air=1\n"));
+        CHECK(holds(app, "profiles/My IEMs/calib.txt", "strength=60\nmatch3175=-6\n") && there(app, "profiles/Zero 2/sliders.txt"));
+        CHECK(holds(app, "profiles/My IEMs 2/calib.txt", "strength=60\nmatch3175=-7\n") && !there(app, ".attune-import"));
+        CHECK(profile_active(&cur) && !strcmp(cur.name, "My IEMs")); /* the one in use stays in use */
+        /* once: deleted here, one doesn't come back */
+        CHECK(!attune_changed() && profile_delete("Third") == 1 && !attune_changed());
+        /* the card full of profiles: the rest is offered still */
+        prof_t all[PROFILES_MAX];
+        while (profile_list(all, PROFILES_MAX) < PROFILES_MAX - 1) CHECK(profile_new(0, 0, 0) == 1);
+        put_in(from, "profiles/Zero/tuning.txt", "air=4\n"), put_in(from, "profiles/Third/tuning.txt", "air=4\n");
+        put_in(from, "profiles/My IEMs/tuning.txt", "body=4\n");
+        CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\tok\t1 brought from Attune. 40 profiles at most\t") && attune_changed() == 2);
+        CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\terror\t40 profiles at most"));
+    }
+    /* one from before profiles too */
+    attune_card(app, sizeof app, from, sizeof from, AT[0], 1);
+    CHECK(attune_import() == 1 && !attune_changed());
+    put_in(from, "tuning.txt", "warmth=2\n");
+    CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\tok\t1 brought") && holds(app, "profiles/Default 2/tuning.txt", "warmth=2\n"));
+    CHECK(!attune_changed() && holds(app, "profiles/Default/tuning.txt", "warmth=1\n"));
+    reset_eq();
+
     /* the EQ Attune applied last can differ from the sliders it saved, so it is the user's at the first Apply */
     attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
     char saved[32];
@@ -3542,7 +3585,27 @@ static void check_import(void) {
         }
         CHECK(all_brought(app));
     }
-    CHECK(done && cuts == 7); /* 6 files and the folder */
+    CHECK(done && cuts == 8); /* 6 files, the marks and the folder */
+
+    /* and at any point of bringing a change: nothing of Ear Lab's is touched, nothing lost, and at most it is
+     * brought twice */
+    cuts = 0, done = 0;
+    for (int at = 1; at < 40 && !done; ++at) {
+        prof_t all[PROFILES_MAX];
+        int refused;
+        attune_card(app, sizeof app, from, sizeof from, AT[1], 2);
+        CHECK(attune_import() == 1);
+        put_in(from, "profiles/Zero/tuning.txt", "air=3\n");
+        int code = in_child(at, op_bring, 0);
+        CHECK(code == CUT_EXIT || code == 0);
+        cuts += code == CUT_EXIT, done = !code;
+        CHECK(holds(app, "profiles/Zero/tuning.txt", "air=2\n"));
+        attune_bring(&refused);
+        int count = profile_list(all, PROFILES_MAX);
+        CHECK(!refused && !attune_changed() && all_brought(app) && holds(app, "profiles/Zero 2/tuning.txt", "air=3\n"));
+        CHECK(count == 3 || (count == 4 && holds(app, "profiles/Zero 3/tuning.txt", "air=3\n")));
+    }
+    CHECK(done && cuts == 3); /* its file, its folder and the marks */
     snprintf(card_dir, sizeof card_dir, "%s", card_was);
     paths_init(dir);
 }

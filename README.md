@@ -53,7 +53,7 @@ Ear Lab replaces [Attune](https://github.com/hadad95/q2-attune). Its sliders, Ca
 
 Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**, which first saves that EQ too, as `before_ear_lab.txt`.
 
-The copy is made only while Ear Lab has no profiles of its own, so changes you make in Attune afterwards don't reach Ear Lab.
+The copy is made once, while Ear Lab has no profiles of its own. If you change or add a profile in Attune afterwards, **Bring from Attune**, at the end of the list of profiles, brings it as a profile of its own. Nothing you have in Ear Lab is replaced.
 
 ## Using it
 
@@ -177,6 +177,7 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `preview.txt` | The path of your preview song (shared by all profiles), and for a track of an album in one file, its place there and its title |
 | `applied.txt` | The EQs Ear Lab has applied, newest first (up to 64 KB), so a later Apply doesn't save one of its own as if it were yours |
 | `before.txt` | Which file in the EQ folder holds the EQ you had before Ear Lab's, and whether it was on: for **Put the old EQ back** |
+| `attune.txt` | Which of Attune's profiles have been brought, and as they were then |
 | `ear-lab.log` | A log of what Ear Lab did, capped in size. The Q2 has no shell, so this is how to debug on the device: include it in bug reports. |
 
 ## Research basis
