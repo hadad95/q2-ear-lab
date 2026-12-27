@@ -60,6 +60,10 @@ static const char *ask(const char *req) {
     return reply;
 }
 
+/* a card that fails: rename() below */
+static int rename_fails; /* a card that fails instead: this many renames from now, 1 the next, one doesn't happen */
+static int rename_more;  /* and this many right after it don't either */
+
 /* ---- The page, the log, the server ------------------------------------------------------------- */
 
 static void check_caps(void) {
@@ -2381,6 +2385,24 @@ static void check_profiles(void) {
     }
     snprintf(path, sizeof path, "%s/profiles/Left", app);
     CHECK(profile_delete("Left") && access(path, 0) && profile_use("Default"));
+    /* one the card won't let go is whole still; one it stops halfway is deleted all the same, the rest
+     * gone at the next start, as after a power cut */
+    char hidden[PATH_N + 32];
+    snprintf(hidden, sizeof hidden, "%s/profiles/.deleting", app);
+    CHECK(profile_new("Half", made, sizeof made) == 1 && tuning_save(za));
+    rename_fails = 1;
+    CHECK(profile_delete("Half") == -1 && !rename_fails && (tuning_load(v), v[2] == 3) && profile_active(&p) && !strcmp(p.name, "Half"));
+    snprintf(path, sizeof path, "%s/profiles/Half", app);
+    if (getuid()) { /* root removes them all the same */
+        CHECK(!chmod(path, 0555) && profile_delete("Half") == 1 && !listed("Half") && !access(hidden, 0));
+        CHECK(profile_active(&p) && listed(p.name) && !chmod(hidden, 0755));
+        store_recover();
+        CHECK(access(hidden, 0) && !listed("Half"));
+    }
+    /* what an earlier one left isn't in the way of the next */
+    CHECK(!mkdir(hidden, 0755) && profile_new("Next", made, sizeof made) == 1 && tuning_save(za));
+    snprintf(kept, sizeof kept, "%s/profiles/.deleting/calib.txt", app);
+    CHECK(file_put(kept, "x", 1, 0) && profile_delete("Next") == 1 && access(hidden, 0) && profile_use("Default"));
     /* a folder named on a computer, with a % in it: every toast that names it is one Q2 Pod can read */
     snprintf(path, sizeof path, "%s/profiles/100%% Bass", app);
     CHECK(!mkdir(path, 0755) && profile_use("100% Bass"));
@@ -2682,8 +2704,6 @@ static void check_eq_keep(void) {
  * store.c and common.c too, so their renames are the ones cut. */
 #define CUT_EXIT 77
 static int cut_at, calls;
-static int rename_fails; /* a card that fails instead: this many renames from now, 1 the next, one doesn't happen */
-static int rename_more;  /* and this many right after it don't either */
 int rename(const char *a, const char *b) {
     if (cut_at && ++calls == cut_at) _exit(CUT_EXIT);
     if (rename_fails && !--rename_fails) return rename_fails = rename_more > 0, rename_more -= rename_more > 0, errno = EIO, -1;

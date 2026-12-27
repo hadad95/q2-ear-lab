@@ -234,9 +234,23 @@ static int own_file(const char *file) {
     return 0;
 }
 
+/* A deleted profile's folder, out of the list from its rename on: emptied and removed, now or, after a power
+ * cut or a card that failed, at the next delete or the server's next start. */
+#define DELETED "/profiles/.deleting"
+static void deleted_clear(void) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s" DELETED, app_dir);
+    DIR *folder = opendir(path);
+    if (!folder) return;
+    for (struct dirent *entry; (entry = readdir(folder));)
+        if (own_file(entry->d_name)) unlinkat(dirfd(folder), entry->d_name, 0);
+    closedir(folder);
+    LOG("profile: a deleted profile's folder %s", rmdir(path) ? "still there: can't write" : "removed");
+}
+
 int profile_delete(const char *name) {
     prof_t list[PROFILES_MAX], cur;
-    char path[PATH_N], keep[PROFILE_NAME + 8];
+    char path[PATH_N], gone[PATH_N], keep[PROFILE_NAME + 8];
     int count = profile_list(list, PROFILES_MAX);
     if (count < 2 || !exists(name)) return 0; /* the last one stays */
     snprintf(keep, sizeof keep, "%s", name); /* name may be one of list's, or cur's */
@@ -244,21 +258,21 @@ int profile_delete(const char *name) {
     prof_path(keep, 0, path, sizeof path);
     DIR *folder = opendir(path);
     if (!folder) return -1;
-    int others = 0, failed = 0;
+    int others = 0;
     for (struct dirent *entry; !others && (entry = readdir(folder));) {
         struct stat st;
         if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
         others = !own_file(entry->d_name) || fstatat(dirfd(folder), entry->d_name, &st, 0) || !S_ISREG(st.st_mode);
     }
-    rewinddir(folder);
-    for (struct dirent *entry; !others && !failed && (entry = readdir(folder));)
-        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..")) failed = unlinkat(dirfd(folder), entry->d_name, 0);
     closedir(folder);
     if (others) { /* something of the user's in it: left, and the whole profile with it */
         LOG("profile: %s not deleted: its folder holds other files", keep);
         return 0;
     }
-    if (failed || rmdir(path)) {
+    /* gone in one step, then emptied: cut short, it isn't left in the list with some of its files gone */
+    deleted_clear();
+    snprintf(gone, sizeof gone, "%s" DELETED, app_dir);
+    if (rename(path, gone)) {
         LOG("profile: %s not deleted: can't write", keep);
         return -1;
     }
@@ -266,6 +280,7 @@ int profile_delete(const char *name) {
         for (int i = 0; i < count; ++i)
             if (strcmp(list[i].name, keep)) { set_active(list[i].name, 0); break; }
     LOG("profile: %s deleted", keep);
+    deleted_clear();
     return 1;
 }
 
@@ -645,6 +660,7 @@ void store_recover(void) {
     struct stat st;
     snprintf(dir, sizeof dir, "%s/profiles", app_dir);
     if (stat(dir, &st) || !S_ISDIR(st.st_mode)) return;
+    deleted_clear();
     recover_folders();
     recover_calibs();
 }
