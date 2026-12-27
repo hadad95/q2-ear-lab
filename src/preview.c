@@ -39,11 +39,11 @@ static int ring_push(const float *lr, int frames) {
     for (int done = 0; done < frames;) {
         while (streaming && ring_len == RING) pthread_cond_wait(&room, &lock);
         if (!streaming) return pthread_mutex_unlock(&lock), 0;
-        int at = (ring_head + ring_len) % RING, k = frames - done;
-        if (k > RING - ring_len) k = RING - ring_len;
-        if (k > RING - at) k = RING - at;
-        memcpy(ring + 2 * at, lr + 2 * done, sizeof(float) * 2 * (size_t)k);
-        ring_len += k, done += k;
+        int at = (ring_head + ring_len) % RING, some = frames - done;
+        if (some > RING - ring_len) some = RING - ring_len;
+        if (some > RING - at) some = RING - at;
+        memcpy(ring + 2 * at, lr + 2 * done, sizeof(float) * 2 * (size_t)some);
+        ring_len += some, done += some;
         pthread_cond_signal(&filled);
     }
     pthread_mutex_unlock(&lock);
@@ -64,11 +64,11 @@ static int ring_pull(float *lr, int frames) {
     }
     int got = 0;
     while (got < frames && ring_len) {
-        int k = frames - got;
-        if (k > ring_len) k = ring_len;
-        if (k > RING - ring_head) k = RING - ring_head;
-        memcpy(lr + 2 * got, ring + 2 * ring_head, sizeof(float) * 2 * (size_t)k);
-        ring_head = (ring_head + k) % RING, ring_len -= k, got += k;
+        int some = frames - got;
+        if (some > ring_len) some = ring_len;
+        if (some > RING - ring_head) some = RING - ring_head;
+        memcpy(lr + 2 * got, ring + 2 * ring_head, sizeof(float) * 2 * (size_t)some);
+        ring_head = (ring_head + some) % RING, ring_len -= some, got += some;
     }
     pthread_cond_signal(&room);
     pthread_mutex_unlock(&lock);

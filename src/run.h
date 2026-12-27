@@ -17,18 +17,18 @@ typedef struct {
     int level, start; /* start: as it was first given */
     long long until;
 } vol_t;
-void vol_init(vol_t *v);                 /* and asks Q2 Pod for the level */
-void vol_step(vol_t *v, int d);          /* < and >: d steps of VOL_STEP */
-int vol_event(vol_t *v, const event_t *e); /* a 'v' datagram's level and gain; 1 when it was one */
+void vol_init(vol_t *vol);                 /* and asks Q2 Pod for the level */
+void vol_step(vol_t *vol, int steps);    /* < and >: steps of VOL_STEP */
+int vol_event(vol_t *vol, const event_t *event); /* a 'v' datagram's level and gain; 1 when it was one */
 /* Drops the keys and the wheel's travel from while a run was loading, which its user couldn't see the effect
  * of; the volume's answers are kept */
-void run_drain(vol_t *v);
-void vol_back(vol_t *v, const char *name); /* to start, while the sound is still held */
-int vol_boxed(const vol_t *v);           /* the box is up, or just went: draw again */
-void vol_draw(const vol_t *v);
-/* A run's Return menu over the screen, n rows with sel chosen, and the volume's keys under it when
+void run_drain(vol_t *vol);
+void vol_back(vol_t *vol, const char *name); /* to start, while the sound is still held */
+int vol_boxed(const vol_t *vol);           /* the box is up, or just went: draw again */
+void vol_draw(const vol_t *vol);
+/* A run's Return menu over the screen, count rows with sel chosen, and the volume's keys under it when
  * Q2 Pod gives the volume */
-void menu_draw(const char *const *rows, int n, int sel, const vol_t *v);
+void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol);
 
 /* The break reminder (PLAN.md, Safe levels: fatigue lowers scores). Listening is counted across
  * runs in /tmp/q2-ear-lab.session; a pause of BREAK_GAP_S or more, between runs or in one, starts

@@ -118,7 +118,7 @@ int profile_use(const char *name) {
 }
 
 int profile_clean_name(const char *in, char *out, size_t room) {
-    size_t k = 0, max = room - 1 < PROFILE_NAME ? room - 1 : PROFILE_NAME;
+    size_t used = 0, max = room - 1 < PROFILE_NAME ? room - 1 : PROFILE_NAME;
     for (const unsigned char *from = (const unsigned char *)in; *from;) {
         /* one character whole: its lead byte says how long; a stray byte counts as one */
         size_t len = *from >= 0xf0 ? 4 : *from >= 0xe0 ? 3 : *from >= 0xc0 ? 2 : 1;
@@ -127,28 +127,28 @@ int profile_clean_name(const char *in, char *out, size_t room) {
         unsigned char ch = len > 1 ? 0 : *from < 32 || *from == 127 ? ' ' : strchr("/\\:*?\"<>|%", *from) ? '-' : *from;
         /* none leading or doubled; no leading dot, which would hide the folder (% goes too, the
          * page's escape character) */
-        if ((ch == ' ' && (!k || out[k - 1] == ' ')) || (ch == '.' && !k)) { from += len; continue; }
-        if (k + len > max) break;
-        if (len > 1) memcpy(out + k, from, len);
-        else out[k] = (char)(ch >= 0x80 ? '-' : ch); /* a stray byte of no character */
-        k += len, from += len;
+        if ((ch == ' ' && (!used || out[used - 1] == ' ')) || (ch == '.' && !used)) { from += len; continue; }
+        if (used + len > max) break;
+        if (len > 1) memcpy(out + used, from, len);
+        else out[used] = (char)(ch >= 0x80 ? '-' : ch); /* a stray byte of no character */
+        used += len, from += len;
     }
     /* a name FAT keeps for a device, alone or before a dot: the card would refuse its folder */
     static const char *const DEVICE[] = { "aux", "con", "nul", "prn", "com", "lpt" };
-    out[k] = 0;
+    out[used] = 0;
     size_t base = strcspn(out, ".");
     for (size_t i = 0; i < sizeof DEVICE / sizeof *DEVICE; ++i) {
         int port = i > 3; /* com1 to com9 */
         if (base != (port ? 4u : 3u) || strncasecmp(out, DEVICE[i], 3) || (port && (out[3] < '1' || out[3] > '9'))) continue;
-        if (k == max) /* its last character makes room */
-            while (((unsigned char)out[--k] & 0xc0) == 0x80) {
+        if (used == max) /* its last character makes room */
+            while (((unsigned char)out[--used] & 0xc0) == 0x80) {
             }
-        memmove(out + base + 1, out + base, k - base), out[base] = '-', ++k;
+        memmove(out + base + 1, out + base, used - base), out[base] = '-', ++used;
         break;
     }
-    while (k && (out[k - 1] == ' ' || out[k - 1] == '.')) --k; /* nor a trailing one; FAT drops dots */
-    out[k] = 0;
-    return k > 0;
+    while (used && (out[used - 1] == ' ' || out[used - 1] == '.')) --used; /* nor a trailing one; FAT drops dots */
+    out[used] = 0;
+    return used > 0;
 }
 
 /* the two names are one folder: to a card that doesn't tell case apart, in letters strcasecmp doesn't know too */

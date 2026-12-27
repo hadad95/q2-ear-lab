@@ -27,7 +27,7 @@ enum { A_COMPARE, A_APPLY, A_SAVE, A_RESET, ACTIONS };
 static calib_t cal;
 
 static struct {
-    double v[SLIDERS];
+    double values[SLIDERS];
     int sel, top, taken, bypass, dirty, changed, cal_changed;
     int base, rows; /* base: 1 when the Calibration row comes first */
     int applied; /* Pod's EQ is what the rows say: an Apply went through and nothing has moved since */
@@ -53,7 +53,7 @@ static void toast(const char *msg) {
  * for that alone. */
 static void chain_update(void) {
     chain_t chain;
-    profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &chain);
+    profile_chain(&cal, vs.values, vs.bypass, PREVIEW_RATE, &chain);
     preview_chain(&chain);
 }
 
@@ -82,18 +82,18 @@ static int action_of(int row) { return row - vs.base - SLIDERS; }
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
 static void draw_row(int row, int y) {
-    int sel = row == vs.sel, taken = sel && vs.taken, k = slider_of(row);
+    int sel = row == vs.sel, taken = sel && vs.taken, which = slider_of(row);
     char val[32] = "";
-    if (k == -2) {
+    if (which == -2) {
         bar_t bar = { 0, 100, 0, cal.strength };
         snprintf(val, sizeof val, "%d%%", cal.strength);
         list_row(y, sel, taken, "Calibration", val, &bar);
-    } else if (k >= 0) {
-        const slider_t *slider = &SLIDER[k];
-        bar_t bar = { -SLIDER_END, SLIDER_END, 0, vs.v[k] };
-        if (!slider->band[1].fc || !vs.v[k]) db_text(vs.v[k] * slider->band[0].step, val, sizeof val);
+    } else if (which >= 0) {
+        const slider_t *slider = &SLIDER[which];
+        bar_t bar = { -SLIDER_END, SLIDER_END, 0, vs.values[which] };
+        if (!slider->band[1].fc || !vs.values[which]) db_text(vs.values[which] * slider->band[0].step, val, sizeof val);
         else /* Temperature's four filters add up to a tilt: 0.1 dB a step at each end of the range */
-            snprintf(val, sizeof val, "%s %.1f", vs.v[k] < 0 ? slider->low : slider->high, fabs(vs.v[k]) * 0.1);
+            snprintf(val, sizeof val, "%s %.1f", vs.values[which] < 0 ? slider->low : slider->high, fabs(vs.values[which]) * 0.1);
         list_row(y, sel, taken, slider->name, val, &bar);
     } else {
         static const char *const NAME[] = { "EQ preview", "Apply to Pod's EQ", "Save to EQ folder",
@@ -112,7 +112,7 @@ static void draw(void) {
     const char *sub = vs.note; /* why there is no preview */
     if (vs.previewing) sub = line, snprintf(line, sizeof line, "%s%s", vs.paused ? "Paused: " : "", vs.song);
     header("Sliders", sub, 0);
-    profile_bands(&cal, vs.v, &preset, 0);
+    profile_bands(&cal, vs.values, &preset, 0);
     curve(&preset, vs.bypass, 0, 0, 0);
     for (int i = 0; i < VISIBLE && vs.top + i < vs.rows; ++i) draw_row(vs.top + i, ROW_Y + i * ROW_H);
     footer(vs.taken ? "Wheel: adjust \xc2\xb7 Centre: done"
@@ -138,7 +138,7 @@ static const char *unsaved_msg(void) {
 }
 
 static void save_changes(void) {
-    if ((vs.changed || vs.unmark) && tuning_save(vs.v)) vs.changed = vs.unmark = 0;
+    if ((vs.changed || vs.unmark) && tuning_save(vs.values)) vs.changed = vs.unmark = 0;
     if (vs.cal_changed && calib_save(&cal, 0)) vs.cal_changed = 0;
     if (vs.changed || vs.cal_changed) toast(unsaved_msg());
     else vs.warned = 0;
@@ -178,17 +178,17 @@ static void press(void) {
     case A_APPLY:
         if (vs.apply.state == EQ_WAITING) break;
         save_changes(); /* first: whatever goes wrong with the Apply is said over it, and it is said with that */
-        if (!profile_text(&cal, vs.v, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't ask Q2 Pod");
+        if (!profile_text(&cal, vs.values, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't ask Q2 Pod");
         else vs.as_sent = 1, vs.sent_level = vs.vol.level;
         break;
     case A_SAVE:
-        if (profile_export(&cal, vs.v))
+        if (profile_export(&cal, vs.values))
             snprintf(text, sizeof text, "Saved %s", export_name()), toast(text);
         else
             toast(card_full() ? "The card is full: free some space" : "Couldn't write to the card's EQ folder");
         break;
     case A_RESET:
-        memset(vs.v, 0, sizeof vs.v), vs.changed = 1, sound_changed();
+        memset(vs.values, 0, sizeof vs.values), vs.changed = 1, sound_changed();
         toast("All sliders at 0"), let_go(); /* its own toast, when it can't save, is the one shown */
         break;
     }
@@ -204,14 +204,14 @@ static void input(const event_t *event) {
     if (event->kind == 'w') {
         int steps = wheel_steps(event->a);
         if (!steps) return;
-        int k = slider_of(vs.sel);
-        if (vs.taken && k == -2) {
+        int which = slider_of(vs.sel);
+        if (vs.taken && which == -2) {
             int strength = cal.strength + steps * STRENGTH_STEP;
             strength = strength < 0 ? 0 : strength > 100 ? 100 : strength;
             if (strength != cal.strength) cal.strength = strength, vs.cal_changed = 1, sound_changed();
-        } else if (vs.taken && k >= 0) {
-            double value = slider_clamp(vs.v[k] + steps);
-            if (value != vs.v[k]) vs.v[k] = value, vs.changed = 1, sound_changed();
+        } else if (vs.taken && which >= 0) {
+            double value = slider_clamp(vs.values[which] + steps);
+            if (value != vs.values[which]) vs.values[which] = value, vs.changed = 1, sound_changed();
         } else
             select_row(vs.sel + steps);
     } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
@@ -297,7 +297,7 @@ int tuning_main(int argc, char **argv) {
     int sound;
     memset(&vs, 0, sizeof vs);
     vs.vol.level = vs.vol.start = -1;
-    tuning_load(vs.v);
+    tuning_load(vs.values);
     vs.unmark = tuning_new();
     calib_load(&cal);
     vs.base = cal.have, vs.rows = vs.base + SLIDERS + ACTIONS;

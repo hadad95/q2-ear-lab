@@ -40,7 +40,7 @@ static struct {
     vol_t vol;
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
-    session_t s;
+    session_t session;
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
     long long asked;
@@ -101,8 +101,8 @@ static int bands_make(void) {
 static void play(int kind) {
     if (!cs.sounding) return;
     if (kind == T_PAIR) {
-        const cmp_t *pair = &CAL_CMP[cs.s.cur];
-        tones.band = pair->test, tones.against = pair->against + 1, tones.level = (float)cs.s.c[cs.s.cur].level;
+        const cmp_t *pair = &CAL_CMP[cs.session.cur];
+        tones.band = pair->test, tones.against = pair->against + 1, tones.level = (float)cs.session.c[cs.session.cur].level;
     }
     tones.kind = kind, tones.quiet = 0;
     __atomic_fetch_add(&tones.req, 1, __ATOMIC_RELEASE); /* last: the output thread takes the ask with what it needs set */
@@ -117,7 +117,7 @@ static int playing(void) { return !in_phase(P_OVER); }
 /* ---- The session --------------------------------------------------------------------------- */
 
 static void session_begin(void) {
-    session_init(&cs.s, (unsigned)time(0) ^ (unsigned)getpid() << 16);
+    session_init(&cs.session, (unsigned)time(0) ^ (unsigned)getpid() << 16);
     cs.heard = 0, cs.kind = 0, tones.quiet = 0;
     cs.st = ST_TEST, cs.dirty = 1;
     cs.auto_at = mono_ms() + AUTO_MS; /* the first one too */
@@ -134,14 +134,14 @@ static void finish(void) {
     cs.was_reset = !cs.have_prev && calib_load_prev(&reset);
     double diffs[CAL_CMPS];
     for (int pair = 0; pair < CAL_CMPS; ++pair) {
-        const edges_t *edges = &cs.s.c[pair];
+        const edges_t *edges = &cs.session.c[pair];
         char match[32] = "no difference heard";
-        diffs[pair] = session_diff(&cs.s, pair);
+        diffs[pair] = session_diff(&cs.session, pair);
         if (!isnan(diffs[pair])) snprintf(match, sizeof match, "%g dB%s", diffs[pair], edges->lost ? ", not heard" : "");
         LOG("calibrate: %s against %s: %d answers: %s", CAL_NAME[CAL_CMP[pair].test],
             CAL_CMP[pair].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[pair].against], edges->trials, match);
     }
-    cs.res.unheard = session_unheard(&cs.s);
+    cs.res.unheard = session_unheard(&cs.session);
     session_solve(diffs, cs.res.unheard, cs.res.match);
     for (int i = 0; i < CAL_BANDS; ++i)
         if (cs.res.unheard >> i & 1) LOG("calibrate: %s couldn't be judged: left as it is", CAL_NAME[i]);
@@ -155,7 +155,7 @@ static void finish(void) {
     calib_fit(&cs.res);
     len = 0;
     for (int i = 0; i < CAL_BANDS; ++i) len += (size_t)snprintf(line + len, sizeof line - len, " %g", cs.res.corr[i]);
-    LOG("calibrate: %d answers; correction%s; %d filters, largest miss %.2f dB", cs.s.answers, line, cs.res.nf,
+    LOG("calibrate: %d answers; correction%s; %d filters, largest miss %.2f dB", cs.session.answers, line, cs.res.nf,
         cs.res.err);
     if (cs.have_prev) LOG("calibrate: within %.1f dB of the one before", calib_diff(&cs.res, &cs.prev));
     if (!calib_save(&cs.res, 1)) toast(unsaved_msg());
@@ -207,8 +207,8 @@ static void option(int x, int width, const char *key, const char *label) {
 
 static void draw_test(void) {
     char sub[64], vs[64];
-    const cmp_t *pair = &CAL_CMP[cs.s.cur];
-    snprintf(sub, sizeof sub, "%d%% done", (int)(session_progress(&cs.s) * 100));
+    const cmp_t *pair = &CAL_CMP[cs.session.cur];
+    snprintf(sub, sizeof sub, "%d%% done", (int)(session_progress(&cs.session) * 100));
     header("Calibrate", sub, 0);
     centred(48, CAL_NAME[pair->test], 30, TEXT, 300);
     snprintf(vs, sizeof vs, "against %s", pair->against < 0 ? "1 kHz" : CAL_NAME[pair->against]);
@@ -221,7 +221,7 @@ static void draw_test(void) {
     option(VIEW_W - 140, 100, ">", "Louder");
     int x0 = 60, width = VIEW_W - 120;
     fill(x0, 258, width, 5, SEL);
-    fill(x0, 258, (int)(width * session_progress(&cs.s)), 5, ACCENT);
+    fill(x0, 258, (int)(width * session_progress(&cs.session)), 5, ACCENT);
     footer(cs.heard || cs.auto_at || playing() ? "Play: again \xc2\xb7 Return: menu" : "Play: hear them \xc2\xb7 Return: menu");
 }
 
@@ -341,9 +341,9 @@ static void answer(int ans) {
     static const char *const SAID[] = { "quieter", "same", "louder" };
     if (cs.auto_at) return; /* the last answer pressed twice: the next comparison is about to play */
     if (!cs.heard) return toast(playing() ? "Wait for the test sound" : "Press Play/Pause to hear them first");
-    int pair = cs.s.cur;
-    double level = cs.s.c[pair].level;
-    int done = session_answer(&cs.s, ans);
+    int pair = cs.session.cur;
+    double level = cs.session.c[pair].level;
+    int done = session_answer(&cs.session, ans);
     LOG("calibrate: %s against %s at %g dB: %s", CAL_NAME[CAL_CMP[pair].test],
         CAL_CMP[pair].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[pair].against], level, SAID[ans]);
     cs.heard = 0, cs.kind = 0, tones.quiet = 1; /* one played again goes on no longer */
@@ -379,7 +379,7 @@ static void centre(void) {
     case ST_MENU:
         if (cs.sel == M_RESUME) cs.st = ST_TEST;
         else if (cs.sel == M_RESTART) LOG("calibrate: started over"), session_begin();
-        else LOG("calibrate: left after %d answers", cs.s.answers), run_quit = 1;
+        else LOG("calibrate: left after %d answers", cs.session.answers), run_quit = 1;
         break;
     case ST_RESULT:
         if (cs.sel == R_STRENGTH) {

@@ -50,27 +50,27 @@ void run_end(const char *name) {
     LOG("%s: end", name);
 }
 
-void vol_init(vol_t *v) {
-    v->level = v->start = -1, v->until = 0;
+void vol_init(vol_t *vol) {
+    vol->level = vol->start = -1, vol->until = 0;
     if (has_cap("volume") && screen_input_ok()) volume_ask("?\n");
 }
 
-void vol_step(vol_t *v, int d) {
-    char t[8];
-    if (v->level < 0) return;
-    int l = v->level + d * VOL_STEP;
-    l = l < 0 ? 0 : l > 100 ? 100 : l;
-    snprintf(t, sizeof t, "%d\n", l);
-    volume_ask(t);
-    v->until = mono_ms() + VOLUME_MS; /* the box at once; its level as Pod answers */
+void vol_step(vol_t *vol, int steps) {
+    char text[8];
+    if (vol->level < 0) return;
+    int wanted = vol->level + steps * VOL_STEP;
+    wanted = wanted < 0 ? 0 : wanted > 100 ? 100 : wanted;
+    snprintf(text, sizeof text, "%d\n", wanted);
+    volume_ask(text);
+    vol->until = mono_ms() + VOLUME_MS; /* the box at once; its level as Pod answers */
 }
 
-int vol_event(vol_t *v, const event_t *e) {
-    if (e->kind != 'v') return 0;
-    if (v->level >= 0 && e->a != v->level) v->until = mono_ms() + VOLUME_MS;
-    v->level = e->a;
-    if (v->start < 0) v->start = v->level;
-    out_gain(e->a, e->b);
+int vol_event(vol_t *vol, const event_t *event) {
+    if (event->kind != 'v') return 0;
+    if (vol->level >= 0 && event->a != vol->level) vol->until = mono_ms() + VOLUME_MS;
+    vol->level = event->a;
+    if (vol->start < 0) vol->start = vol->level;
+    out_gain(event->a, event->b);
     return 1;
 }
 
@@ -100,16 +100,16 @@ void vol_back(vol_t *vol, const char *name) {
     }
 }
 
-int vol_boxed(const vol_t *v) { return mono_ms() < v->until + 100; }
+int vol_boxed(const vol_t *vol) { return mono_ms() < vol->until + 100; }
 
-void vol_draw(const vol_t *v) {
-    if (v->level >= 0 && mono_ms() < v->until) volume_box(v->level);
+void vol_draw(const vol_t *vol) {
+    if (vol->level >= 0 && mono_ms() < vol->until) volume_box(vol->level);
 }
 
-void menu_draw(const char *const *rows, int n, int sel, const vol_t *v) {
+void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol) {
     fill(0, ROW_Y - 4, VIEW_W, HINT_Y - ROW_Y + 2, BG);
-    for (int i = 0; i < n; ++i) list_row(ROW_Y + i * ROW_H, i == sel, 0, rows[i], 0, 0);
-    if (v->level >= 0) centred(ROW_Y + n * ROW_H + 12, "< and >: volume", 15, HINT, 290);
+    for (int i = 0; i < count; ++i) list_row(ROW_Y + i * ROW_H, i == sel, 0, rows[i], 0, 0);
+    if (vol->level >= 0) centred(ROW_Y + count * ROW_H + 12, "< and >: volume", 15, HINT, 290);
 }
 
 void out_watch(const char *name) {
