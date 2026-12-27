@@ -45,6 +45,7 @@
   - Coming from Attune, a card that can't read its profiles is said, with **Try again** and **Go on without them**, instead of starting without them for good.
   - Coming from Attune, the first Apply keeps a copy of the EQ that Pod was playing, which can differ from the sliders Attune had saved.
   - Coming from Attune, a calibration you change or reset before your old sound could be saved is still in that copy.
+  - Fixed from Attune: leaving Sliders puts the volume back also when you turned it up after an Apply, for sliders you then moved and didn't apply.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

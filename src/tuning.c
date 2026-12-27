@@ -30,7 +30,8 @@ static struct {
     double v[SLIDERS];
     int sel, top, taken, bypass, dirty, changed, cal_changed;
     int base, rows; /* base: 1 when the Calibration row comes first */
-    int applied; /* an Apply went through in this run */
+    int applied; /* Pod's EQ is what the rows say: an Apply went through and nothing has moved since */
+    int as_sent, sent_level; /* the same for the Apply still out, and the volume when it went */
     int warned;  /* Return said that something isn't saved: the next one leaves */
     int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
@@ -52,6 +53,20 @@ static void chain_update(void) {
     chain_t chain;
     profile_chain(&cal, vs.v, vs.bypass, PREVIEW_RATE, &chain);
     preview_chain(&chain);
+}
+
+/* A slider or the Strength moved: what plays here isn't what Pod has any more. The volume to go back to is
+ * then the one what Pod has was heard at. */
+static void sound_changed(void) {
+    if (vs.applied) vs.vol.start = vs.vol.level;
+    vs.applied = vs.as_sent = 0, vs.dirty = 1;
+    chain_update();
+}
+
+/* Pod took the Apply */
+static void apply_taken(void) {
+    vs.applied = vs.as_sent;
+    vs.vol.start = vs.sent_level;
 }
 
 /* a row's slider, -1 none; the Calibration row is -2 */
@@ -159,6 +174,7 @@ static void press(void) {
     case A_APPLY:
         if (vs.apply.state == EQ_WAITING) break;
         if (!profile_text(&cal, vs.v, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't ask Q2 Pod");
+        else vs.as_sent = 1, vs.sent_level = vs.vol.level;
         save_changes();
         break;
     case A_SAVE:
@@ -168,7 +184,7 @@ static void press(void) {
             toast(card_full() ? "The card is full: free some space" : "Couldn't write to the card's EQ folder");
         break;
     case A_RESET:
-        memset(vs.v, 0, sizeof vs.v), vs.changed = 1, chain_update();
+        memset(vs.v, 0, sizeof vs.v), vs.changed = 1, sound_changed();
         toast("All sliders at 0"), let_go(); /* its own toast, when it can't save, is the one shown */
         break;
     }
@@ -185,10 +201,10 @@ static void input(const event_t *event) {
         if (vs.taken && k == -2) {
             int strength = cal.strength + steps * STRENGTH_STEP;
             strength = strength < 0 ? 0 : strength > 100 ? 100 : strength;
-            if (strength != cal.strength) cal.strength = strength, vs.cal_changed = 1, chain_update(), vs.dirty = 1;
+            if (strength != cal.strength) cal.strength = strength, vs.cal_changed = 1, sound_changed();
         } else if (vs.taken && k >= 0) {
             double value = slider_clamp(vs.v[k] + steps);
-            if (value != vs.v[k]) vs.v[k] = value, vs.changed = 1, chain_update(), vs.dirty = 1;
+            if (value != vs.v[k]) vs.v[k] = value, vs.changed = 1, sound_changed();
         } else
             select_row(vs.sel + steps);
     } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
@@ -261,7 +277,7 @@ static void applied(void) {
     prof_t prof;
     switch (eq_poll(&vs.apply)) {
     case EQ_OK:
-        vs.applied = 1;
+        apply_taken();
         profile_active(&prof);
         if (*vs.apply.backed_up)
             snprintf(message, sizeof message, "Applied %s\nOld EQ saved: EQ/%s", prof.name, vs.apply.backed_up);
@@ -310,8 +326,9 @@ int tuning_main(int argc, char **argv) {
         if (mono_ms() - last > IDLE_MS) LOG("tuning: idle, leaving"), run_quit = 1;
     }
     save_changes();
+    int waiting = vs.apply.state == EQ_WAITING;
     preview_stop(), eq_finish(&vs.apply);
-    if (vs.apply.state == EQ_OK) vs.applied = 1; /* answered as the run ended */
+    if (waiting && vs.apply.state == EQ_OK) apply_taken(); /* answered as the run ended */
     if (volume_too_high(vs.vol.start, vs.vol.level, vs.applied)) vol_back(&vs.vol, "tuning");
     free(vs.apply.text), free(vs.apply.pending);
     run_end("tuning");
