@@ -2647,8 +2647,10 @@ static void check_eq_keep(void) {
  * store.c and common.c too, so their renames are the ones cut. */
 #define CUT_EXIT 77
 static int cut_at, calls;
+static int rename_fails; /* a card that fails instead: this many renames from now, 1 the next, one doesn't happen */
 int rename(const char *a, const char *b) {
     if (cut_at && ++calls == cut_at) _exit(CUT_EXIT);
+    if (rename_fails && !--rename_fails) return errno = EIO, -1;
     return renameat(AT_FDCWD, a, AT_FDCWD, b);
 }
 
@@ -2825,6 +2827,20 @@ static void check_recover_cases(void) {
     CHECK(file_put(path2, "half", 4, 0));
     store_recover();
     CHECK(access(path2, F_OK) != 0 && calib_load(&d) && d.strength == NEW_STRENGTH);
+
+    /* a card that fails on a new one's way into place, its third rename: the one in use stays in use, and
+     * the next try goes through, Discard then bringing it back */
+    make_cal(&d, OLD_M, OLD_STRENGTH);
+    fresh_app(app, sizeof app);
+    CHECK(profile_new("Zero", made, sizeof made) == 1 && calib_save(&d, 1));
+    snprintf(path2, sizeof path2, "%s/profiles/Zero/calib.txt.next", app);
+    calib_t fresh, now;
+    make_cal(&fresh, NEW_M, NEW_STRENGTH);
+    rename_fails = 3; /* calib.txt.next.new to .next, calib.txt to .1, then this */
+    CHECK(!calib_save(&fresh, 1) && !rename_fails && !fresh.saved && !fresh.replaced);
+    CHECK(calib_load(&now) && now.strength == OLD_STRENGTH && access(path2, F_OK) != 0);
+    CHECK(calib_save(&fresh, 0) && calib_load(&now) && now.strength == NEW_STRENGTH);
+    CHECK(calib_discard(&fresh) && calib_load(&now) && now.strength == OLD_STRENGTH);
 
     /* nothing to recover: the calibration, its one before and profile.txt are unchanged */
     fresh_app(app, sizeof app);

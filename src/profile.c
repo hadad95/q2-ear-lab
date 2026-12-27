@@ -522,11 +522,14 @@ int calib_save(calib_t *c, int fresh) {
     int ok;
     if (fresh || !c->saved) {
         ok = file_put(next, text, n, 1);
-        if (ok && !rename(path, old)) c->replaced = 1;
+        int moved = ok && !rename(path, old);
+        if (moved) c->replaced = 1;
         ok = ok && !rename(next, path);
+        if (!ok && moved && !rename(old, path)) c->replaced = 0; /* the one in use stays in use */
+        /* with neither in place, the new one is left for store_recover to put there */
+        if (!ok && !access(path, F_OK)) unlink(next);
     } else
         ok = file_put(path, text, n, 1);
-    if (!ok) unlink(next);
     if (!ok) LOG("profile: can't write %s", path);
     c->have = ok || c->have;
     if (ok) c->saved = 1;
