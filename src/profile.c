@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.1 (src/store.c). */
-/* Tune your EQ's state on the card. Profiles, one per IEM, each a folder app_dir/profiles/<name>/
+/* Tuning's state on the card. Profiles, one per IEM, each a folder app_dir/profiles/<name>/
  * (its name is the profile's, so the card reads plainly in a reader) holding Tuning's slider values
  * in tuning.txt ("key=value" a line, dB), the calibration in calib.txt (its matches and strength;
  * the filters are fitted again when it is read) and the one before it in calib.txt.1;

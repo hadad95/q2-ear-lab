@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.1 (src/attune.h). */
-/* Q2 Pod's EQ, read and set for the page's Tune your EQ (q2-pod docs/internals.md, Q2 Shelf, Card
+/* Q2 Pod's EQ, read and set for the page's Tuning list (q2-pod docs/internals.md, Q2 Shelf, Card
  * apps, EQ). */
 #ifndef EQ_H
 #define EQ_H

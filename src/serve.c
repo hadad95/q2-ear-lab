@@ -233,9 +233,9 @@ static void hardest_page(rep_t *r, const char *key) {
     }
 }
 
+/* "menu": the app's first list */
 static void menu(rep_t *r) {
     static const char *logged; /* a missing word is logged once, not at every ask */
-    char name[PATH_N + 16];
     const char *miss = missing_cap();
     if (miss) {
         if (miss != logged) LOG("caps: no \"%s\": asking for a Q2 Pod update", miss);
@@ -244,6 +244,14 @@ static void menu(rep_t *r) {
         row(r, "list", "about", "About", "", "");
         return;
     }
+    row(r, "list", "tune", "Tuning", "Set the EQ to your ears and your IEMs", "");
+    row(r, "list", "training", "Training", "Learn to hear and name changes in tone", "");
+    row(r, "list", "about", "About", "", "");
+}
+
+/* "training": the modes, what they play, and their results and help */
+static void training(rep_t *r) {
+    char name[PATH_N + 16];
     material_t m;
     material_get(&m);
     row(r, "list", "material", "Sound source", material_name(&m, name, sizeof name), "");
@@ -255,19 +263,18 @@ static void menu(rep_t *r) {
     row(r, "screen", "fixit", FIXIT_TITLE, "A hidden peak or dip: undo it with your own EQ", "");
     row(r, "screen", "listen", "Hear a graph", "Hear how EQ curves sound, no score", "graph");
     row(r, "screen", "listen", "A/B check", "Switch between flat and a test EQ", "");
-    row(r, "list", "tune", "Tune your EQ", "Match it to your IEMs, shape the sound", "");
     const results_t *res = results();
     int runs = 0;
     for (int i = 0; i < res->n; ++i) runs += res->level[i].runs;
     snprintf(name, sizeof name, runs ? "%d run%s so far: scores and progress" : "Nothing yet", runs, runs == 1 ? "" : "s");
     row(r, "list", "results", "Results", name, "");
     row(r, "list", "howto", "How it works", "Getting started, and each mode", "");
-    row(r, "list", "about", "About", "", "");
 }
 
-/* "howto": the help's topics (help.h), each a screen */
-static void howto(rep_t *r) {
-    for (int i = 0; i < HELP_COUNT; ++i) row(r, "screen", "help", HELP[i].title, HELP[i].sub, HELP[i].key);
+/* "howto": the help's topics (help.h), each a screen: training's, or with "tuning" Tuning's */
+static void howto(rep_t *r, int tuning) {
+    for (int i = 0; i < HELP_COUNT; ++i)
+        if (HELP[i].tuning == tuning) row(r, "screen", "help", HELP[i].title, HELP[i].sub, HELP[i].key);
 }
 
 /* "peaks", "dips", "words": a mode's levels, each a run */
@@ -386,7 +393,7 @@ static void matdir(rep_t *r, const char *dir) {
     snprintf(r->msg, sizeof r->msg, "%.60s", name);
 }
 
-/* ---- Tune your EQ (Attune's page) ------------------------------------------------------------ */
+/* ---- Tuning (Attune's page) ------------------------------------------------------------------ */
 
 /* Pod's EQ as the page says it: asked again when the last answer is old, so the page shows what
  * plays now; "refresh" while an answer is awaited, so Q2 Pod asks again in 2 s. */
@@ -447,6 +454,7 @@ static void tune(rep_t *r) {
     row(r, "screen", "tuning", "Tuning", set ? sub : "Flat", "");
     row(r, "action", "apply", "Apply", cal.have ? "Send calibration and Tuning to Pod's EQ" : "Send Tuning to Pod's EQ", "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
+    row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
 }
 
 #define DELETE_MS 10000 /* a delete's second press within this */
@@ -631,8 +639,9 @@ static void about(rep_t *r) {
 }
 
 static void op_menu(rep_t *r, int args, char **a) { menu(r); }
+static void op_training(rep_t *r, int args, char **a) { training(r); }
 static void op_about(rep_t *r, int args, char **a) { about(r); }
-static void op_howto(rep_t *r, int args, char **a) { howto(r); }
+static void op_howto(rep_t *r, int args, char **a) { howto(r, args && !strcmp(a[0], "tuning")); }
 static void op_peaks(rep_t *r, int args, char **a) { levels(r, MODE_BAND, 1); }
 static void op_results(rep_t *r, int args, char **a) { results_page(r); }
 static void op_level(rep_t *r, int args, char **a) { level_page(r, a[0]); }
@@ -665,7 +674,7 @@ static const struct {
     void (*run)(rep_t *r, int args, char **a);
 } OPS[] = {
     { "menu", 0, 1, 0, op_menu },         { "about", 0, 0, 0, op_about },
-    { "howto", 0, 1, 1, op_howto },
+    { "training", 0, 1, 1, op_training }, { "howto", 0, 1, 1, op_howto },
     { "peaks", 0, 1, 1, op_peaks },       { "dips", 0, 1, 1, op_dips },
     { "words", 0, 1, 1, op_words },       { "material", 0, 1, 1, op_material },
     { "results", 0, 1, 1, op_results },   { "level", 1, 1, 1, op_level },

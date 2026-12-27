@@ -1,5 +1,5 @@
 /* Adapted from q2-attune v1.2.1 (src/attune.h). */
-/* What Tune your EQ keeps on the card (profile.c): a profile per IEM, its sliders and calibration;
+/* What Tuning keeps on the card (profile.c): a profile per IEM, its sliders and calibration;
  * the preview song; and the EQs applied. */
 #ifndef PROFILE_H
 #define PROFILE_H

@@ -92,8 +92,15 @@ static void check_menu(void) {
     CHECK(strstr(reply, "info\t\tNeeds a newer Q2 Pod\t") && !strstr(reply, "screen\tlisten"));
     put("q2-addon.caps", "screen audio2 volume player");
     ask("Q2SPOT/1\n5\tmenu\n");
-    CHECK(!strncmp(reply, "Q2SPOT/1\n5\tok\t\t\n", 16) && strstr(reply, "screen\tlisten\tA/B check\t") &&
-          strstr(reply, "list\tabout\tAbout\t") && !strstr(reply, "Needs a newer"));
+    CHECK(!strncmp(reply, "Q2SPOT/1\n5\tok\t\t\n", 16) && !strstr(reply, "Needs a newer"));
+    /* three rows, in this order */
+    const char *tu = strstr(reply, "\nlist\ttune\tTuning\t"), *tr = strstr(reply, "\nlist\ttraining\tTraining\t"),
+               *ab = strstr(reply, "\nlist\tabout\tAbout\t");
+    int lines = 0;
+    for (const char *s = reply; (s = strchr(s, '\n')); ++s) ++lines;
+    CHECK(tu && tr && ab && tu < tr && tr < ab && lines == 5); /* and the reply's own two */
+    ask("Q2SPOT/1\n6\ttraining\n");
+    CHECK(strstr(reply, "screen\tlisten\tA/B check\t") && !strstr(reply, "\tabout\t") && !strstr(reply, "\ttune\t"));
 }
 
 static void check_log(void) {
@@ -1446,7 +1453,7 @@ static void check_results(void) {
     CHECK(nh == 10 && sorted);
     /* the page */
     put("q2-addon.caps", "screen audio2 volume player pages");
-    ask("Q2SPOT/1\n40\tmenu\n");
+    ask("Q2SPOT/1\n40\ttraining\n");
     snprintf(want, sizeof want, "list\tresults\tResults\t%d runs so far: ", 4 * copies);
     CHECK(strstr(reply, want));
     ask("Q2SPOT/1\n41\tresults\n");
@@ -1459,7 +1466,7 @@ static void check_results(void) {
     CHECK(strstr(reply, "info\t\t") && strstr(reply, "%25 right in ")); /* % goes out as %25 */
     CHECK(!strncmp(ask("Q2SPOT/1\n44\tlevel\tnothing\n"), "Q2SPOT/1\n44\terror\t", 18));
     unlink(path);
-    ask("Q2SPOT/1\n45\tmenu\n");
+    ask("Q2SPOT/1\n45\ttraining\n");
     CHECK(strstr(reply, "list\tresults\tResults\tNothing yet\t"));
     ask("Q2SPOT/1\n46\tresults\n");
     CHECK(strstr(reply, "info\t\tNothing yet\t"));
@@ -1501,7 +1508,7 @@ static void check_rest(void) {
 
 static void check_page2(void) {
     put("q2-addon.caps", "screen audio2 volume player pages");
-    ask("Q2SPOT/1\n20\tmenu\n");
+    ask("Q2SPOT/1\n20\ttraining\n");
     CHECK(strstr(reply, "list\tmaterial\tSound source\t") && strstr(reply, "screen\ttrain\tPeak or dip?\t") &&
           strstr(reply, "\tpeakdip\t\n") && strstr(reply, "list\tpeaks\tFind the peak\t") &&
           strstr(reply, "screen\tfixit\t" FIXIT_TITLE "\t") && strstr(reply, "screen\tlisten\tHear a graph\t") &&
@@ -1637,11 +1644,13 @@ static void check_help(void) {
     CHECK(f && !strcmp(f, "intro\ndip\n")); /* each once */
     free(f);
     put("q2-addon.caps", "screen audio2 volume player pages");
-    ask("Q2SPOT/1\n50\tmenu\n");
+    ask("Q2SPOT/1\n50\ttraining\n");
     CHECK(strstr(reply, "list\thowto\tHow it works\t"));
     ask("Q2SPOT/1\n51\thowto\n");
     CHECK(strstr(reply, "screen\thelp\tGetting started\t") && strstr(reply, "\tintro\t") && strstr(reply, "\tfixit\t") &&
-          strstr(reply, "\tlisten\t"));
+          strstr(reply, "\tlisten\t") && !strstr(reply, "\tcalibrate\t") && !strstr(reply, "\ttuning\t"));
+    ask("Q2SPOT/1\n53\thowto\ttuning\n");
+    CHECK(strstr(reply, "\tcalibrate\t") && strstr(reply, "\ttuning\t") && !strstr(reply, "\tintro\t"));
     ask("Q2SPOT/1\n52\tabout\n");
     CHECK(strstr(reply, "info\t\tListening level\t"));
 }
@@ -1670,7 +1679,7 @@ static void check_words_sliders(void) {
     CHECK(WORDS == sizeof PAIR / sizeof *PAIR + 3);
 }
 
-/* ---- Tune your EQ (q2-attune v1.2.1's checks): Pod's EQ, the profiles, the page, power cuts --------
+/* ---- Tuning (q2-attune v1.2.1's checks): Pod's EQ, the profiles, the page, power cuts --------
  * Pod's side is played by writing its files. On a card of their own, tcard. */
 
 static void reset_eq(void) {
@@ -1697,7 +1706,7 @@ static void check_tune_page(void) {
     use_app(app, sizeof app, path, ".ear-lab");
     /* without the EQ word: the page as ever, the list says so, and Pod isn't asked */
     put("q2-addon.caps", "screen audio2 volume\n");
-    CHECK(strstr(ask("Q2SPOT/1\n1\tmenu\n"), "list\ttune\tTune your EQ\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\tmenu\n"), "list\ttune\tTuning\t"));
     CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tNeeds a newer Q2 Pod\t") && !strstr(reply, "calibrate"));
     CHECK(strstr(ask("Q2SPOT/1\n1\tapply\n"), "\tbad\t") && serve_eq.state == EQ_IDLE);
     /* the page itself neither asks Pod for its EQ nor makes a profile */

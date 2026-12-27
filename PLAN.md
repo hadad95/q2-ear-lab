@@ -4,7 +4,7 @@ A Q2 Pod card app that trains you to hear and name changes in frequency response
 
 It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: thresholds in dB, at a stated frequency resolution and percentage correct. The research basis is listed in the README and on the app's About page.
 
-Since 1.3.0 it also holds what was q2-attune, as **Tune your EQ** (see [below](#tune-your-eq)). Attune is retired, and this repo is where that code lives now.
+Since 2.0.0 it also holds what was q2-attune, as **Tuning** (see [below](#tuning)). Attune is retired, and this repo is where that code lives now.
 
 Repo `q2-ear-lab`, app id `ear-lab`, card folder `.ear-lab/`, binary `q2-ear-lab`.
 
@@ -36,7 +36,7 @@ Each design decision below points to one of these. Don't add claims the sources 
 Read before relying on any detail: Pod's `docs/librespot.md` (the card app API) and `docs/internals.md` (Card apps, Q2 Shelf / Card games). Also read the q2-attune repo: its DSP code, full-screen UI, input handling, `run` launcher and logging.
 
 - **Manifest `q2app`:** `name=Ear Lab`, `row=library`, `wifi=0`, `audio=2`, `player=1`, as Attune's. Training needs the sound to itself. With `audio=2` (internals, "A game that switches the sound") a run pauses Pod's player (`player=1`), then writes `game` to `/tmp/q2-ear-lab.audio`; Pod stops the queue keeping its place, and answers in the same file with the output device (`plughw:0,0`, `plug:bluealsa`, or `usb`) and, on Bluetooth or USB, the volume. At the end the run closes its PCM and writes `music`, and the queue comes back paused where it was; a crash or Return held gives it back the same way. (`audio=1` was the first choice, but it stops the player and leaves it stopped after the run.) Volume goes through `/tmp/q2-ear-lab.volume`; Pod holds it to the user's Maximum volume itself.
-- **Page:** the main list, served over Q2SPOT/1. Its `screen` rows start full-screen training runs. Input arrives as datagrams.
+- **Page:** lists served over Q2SPOT/1. The first has three rows, **Tuning**, **Training** (the modes, Sound source, Results and How it works) and **About**. `screen` rows start full-screen runs. Input arrives as datagrams.
 - **Decoding:** in the process, with the Q2's own FFmpeg 4.2 libraries (libavformat, libavcodec, libswresample), as Attune's `sound.c` does, resampled to stereo at 48 kHz: Attune's rate, and the rate BS.1770 specifies its K-weighting at. Phase 0 confirmed under qemu, against Pod 2.0.0's libraries (libavcodec 58.54.100), that FLAC (44.1 and 96 kHz), MP3, AAC, ALAC, Opus, Vorbis and WavPack files decode (`tests/q2_decoders.c`); APE and DSD decoders are present too. There is no libopus, only FFmpeg's own Opus decoder. Missing formats are skipped and logged, never shown as an error mid-session.
 - **Memory:** the excerpt is held as s16 (20 s of stereo at 48 kHz is 3.8 MB; float would be 7.7 MB) and converted a block at a time. The heap stays under 8 MB, as Attune's preview does, checked under qemu.
 - **Player state (`player=1`):** the "Last song played" source reads the path of the song that was playing (and its CUE bounds) from `/tmp/q2-player`, as Attune's `playing_song` does.
@@ -46,7 +46,7 @@ Shared with Attune: biquad filters (RBJ peak and shelf), the curve drawing, the 
 
 ## Program material
 
-- **Sources**, chosen on the page's Sound source row and kept in `.ear-lab/material.txt` until changed:
+- **Sources**, chosen on Training's Sound source row and kept in `.ear-lab/material.txt` until changed:
   - **Library:** random tracks from the whole card (the default), or from a folder the user picks in a folder browser ("Use this folder"). Hidden and system folders are left out. A saved folder that is gone or off the card falls back to the whole card.
   - **Last song played:** the song Pod's player has playing or paused, read before the run takes the sound.
   - **Pink noise:** the easiest material, offered for beginners. Made in the app, no file.
@@ -78,7 +78,7 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
    - The table: brighter/darker (Attune's tilt: shelves at 1 kHz, Q 0.5, the level split between them), more/less rumble (low shelf 60 Hz), fuller/thinner (120 Hz, Q 1), warmer/clearer (300 Hz, Q 1), more/less presence (2 kHz, Q 1), edgier/smoother (4 kHz, Q 1.4), sibilant/less sibilant (7 kHz, Q 3), more/less air (high shelf 10 kHz, Q 0.7); Ear Lab's own: boxy (a peak at 500 Hz, Q 1.4) and nasal (a peak at 1 kHz, Q 2).
    - Four levels, each a run with its words fixed: 4 words (brighter, darker, fuller, thinner), 8 opposites (those and warmer/clearer, more/less air), 9 boosts, and 8 cuts. The staircase moves the change's gain (a tilt's span) from 9 dB, between 1.5 and 12 dB.
    - Only words whose range the excerpt reveals are asked about (a peak's octave at least, a shelf's side of its frequency).
-5. **Spot and fix the EQ change.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported, to Tune your EQ either: the correction undoes a change the app made up, so it says nothing about the user's IEMs.
+5. **Spot and fix the EQ change.** A hidden peak or dip is applied. Correct it with your own filter: the wheel sweeps the frequency, Centre switches to gain, and the wheel then sets the gain. You're scored on the remaining error (the RMS of the combined response across the band), and each attempt goes in the history. Nothing is exported, to Tuning either: the correction undoes a change the app made up, so it says nothing about the user's IEMs.
    - The hidden change: a peak or dip of 6, 9 or 12 dB, Q 1.41, at a sixth-of-an-octave step from 63 Hz to 8 kHz that the excerpt reveals. The correction is a peak filter of the same Q, its frequency on the same grid (31 Hz to 16 kHz) and its gain in 0.5 dB steps up to ±12 dB, so a perfect fix is possible. B plays both, matched in loudness again after each change.
    - Centre steps through Frequency, Gain and Check; on Check, the wheel goes back to Frequency.
    - The score: the RMS of the combined response from 31 Hz to 16 kHz against the hidden change's own, as the share removed. "Fixed" means at most a quarter left (a sixth of an octave off, or 2 dB short, still counts; half an octave off doesn't). The end of a run shows the average share removed and how many were fixed. In the history: band and gain are the hidden change's; answer is the correction and the error left; correct is fixed.
@@ -95,9 +95,9 @@ A run fixes the number of choices, the Q and, for bands, the resolution; its sta
 
 After each answer, show whether it was right, the true answer, and the curve.
 
-## Tune your EQ
+## Tuning
 
-A list on the main page, moved in from q2-attune v1.2.1. It changes Pod's EQ, and only through **Apply**; training never does. It needs Pod's `eq` cap; without it, only this list says so, and training works as before.
+The first row of the main page, moved in from q2-attune v1.2.1. It changes Pod's EQ, and only through **Apply**; training never does. It needs Pod's `eq` cap; without it, only this list says so, and training works as before.
 
 - **Tuning** and **Calibrate** are runs like the others: the same start, end, volume and break-reminder count (`run_begin`, `run_end`), and the same sound output (`output.c`, with the A/B player and the preview player on top). Calibrate puts the volume back.
 - **Words and sliders share filters.** A Name the change word that has a slider uses that slider's filter, and a host check keeps it so.
@@ -110,7 +110,7 @@ A list on the main page, moved in from q2-attune v1.2.1. It changes Pod's EQ, an
 - **Per run:** the mode, the material, the threshold reached and the percentage correct at it. For example: "Peaks, octave bands: threshold +3.5 dB (70.7%)".
 - **Per band:** which bands are hardest for you, after enough trials (8 of a band or word), ranked by the share right.
 - **History:** progress over time per mode, shown as a simple chart.
-- **Where:** the page's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
+- **Where:** Training's Results row lists each level run, with its last and best; a level opens its Progress chart (a silent full-screen run, the music playing on), its Best, its Bands (or Words), hardest first, and its latest ten runs.
 - **Read back from the trials:** a run's threshold isn't stored. Its answers are replayed through its mode's staircase, which gives the run's own threshold, so `history.csv` stays the one record. Runs of Spot and fix the EQ change show the share of the error removed. The file is read a character at a time, so any size works (half a megabyte reads in 36 ms under qemu), and only again when it changed.
 - **Storage:** `/mnt/mmc/.ear-lab/history.csv`, one row per trial (run, time, mode, level, band, gain, Q, answer, correct, material; for Name the change, band and answer are words), so a user can analyse it on a computer. `run` is the run's start time, which groups a run's trials. Quoted as RFC 4180 CSV.
 - **No grades or trophies.** Harman's level scale ("level 8 = trained" in How to Listen) is not reproduced or claimed. Ear Lab's own levels are its own.

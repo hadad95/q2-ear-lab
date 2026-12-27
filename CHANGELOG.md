@@ -1,7 +1,8 @@
 # Changelog
 
-- **1.3.0**:
-  - Attune is now part of Ear Lab, as **Tune your EQ**: Calibrate, Tuning, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
+- **2.0.0**:
+  - Ear Lab opens on three rows: **Tuning**, **Training** and **About**. Everything it had before is under Training.
+  - Attune is now part of Ear Lab, as **Tuning**: Calibrate, the sliders, profiles, Apply and Save to EQ folder. Open Ear Lab once and it copies your Attune profiles, calibrations and preview song. Do that before you remove Attune, as removing it deletes them there.
   - EQs are saved as `Ear Lab - <profile>.txt`, and the EQ you had before Apply as `before_ear_lab.txt`.
   - Time in Calibrate and Tuning counts towards the break reminder.
   - The sound fades out fully when a run ends, and wired sound starts after a short silence: both are to remove a tick.

@@ -18,23 +18,23 @@ const help_t HELP[] = {
         "once your score settles." },
       { "Volume",
         "Use < and > for a comfortable level, like everyday listening, and keep it the same each time. "
-        "Your Q2's EQ is off while you train." } } },
+        "Your Q2's EQ is off while you train." } }, 0 },
     { "peakdip", "Peak or dip?", "Turned up or down", 1, {
       { "Peak or dip?",
         "Part of the sound in B is turned up or down. Did B gain something (a peak) or lose something "
-        "(a dip)?" } } },
+        "(a dip)?" } }, 0 },
     { "peak", "Find the peak", "Which range was turned up", 1, {
       { "Find the peak",
         "One range in B is turned up. Find which: low, mid or high, or the exact band at harder levels. "
-        "Listen for what stands out." } } },
+        "Listen for what stands out." } }, 0 },
     { "dip", "Find the dip", "Which range was turned down", 1, {
       { "Find the dip",
         "One range in B is turned down. Dips are harder to hear than peaks: listen for what's missing, "
-        "not what's added." } } },
+        "not what's added." } }, 0 },
     { "words", "Name the change", "Picking the word", 1, {
       { "Name the change",
         "B sounds different in a way one word describes: warmer, brighter, boxy\xe2\x80\xa6 Pick the word "
-        "that fits best." } } },
+        "that fits best." } }, 0 },
     { "fixit", FIXIT_TITLE, "Finding and undoing a hidden change", 2, {
       { FIXIT_TITLE,
         "B has a hidden peak or dip. Use your own EQ to undo it, until B sounds like A. Turn the wheel "
@@ -43,26 +43,26 @@ const help_t HELP[] = {
       { "Finding it: sweep",
         "B has too much of something? Set a 9 dB cut. Too little? A 9 dB boost. Then turn the "
         "frequency slowly until B sounds most like A, and fine-tune the gain. Turn fast to jump, "
-        "slowly for small steps." } } },
+        "slowly for small steps." } }, 0 },
     { "graph", "Hear a graph", "What EQ curves sound like", 1, {
       { "Hear a graph",
         "Turn the wheel to pick an EQ curve, then switch A and B to hear what that shape sounds like. "
-        "Practice only, no score." } } },
+        "Practice only, no score." } }, 0 },
     { "listen", "A/B check", "Flat against test EQs", 1, {
       { "A/B check",
         "Compare the music as it is with a few test EQs. The first, \"No change\", lets you check that "
-        "switching is silent and seamless." } } },
+        "switching is silent and seamless." } }, 0 },
     { "calibrate", "Calibrate", "Matching the EQ to your IEMs", 2, {
       { "Calibrate",
         "Your IEMs and ears make some treble bands louder than others. You hear two sounds: say if the "
         "second was louder, quieter or the same. It takes about 5 minutes." },
       { "What it changes",
         "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
-        "much of it is used. Nothing plays through it until you choose Apply." } } },
+        "much of it is used. Nothing plays through it until you choose Apply." } }, 1 },
     { "tuning", "Tuning", "Shaping the sound with sliders", 1, {
       { "Tuning",
         "Each slider changes one quality, such as Warmth or Air, while your preview song plays. EQ "
-        "preview switches it off to compare. Apply sends it to Pod's EQ, for all your music." } } },
+        "preview switches it off to compare. Apply sends it to Pod's EQ, for all your music." } }, 1 },
 };
 const int HELP_COUNT = sizeof HELP / sizeof *HELP;
 

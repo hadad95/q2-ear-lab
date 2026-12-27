@@ -17,6 +17,7 @@ typedef struct {
     const char *key, *title, *sub; /* sub: its row's line on the How it works list */
     int n;
     help_page_t page[HELP_PAGES];
+    int tuning; /* listed under Tuning, not Training */
 } help_t;
 
 extern const help_t HELP[];
