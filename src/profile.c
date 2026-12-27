@@ -212,24 +212,45 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t n) {
     return ok;
 }
 
+/* what a profile's folder holds, and the two endings of one half written */
+static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
+static const char *const ENDING[] = { "", ".new", ".next" };
+
+static int own_file(const char *file) {
+    for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i) {
+        size_t n = strlen(FILES[i]);
+        for (size_t k = 0; !strncmp(file, FILES[i], n) && k < sizeof ENDING / sizeof *ENDING; ++k)
+            if (!strcmp(file + n, ENDING[k])) return 1;
+    }
+    return 0;
+}
+
 int profile_delete(const char *name) {
-    static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
     prof_t l[PROFILES_MAX], cur;
     char path[PATH_N], keep[PROFILE_NAME + 8];
     int n = profile_list(l, PROFILES_MAX);
     if (n < 2 || !exists(name)) return 0; /* the last one stays */
     snprintf(keep, sizeof keep, "%s", name); /* name may be one of l's, or cur's */
     profile_active(&cur);
-    for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i) {
-        char tmp[PATH_N + 8];
-        prof_path(keep, FILES[i], path, sizeof path);
-        unlink(path);
-        snprintf(tmp, sizeof tmp, "%s.new", path), unlink(tmp);
-        snprintf(tmp, sizeof tmp, "%s.next", path), unlink(tmp);
-    }
     prof_path(keep, 0, path, sizeof path);
-    if (rmdir(path)) { /* something of the user's in it: left, and the profile with it */
+    DIR *d = opendir(path);
+    int others = !d;
+    for (struct dirent *de; d && !others && (de = readdir(d));)
+        others = strcmp(de->d_name, ".") && strcmp(de->d_name, "..") && !own_file(de->d_name);
+    if (d) closedir(d);
+    if (others) { /* something of the user's in it: left, and the whole profile with it */
         LOG("profile: %s not deleted: its folder holds other files", keep);
+        return 0;
+    }
+    for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i)
+        for (size_t k = 0; k < sizeof ENDING / sizeof *ENDING; ++k) {
+            char file[PATH_N + 8];
+            prof_path(keep, FILES[i], path, sizeof path);
+            snprintf(file, sizeof file, "%s%s", path, ENDING[k]), unlink(file);
+        }
+    prof_path(keep, 0, path, sizeof path);
+    if (rmdir(path)) {
+        LOG("profile: %s not deleted: can't remove its folder", keep);
         return 0;
     }
     if (!strcmp(cur.name, keep))

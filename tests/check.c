@@ -2264,7 +2264,18 @@ static void check_profiles(void) {
     CHECK(strstr(ask("Q2SPOT/1\n12\tpdel\t---\n"), "\terror\tThat profile is gone"));
     /* a folder with the user's own file in it isn't deleted, nor the file */
     snprintf(path, sizeof path, "%s/profiles/Default 2/notes.txt", app);
-    CHECK(file_put(path, "mine", 4, 0) && !profile_delete("Default 2") && !access(path, 0));
+    CHECK(file_put(path, "mine", 4, 0));
+    static const char *const KEPT[] = { "sliders.txt", "tuning.txt", "calib.txt", "calib.txt.1" };
+    char kept[PATH_N + 32];
+    for (int i = 0; i < 4; ++i) {
+        snprintf(kept, sizeof kept, "%s/profiles/Default 2/%s", app, KEPT[i]);
+        CHECK(file_put(kept, "x", 1, 0));
+    }
+    CHECK(!profile_delete("Default 2") && !access(path, 0));
+    for (int i = 0; i < 4; ++i) { /* nothing of the profile's gone either */
+        snprintf(kept, sizeof kept, "%s/profiles/Default 2/%s", app, KEPT[i]);
+        CHECK(!access(kept, 0));
+    }
     unlink(path);
     /* down to one: no Delete row, and the last one stays */
     CHECK(profile_delete("Default 2") && profile_delete("blessing 3 2") && profile_delete("Blessing 3") && !profile_delete("Default"));

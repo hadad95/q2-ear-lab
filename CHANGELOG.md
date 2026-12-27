@@ -12,6 +12,7 @@
   - The last song played: from an album in one file with a CUE sheet, the excerpt now stays in the track you played.
   - Fixed from Attune: leaving right after Apply could make the next Apply save Ear Lab's own EQ over the copy of yours.
   - Fixed from Attune: Apply now also keeps a copy of an EQ that has only a preamp or a balance, and no bands.
+  - Fixed from Attune: deleting a profile whose folder holds other files failed, but still erased its calibration and sliders.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
