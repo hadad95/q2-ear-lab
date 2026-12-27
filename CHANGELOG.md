@@ -33,6 +33,7 @@
   - Fixed from Attune: switching profiles on a full card says that it's full, not that the profile is gone.
   - On Bluetooth and USB, a volume you change during training now stays for the next clip, instead of going back to what it was.
   - The break reminder no longer counts a silent pause just before you leave a run as listening.
+  - Fixed from Attune: when you can't hear 10 kHz in Calibrate, the result now says that 12.5 kHz, which is only compared with it, isn't corrected either.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

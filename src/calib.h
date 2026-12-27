@@ -110,7 +110,7 @@ double session_diff(const session_t *s, int c);
 double session_progress(const session_t *s); /* 0 to 1 */
 /* The bands that couldn't be judged, bit i for CAL_FC[i]: not heard (a comparison of one answered
  * "quieter" every time, up to CAL_LOST: its result would be a boost of all the room there was),
- * or no difference heard in any comparison of it. */
+ * or no difference heard in any comparison of it, or compared only with bands not judged. */
 unsigned session_unheard(const session_t *s);
 /* The bands' matches against 1 kHz, from every comparison's result by weighted least squares
  * (cmp_diffs: CAL_CMPS results, a NAN left out); an unheard band's comparisons left out, its

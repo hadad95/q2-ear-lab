@@ -688,6 +688,18 @@ static void check_session(void) {
         session_solve(d, 0, got);
         CHECK(got[gone] > M[gone] + 4);
     }
+    /* 10 kHz not heard: 12.5 kHz, compared with nothing else, can't be judged either, and is said to be */
+    {
+        int k = 0, done = 0;
+        session_init(&s, 77);
+        while (!done && k++ < 600)
+            done = session_answer(&s, CAL_CMP[s.cur].test == 7 ? ANS_QUIETER : listener(&s, M, -1, 0));
+        for (int c = 0; c < CAL_CMPS; ++c) d[c] = session_diff(&s, c);
+        unsigned u = session_unheard(&s);
+        session_solve(d, u, got);
+        CHECK(done && u == (1u << 7 | 1u << 8) && got[7] == 0 && got[8] == 0);
+        for (int i = 0; i < 7; ++i) CHECK_QUIET(fabs(got[i] - M[i]) <= 1.5);
+    }
     /* the fit leaves it at 0 and its neighbours unpulled; saved and read back */
     {
         calib_t a = { .have = 1, .strength = 100, .unheard = 1u << 8 }, b = { .have = 1, .strength = 100 };

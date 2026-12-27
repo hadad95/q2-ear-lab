@@ -198,7 +198,15 @@ unsigned session_unheard(const session_t *s) {
         if (s->c[c].lost) lost |= 1u << CAL_CMP[c].test;
         if (!isnan(s->c[c].match)) judged |= 1u << CAL_CMP[c].test;
     }
-    return lost | (~judged & ((1u << CAL_BANDS) - 1));
+    unsigned unheard = lost | (~judged & ((1u << CAL_BANDS) - 1)), linked = 0;
+    /* a band whose every comparison is with one of those has nothing left to say how loud it is either:
+     * 12.5 kHz, compared with 10 kHz alone */
+    for (int c = 0; c < CAL_CMPS; ++c) {
+        int against = CAL_CMP[c].against;
+        unsigned both = 1u << CAL_CMP[c].test | (against < 0 ? 0 : 1u << against);
+        if (!isnan(s->c[c].match) && !(both & unheard)) linked |= both;
+    }
+    return unheard | (~linked & ((1u << CAL_BANDS) - 1));
 }
 
 void session_solve(const double *d, unsigned unheard, double m[CAL_BANDS]) {
