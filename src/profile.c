@@ -477,8 +477,13 @@ int calib_save(calib_t *c, int fresh) {
     /* a fresh one written whole first, and only then the one before moved to .1 (for comparing
      * and Discard): a full card leaves the calibration in use as it was. One not on the card yet
      * is a fresh one too, so the one in use is kept as .1 */
-    int ok = fresh || !c->saved ? file_put(next, text, n, 1) && (rename(path, old), !rename(next, path))
-                                : file_put(path, text, n, 1);
+    int ok;
+    if (fresh || !c->saved) {
+        ok = file_put(next, text, n, 1);
+        if (ok && !rename(path, old)) c->replaced = 1;
+        ok = ok && !rename(next, path);
+    } else
+        ok = file_put(path, text, n, 1);
     if (!ok) unlink(next);
     if (!ok) LOG("profile: can't write %s", path);
     c->have = ok || c->have;
@@ -490,7 +495,7 @@ int calib_reset(void) {
     char path[PATH_N], old[PATH_N + 4];
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
-    int ok = !rename(path, old); /* kept as the one before, as a session's Discard would find it */
+    int ok = !rename(path, old); /* kept, though nothing brings it back: Discard only undoes its own session */
     LOG("profile: calibration %s", ok ? "reset, kept as calib.txt.1" : "not reset: none");
     return ok;
 }
@@ -503,7 +508,7 @@ int calib_discard(const calib_t *c) {
     }
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
-    int ok = !rename(old, path) || !unlink(path);
+    int ok = (c->replaced && !rename(old, path)) || !unlink(path);
     LOG("profile: calibration discarded, %s", access(path, 0) ? "none kept" : "the one before back");
     return ok;
 }

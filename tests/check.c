@@ -1924,7 +1924,7 @@ static void check_calib_store(void) {
     unlink(inside), rmdir(next);
     CHECK(!strcmp(write_error(), "Couldn't write to the card")); /* this disk isn't full */
     /* discard: the one before back */
-    CHECK(calib_discard(&d) && calib_load(&d) && d.match[2] == -6 && !calib_load_prev(&e));
+    CHECK(calib_discard(&c) && calib_load(&d) && d.match[2] == -6 && !calib_load_prev(&e));
     /* not whole, or strength out of range */
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt", app);
     CHECK(file_put(path, "strength=55\nmatch2000=1\n", 24, 0) && !calib_load(&d));
@@ -1955,6 +1955,11 @@ static void check_calib_store(void) {
     CHECK(calib_load_prev(&e) && e.match[2] == -4);
     /* Discard: the one in use back, and calib.txt.1 gone */
     CHECK(calib_discard(&nw) && calib_load(&d) && d.strength == 50 && d.match[2] == -4 && !calib_load_prev(&e));
+    /* reset, then a new one discarded: none in use, not the one that was reset */
+    memset(&nw, 0, sizeof nw), memcpy(nw.match, M, sizeof M), nw.match[2] = 5, nw.have = 1, nw.strength = 50;
+    CHECK(calib_reset() && !calib_load(&d));
+    CHECK(calib_save(&nw, 1) && calib_load(&d) && d.match[2] == 5);
+    CHECK(calib_discard(&nw) && !calib_load(&d));
     unlink(cur), unlink(prev);
     /* the page: the Calibrate row says the date and strength; Apply sends both */
     memcpy(c.match, M, sizeof M), c.strength = 50;
