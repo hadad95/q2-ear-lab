@@ -19,6 +19,7 @@
   - Fixed from Attune: Sliders says so before you leave when the card couldn't save your changes; Reset all sliders hid it.
   - Fixed from Attune: answering, or opening the menu, while Calibrate replays the sounds no longer ticks.
   - Fixed from Attune: deleting a profile whose folder was named on a computer with a % in it asks first, as any other.
+  - Fixed from Attune: leaving Calibrate during a tone no longer plays the rest of it at your music's volume.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

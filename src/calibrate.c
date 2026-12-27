@@ -69,8 +69,9 @@ static void input(const event_t *e);
 
 static void sound_end(void) {
     if (!cs.sounding) return;
+    preview_stop(); /* first: a tone still playing would jump to the music's volume */
     vol_back(&cs.vol, "calibrate"); /* so the music doesn't come back at the level set for the tones */
-    preview_stop(), sound_give();
+    sound_give();
     cs.sounding = 0;
 }
 
