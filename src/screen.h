@@ -54,7 +54,7 @@ const char *text_fit(const char *s, int px, int w, char *out, int n);
 #include "dsp.h"
 /* The colours, from the theme's pop-ups (Q2_POPUP) when Q2 Pod gives them, else these: black,
  * white text, light greys (small grey text must stay readable on the Q2's screen), a blue accent. theme_init sets them; the rest are mixes of the background and text. */
-typedef struct { pix bg, text, dim, hint, grid, axis, sel, box, accent, on_accent, card, card_sel, card_accent, track, veil; } theme_t;
+typedef struct { pix bg, text, dim, accent, on_accent, card, card_sel, card_accent, track, veil; } theme_t;
 extern theme_t theme;
 void theme_init(void); /* from Q2_POPUP; logs what it took */
 void theme_set(pix bg, pix text, pix pick, pix pick_text); /* the rest mixed from these, readable */
@@ -62,44 +62,20 @@ double theme_contrast(pix a, pix b); /* WCAG's contrast ratio, 1 to 21 */
 #define BG (theme.bg)
 #define TEXT (theme.text)
 #define DIM (theme.dim)
-#define HINT (theme.hint) /* the footer: brighter than DIM, small as it is */
-#define GRID (theme.grid)
-#define AXIS (theme.axis)
-#define SEL (theme.sel)
-#define BOX (theme.box) /* a box over the screen, such as the volume's */
 #define ACCENT (theme.accent)
 #define ON_ACCENT (theme.on_accent) /* text and marks over ACCENT */
 #define CARD (theme.card)           /* a card, the selected one, and the accent on one (track: a bar's; veil: what a screen is greyed with under a box) */
 #define CARD_SEL (theme.card_sel)
 #define CARD_ACCENT (theme.card_accent)
 
-#define ROW_Y 124 /* the list: VISIBLE rows of ROW_H from here, then the hint line, which the
-                   * glass's corners leave room for only in the middle */
-#define ROW_H 28
-#define VISIBLE 6
-#define HINT_Y (ROW_Y + VISIBLE * ROW_H + 4)
-#define CURVE_Y 46
-#define CURVE_H 72
-
-void centred(int y, const char *s, int px, pix rgb, int w);
-/* The title, and under it sub (TEXT when bright, else DIM). */
-void header(const char *title, const char *sub, int bright);
-void footer(const char *hint);
 /* msg's words wrapped to lines w px wide at px (a \n breaks a line too), max at most; how many. */
 int wrap(const char *msg, int px, int w, char (*lines)[160], int max);
 /* A scroll box's up and down arrows, w wide, one over the other, centred on (cx, cy). */
 void spin_arrows(int cx, int cy, int w, pix c);
-/* A run's note (why nothing plays), wrapped to three lines from y. */
-void note_draw(int y, const char *msg);
 /* A message in a box over the middle, framed in the accent, wrapped to three lines; what is before a \n in bold. */
 void popup(const char *msg);
 /* The volume, 0-100, in a box over the middle, while it changes. */
 void volume_box(int level);
-/* p's response from 20 Hz to 20 kHz, +-12 dB, in the accent colour or grey; dots (n of them,
- * may be 0) marked at f[i], db[i]. */
-void curve(const preset_t *p, double rate, int grey, const double *f, const double *db, int n);
-/* Another response over the last curve's grid. */
-void curve_over(const preset_t *p, int grey);
 /* "+1.5 dB", "-2.0 dB" (a real minus), "0 dB" */
 void db_text(double v, char *out, size_t n);
 

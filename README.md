@@ -10,7 +10,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
   <tr>
     <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: the graph flat until the answer, A and B, and under them 2 kHz chosen with the wheel and where it is among the 10 bands"></td>
     <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: its curve on top, A and B, and under them Right, warmer, a peak at 300 Hz"></td>
-    <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: Gain being edited at -7.5 dB, your own filter at 1.26 kHz and its curve, Frequency, Gain and Check"></td>
+    <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: your own filter at 1.78 kHz on the graph, A and B, Gain being edited at -7.5 dB, Frequency and Check"></td>
     <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve on a card, A and B with B playing, and under them the curve's name with up and down arrows"></td>
   </tr>
   <tr>

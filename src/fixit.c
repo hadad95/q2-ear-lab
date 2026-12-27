@@ -47,13 +47,12 @@ static struct {
     char note[200], song_name[256], unsaved[160];
 } fs;
 
-static void draw(void);
-/* s shown now, while loading; and again once the run's state changes, so a note given just
- * before the state moves to nothing isn't drawn over by the screen it replaces */
-static void note(const char *s) {
-    snprintf(fs.note, sizeof fs.note, "%s", s);
-    draw();
-    fs.dirty = 1;
+static void note(const char *what) { load_page(FIXIT_TITLE, what); }
+
+/* why there is nothing to play, for draw */
+static void nothing(const char *why) {
+    snprintf(fs.note, sizeof fs.note, "%s", why);
+    fs.state = F_NOTHING, fs.dirty = 1;
 }
 
 /* The output failed, and again when Pod was asked for it: the run waits in its menu, to go on from there */
@@ -70,7 +69,7 @@ static int next_excerpt(void) {
     char why[200];
     if (fs.playing) play_stop(), fs.playing = 0;
     for (int tries = 0; tries < EXCERPT_TRIES && !run_quit; ++tries) {
-        if (!source_next(&fs.src, &run_quit, note, why, sizeof why)) return note(why), 0;
+        if (!source_next(&fs.src, &run_quit, note, why, sizeof why)) return nothing(why), 0;
         fs.nrev = 0;
         for (int k = FIX_HIDE_MIN; k <= FIX_HIDE_MAX; ++k) /* the octave about each step */
             if (band_revealed(fs.src.thirds, fix_hz(k) / sqrt(2), fix_hz(k) * sqrt(2))) fs.revealed[fs.nrev++] = k;
@@ -80,7 +79,7 @@ static int next_excerpt(void) {
         }
         LOG("fixit: skipped %s: too little of it is in the bands asked about", fs.src.ex.path);
     }
-    if (!run_quit) note("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) nothing("No excerpt has enough in these bands: try other music, or pink noise");
     return 0;
 }
 
@@ -110,7 +109,7 @@ static void new_trial(void) {
     if (fs.playing) play_side(fs.b);
     else if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
     else if (fs.tries) sound_lost(*play_error() ? play_error() : "The output didn't open");
-    else fs.state = F_NOTHING, note(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
+    else nothing(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
     if (fs.playing && break_due()) fs.rest = 1, play_pause(1);
     fs.dirty = 1;
 }
@@ -145,92 +144,91 @@ static void end_run(const char *how) {
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-static void pill(int x, int y, int w, int on, const char *s) {
-    fill(x, y, w, 24, on ? ACCENT : SEL);
-    text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
+/* As a training question's page: the graph, A and B, and under them the correction or what it did */
+enum { GRAPH_H = 92, SIDES_Y = 131, PART_Y = 172 };
+
+/* Frequency or Gain: outlined when chosen, and filled, with arrows, while the wheel sets it */
+static void field(int focus, const char *name, const char *value) {
+    enum { W = (WIDE - 6) / 2, H = 56 };
+    int x = focus == FOCUS_GAIN ? EDGE + WIDE - W : EDGE, on = fs.ctl.focus == focus, editing = on && fs.ctl.editing;
+    pix ink = editing ? ON_ACCENT : TEXT;
+    card(x, PART_Y, W, H, 14, on);
+    if (editing) round_rect((float)x, PART_Y, W, H, 14, ACCENT);
+    text_mid(x + 16, PART_Y + 17, LEFT, name, 14, ink);
+    text_mid(x + 16, PART_Y + 38, LEFT, value, 20 | BOLD, ink);
+    if (editing) spin_arrows(x + W - 22, PART_Y + H / 2, 14, ink);
 }
 
-/* a field: its name small over its value. The chosen one outlined in the accent; the one being
- * edited filled with it, with the scroll box's arrows at its right. Check, chosen, is filled: Centre
- * does it at once. */
-static void field(int x, int w, int on, int editing, const char *name, const char *value) {
-    int y = 160, h = 44, room = editing ? w - 18 : w, solid = editing || (on && !strcmp(value, "Check"));
-    fill(x, y, w, h, solid || on ? ACCENT : BOX);
-    if (on && !solid) fill(x + 2, y + 2, w - 4, h - 4, BOX);
-    text_at(x + (room - text_w(name, 14)) / 2, y + 3, name, 14, solid ? ON_ACCENT : HINT);
-    text_at(x + (room - text_w(value, 17)) / 2, y + 21, value, 17, solid ? ON_ACCENT : TEXT);
-    if (editing) spin_arrows(x + w - 13, y + h / 2, 10, ON_ACCENT);
+static void draw_adjust(const char *freq, const char *gain) {
+    field(FOCUS_FREQ, "Frequency", freq);
+    field(FOCUS_GAIN, "Gain", gain);
+    card(EDGE, PART_Y + 62, WIDE, 44, 14, fs.ctl.focus == FOCUS_CHECK);
+    text_mid(VIEW_W / 2, PART_Y + 84, MIDDLE, "Check", 18 | BOLD, TEXT);
+}
+
+static void draw_scored(const char *freq, const char *gain) {
+    char line[96], was_freq[24], was_gain[24];
+    double removed = 1 - fs.after / fs.before;
+    snprintf(line, sizeof line, removed >= 0 ? "%.0f%% removed" : "Worse than before", 100 * removed);
+    text_mid(VIEW_W / 2, PART_Y + 19, MIDDLE, line, 26 | BOLD, TEXT);
+    hz_text(fs.hidden.fc, was_freq, sizeof was_freq), db_text(fs.hidden.gain, was_gain, sizeof was_gain);
+    snprintf(line, sizeof line, "It was a %s at %s, %s", fs.hidden.gain > 0 ? "peak" : "dip", was_freq, was_gain);
+    text_mid(VIEW_W / 2, PART_Y + 49, MIDDLE, line, 16, TEXT);
+    snprintf(line, sizeof line, "You set %s, %s", freq, gain);
+    text_mid(VIEW_W / 2, PART_Y + 70, MIDDLE, line, 16, TEXT);
+    snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before, fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
+    text_mid(VIEW_W / 2, PART_Y + 92, MIDDLE, line, 14, TEXT);
+}
+
+static void draw_attempt(void) {
+    char line[320], fit[320], freq[24], gain[24];
+    int scored = fs.state == F_SCORED;
+    double hz = fix_hz(fs.ctl.k), db = fs.ctl.g;
+    preset_t mine = { 1, { { F_PK, hz, db, FIX_Q } } }, hidden = { 1, { fs.hidden } };
+    const char *aim = scored ? "Thick line: what's left" : "Make B sound like A";
+    page_title(FIXIT_TITLE, 0);
+    card(EDGE, CARDS_TOP, WIDE, GRAPH_H, 14, 0);
+    text_mid(VIEW_W - 32, 48, RIGHT, aim, 14, TEXT);
+    snprintf(line, sizeof line, "Try %d \xc2\xb7 %s", fs.tries + !scored, fs.song_name);
+    text_mid(32, 48, LEFT, text_fit(line, 14, WIDE - 32 - text_w(aim, 14) - 12, fit, sizeof fit), 14, TEXT);
+    /* the correction; or what is left with it, and thin behind it the hidden change */
+    graph(EDGE + 12, 58, WIDE - 24, 62, scored ? &fs.both : &mine, scored ? &hidden : 0, AB_RATE, 0, &hz, &db, !scored);
+    side_cards(SIDES_Y, 36, fs.b);
+    hz_text(hz, freq, sizeof freq), db_text(db, gain, sizeof gain);
+    if (scored) draw_scored(freq, gain);
+    else draw_adjust(freq, gain);
+    text_mid(VIEW_W / 2, 290, MIDDLE,
+             *fs.unsaved                     ? text_fit(fs.unsaved, 14, 300, line, sizeof line)
+             : scored                        ? "Centre: next \xc2\xb7 Play/Pause: A or B"
+             : fs.ctl.editing                ? "Wheel: set it \xc2\xb7 Centre: done"
+             : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Play/Pause: A or B"
+                                             : "Centre: change it \xc2\xb7 Play/Pause: A or B", 14, TEXT);
 }
 
 static void draw_result(void) {
-    char line[320];
-    header("Result", FIXIT_TITLE, 1);
+    char line[320], fit[320];
+    page_title(FIXIT_TITLE, 0);
     if (!fs.tries) {
-        centred(92, "No attempts", 28, TEXT, 320);
+        text_mid(VIEW_W / 2, 82, MIDDLE, "No tries", 31 | BOLD, TEXT);
     } else {
         snprintf(line, sizeof line, "%.0f%%", 100 * fs.removed / fs.tries);
-        centred(86, line, 34, TEXT, 320);
-        centred(136, "of the error removed, on average", 15, HINT, 330);
-        snprintf(line, sizeof line, "%d attempt%s \xc2\xb7 %d fixed (three quarters or more removed)", fs.tries,
-                 fs.tries == 1 ? "" : "s", fs.fixed);
-        centred(166, line, 15, DIM, 340);
+        text_mid(VIEW_W / 2, 82, MIDDLE, line, 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 114, MIDDLE, "of the change removed, on average", 15, TEXT);
+        snprintf(line, sizeof line, "%d %s \xc2\xb7 %d fixed", fs.tries, fs.tries == 1 ? "try" : "tries", fs.fixed);
+        text_mid(VIEW_W / 2, 150, MIDDLE, line, 15, TEXT);
+        text_mid(VIEW_W / 2, 169, MIDDLE, "Fixed: three quarters or more removed", 15, TEXT);
     }
     snprintf(line, sizeof line, "Played: %s", fs.song_name);
-    centred(214, line, 15, DIM, 330);
-    footer("Centre: run again \xc2\xb7 Return: leave");
+    text_mid(VIEW_W / 2, 188, MIDDLE, text_fit(line, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);
+    run_end_keys();
 }
 
 static void draw(void) {
-    char line[320], f[24], g[24];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    if (fs.state == F_RESULT) {
-        draw_result();
-    } else if (fs.state == F_NOTHING) {
-        header(FIXIT_TITLE, "", 0);
-        note_draw(150, fs.note);
-        footer("Return: leave");
-    } else if (fs.menu) {
-        menu_draw(FIXIT_TITLE, !fs.playing, fs.playing ? fs.song_name : fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
-    } else {
-        header(FIXIT_TITLE, fs.song_name, 0); /* the song where every run shows it */
-        double cf = fix_hz(fs.ctl.k), cg = fs.ctl.g;
-        if (fs.state == F_SCORED) { /* the hidden change grey, what's left of it in the accent */
-            preset_t hidden = { 1, { fs.hidden } };
-            curve(&hidden, AB_RATE, 1, 0, 0, 0);
-            curve_over(&fs.both, 0);
-        } else {
-            preset_t mine = { 1, { { F_PK, cf, cg, FIX_Q } } };
-            curve(&mine, AB_RATE, 0, &cf, &cg, 1);
-        }
-        pill(VIEW_W / 2 - 96, 126, 90, !fs.b, "A  Flat");
-        pill(VIEW_W / 2 + 6, 126, 90, fs.b, "B  EQ");
-        hz_text(cf, f, sizeof f), db_text(cg, g, sizeof g);
-        int w = 104, x0 = (VIEW_W - 3 * w - 8) / 2, adj = fs.state == F_ADJUST;
-        field(x0, w, adj && fs.ctl.focus == FOCUS_FREQ, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_FREQ, "Frequency", f);
-        field(x0 + w + 4, w, adj && fs.ctl.focus == FOCUS_GAIN, adj && fs.ctl.editing && fs.ctl.focus == FOCUS_GAIN, "Gain", g);
-        field(x0 + 2 * (w + 4), w, adj && fs.ctl.focus == FOCUS_CHECK, 0, fs.state == F_SCORED ? "Score" : "When it's right",
-              fs.state == F_SCORED ? "" : "Check");
-        if (fs.state == F_SCORED) {
-            double removed = 1 - fs.after / fs.before;
-            snprintf(line, sizeof line, removed >= 0 ? "%.0f%%" : "Worse", 100 * removed);
-            text_at(x0 + 2 * (w + 4) + (w - text_w(line, 17)) / 2, 181, line, 17, TEXT);
-            hz_text(fs.hidden.fc, f, sizeof f), db_text(fs.hidden.gain, g, sizeof g);
-            snprintf(line, sizeof line, "It was a %s at %s, %s", fs.hidden.gain > 0 ? "peak" : "dip", f, g);
-            centred(214, line, 15, TEXT, 340);
-            snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before,
-                     fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
-            if (*fs.unsaved) snprintf(line, sizeof line, "%s", fs.unsaved);
-            centred(238, line, 15, DIM, 330);
-        } else {
-            snprintf(line, sizeof line, "Attempt %d \xc2\xb7 make B sound like A", fs.tries + 1);
-            centred(238, line, 15, DIM, 330);
-        }
-        footer(fs.state == F_SCORED      ? "Centre: next \xc2\xb7 Play/Pause: A or B"
-               : fs.ctl.focus == FOCUS_CHECK   ? "Centre: check \xc2\xb7 Wheel: choose"
-               : !fs.ctl.editing               ? "Centre: change it \xc2\xb7 Wheel: choose"
-               : fs.ctl.focus == FOCUS_FREQ    ? "Wheel: frequency \xc2\xb7 Centre: done"
-                                           : "Wheel: gain \xc2\xb7 Centre: done");
-    }
+    if (fs.menu) menu_draw(FIXIT_TITLE, !fs.playing, fs.playing ? fs.song_name : fs.note, MENU_ROW, MENU, fs.msel, &fs.vol);
+    else if (fs.state == F_RESULT) draw_result();
+    else if (fs.state == F_NOTHING) fail_page(FIXIT_TITLE, "Can't play", fs.note);
+    else draw_attempt();
     if (fs.rest) break_draw();
     vol_draw(&fs.vol);
     screen_show();
@@ -261,8 +259,7 @@ static void menu_pick(void) {
                 else sound_lost(*play_error() ? play_error() : "The output didn't open");
             } else
                 new_trial();
-        } else
-            fs.state = F_NOTHING;
+        }
         fs.dirty = 1; /* the new song's name, or why there's none */
         break;
     case M_END: fs.menu = 0, end_run("ended"); break;
@@ -271,7 +268,9 @@ static void menu_pick(void) {
 
 static void centre(void) {
     if (fs.menu) return menu_pick();
-    if (fs.state == F_ADJUST) {
+    if (fs.state == F_NOTHING) {
+        run_quit = 1; /* Leave */
+    } else if (fs.state == F_ADJUST) {
         if (fix_ctl_centre(&fs.ctl)) check();
         fs.dirty = 1;
     } else if (fs.state == F_SCORED) {
@@ -326,7 +325,7 @@ int fixit_main(int argc, char **argv) {
     fs.vol.level = -1;
     source_init(&fs.src); /* before the sound is taken */
     if (!run_begin("fixit", argc, argv, &sound)) return 1;
-    if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
     else if (help_first("fixit") && next_excerpt()) run_start(), vol_init(&fs.vol);
     run_drain(&fs.vol);
     fs.dirty = 1;

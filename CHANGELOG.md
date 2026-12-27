@@ -101,6 +101,7 @@
   - A run that stops because every answer at the smallest change is right scores that change ("1.5 dB or less"), and one that stops at the biggest scores that. With no mistakes a run had no score, and Progress drew it at the worst end. Runs already in the history are scored again the same way.
   - Only what you can press or change is in a box on Ear Lab's own screens; text has none.
   - Progress has the new look, with the runs, the last score and the best under the chart.
+  - Spot and fix the EQ change has the new look, and after Check shows what you set beside what it was.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

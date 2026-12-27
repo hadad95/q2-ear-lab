@@ -11,8 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-theme_t theme = { 0x000000, 0xffffff, 0xbdbdbd, 0xdcdcdc, 0x262626, 0x4a4a4a, 0x2a2a2a, 0x161616,
-                  0x2670d2, 0xffffff, 0x2a2a2a, 0x3b3b3b, 0x2670d2, 0x4c4c4c, 0x141414 };
+theme_t theme = { 0x000000, 0xffffff, 0xbdbdbd, 0x2670d2, 0xffffff, 0x2a2a2a, 0x3b3b3b, 0x2670d2, 0x4c4c4c, 0x141414 };
 
 static pix mix(pix a, pix b, double t) { /* a toward b by t */
     pix o = 0;
@@ -56,14 +55,6 @@ static pix stand_out(pix pick, pix text, pix on) {
 
 void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     theme.bg = bg, theme.text = text;
-    /* the faint ones: lines and fills, no text on them but the selected row's */
-    theme.grid = mix(bg, text, 0.15), theme.axis = mix(bg, text, 0.30);
-    theme.sel = mix(bg, text, 0.16), theme.box = mix(bg, text, 0.09);
-    /* dim: status lines, the curve's and the chart's labels; hint: subtitles, footers, notes.
-     * WCAG's AAA (7:1) at least, and hint brighter still (10:1, as far as the text goes): the
-     * screen is small and held at arm's length, and AA's 4.5 read as barely there on the Q2 */
-    theme.dim = grey(bg, text, 0.7, 2, (pix[]){ bg, theme.sel }, (double[]){ 7, 7 });
-    theme.hint = grey(bg, text, 0.8, 3, (pix[]){ bg, theme.box, theme.sel }, (double[]){ 10, 10, 7 });
     /* the accent: the theme's pick, moved toward the text until it stands out from the
      * background (a pale accent on Light Mode's paper deepens, keeping its hue) */
     theme.accent = stand_out(pick, text, bg);
@@ -80,6 +71,9 @@ void theme_set(pix bg, pix text, pix pick, pix pick_text) {
     /* a card stands out from the background by its fill alone: black takes more of it than a grey does, and paper less */
     int light = theme_contrast(bg, 0) > theme_contrast(bg, 0xffffff);
     theme.card = mix(bg, text, light ? 0.06 : theme_contrast(bg, 0) < 1.1 ? 0.165 : 0.10);
+    /* dim: an answer not to be given yet, a curve that isn't heard. WCAG's AAA (7:1): the screen is small and held
+     * at arm's length, and AA's 4.5 read as barely there on the Q2 */
+    theme.dim = grey(bg, text, 0.7, 2, (pix[]){ bg, theme.card }, (double[]){ 7, 7 });
     theme.card_accent = stand_out(theme.accent, text, theme.card);
     theme.track = mix(theme.card, text, 0.16);
     theme.veil = mix(bg, text, light ? 0.5 : 0.08);

@@ -1707,12 +1707,10 @@ static void check_theme_case(const char *what, const char *env) {
     theme_t was = theme;
     setenv("Q2_POPUP", env, 1);
     theme_init();
-    int ok = theme_contrast(TEXT, BG) >= 7 && theme_contrast(TEXT, SEL) >= 7 && theme_contrast(TEXT, BOX) >= 7 &&
-             theme_contrast(HINT, BG) >= fmin(10, theme_contrast(TEXT, BG)) && theme_contrast(HINT, BOX) >= 7 &&
-             theme_contrast(HINT, SEL) >= 7 && theme_contrast(DIM, BG) >= 7 && theme_contrast(DIM, SEL) >= 7 &&
+    int ok = theme_contrast(TEXT, BG) >= 7 && theme_contrast(DIM, BG) >= 7 &&
              theme_contrast(ACCENT, BG) >= 3 && theme_contrast(CARD_ACCENT, CARD) >= 3 &&
              theme_contrast(TEXT, CARD) >= 7 && theme_contrast(TEXT, CARD_SEL) >= 7 && theme_contrast(TEXT, theme.track) >= 4.5 &&
-             theme_contrast(DIM, CARD) >= 4.5 && CARD != BG && CARD_SEL != CARD &&
+             theme_contrast(DIM, CARD) >= 7 && CARD != BG && CARD_SEL != CARD &&
              theme_contrast(ON_ACCENT, ACCENT) >= 4.5;
     if (!ok) fprintf(stderr, "theme %s (%s) unreadable\n", what, env);
     CHECK_QUIET(ok);

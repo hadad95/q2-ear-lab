@@ -113,6 +113,12 @@ void vol_draw(const vol_t *vol) {
     if (vol->level >= 0 && mono_ms() < vol->until) volume_box(vol->level);
 }
 
+void run_end_keys(void) {
+    enum { W = (WIDE - 6) / 2 };
+    key_card(EDGE, 244, W, 48, "Run again", "Centre", TEXT);
+    key_card(EDGE + WIDE - W, 244, W, 48, "Leave", "Return", TEXT);
+}
+
 void menu_draw(const char *title, int lost, const char *what, const char *const *rows, int count, int sel, const vol_t *vol) {
     enum { ROW = 44, STEP = ROW + 6 };
     char fit[300];

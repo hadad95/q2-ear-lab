@@ -30,6 +30,7 @@ int vol_boxed(const vol_t *vol);           /* the box is up, or just went: draw 
 void vol_draw(const vol_t *vol);
 /* A training run's menu, over the whole screen. what: the song, or why there is no sound when lost */
 void menu_draw(const char *title, int lost, const char *what, const char *const *rows, int count, int sel, const vol_t *vol);
+void run_end_keys(void); /* a result's: Centre runs again, Return leaves */
 /* The excerpt played again, on side b, after its output was lost: 0, with why, when it can't be. */
 int play_again(const short *lr, int loop, const ab_cfg_t *cfg, int b, vol_t *vol, char *why, size_t room);
 

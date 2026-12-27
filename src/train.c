@@ -354,8 +354,7 @@ static void draw_result(void) {
     }
     snprintf(line, sizeof line, "Played: %s", ts.song_name);
     text_mid(VIEW_W / 2, y + 19, MIDDLE, text_fit(line, 15, WIDE - 32, played, sizeof played), 15, TEXT);
-    key_card(EDGE, 244, (WIDE - 6) / 2, 48, "Run again", "Centre", TEXT);
-    key_card(EDGE + WIDE - (WIDE - 6) / 2, 244, (WIDE - 6) / 2, 48, "Leave", "Return", TEXT);
+    run_end_keys();
 }
 
 static void draw(void) {

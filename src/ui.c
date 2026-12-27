@@ -1,28 +1,12 @@
 /* Adapted from q2-attune v1.2.0 (src/ui.c). */
-/* What the full-screen runs draw alike (screen.h): the header, the curve, list rows and the
- * footer, over the screen's 375 x 320 view and within the glass's rounded corners. */
+/* What the full screens draw alike (screen.h): cards, graphs, bars, pages of text and boxes, over the
+ * screen's 375 x 320 view and within the glass's rounded corners. */
 #include "screen.h"
 #include "earlab.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define CURVE_DB 12.0 /* the curve's top and bottom, or as many times that as it takes (curve) */
-static double top_db = CURVE_DB, curve_rate = 48000; /* the last curve's, which curve_over follows */
-
-void centred(int y, const char *s, int px, pix rgb, int w) {
-    char fit[300];
-    text_fit(s, px, w, fit, sizeof fit);
-    text_at((VIEW_W - text_w(fit, px)) / 2, y, fit, px, rgb);
-}
-
-void header(const char *title, const char *sub, int bright) {
-    centred(4, title, 18, TEXT, 200);
-    if (sub && *sub) centred(26, sub, 15, bright ? TEXT : HINT, 270);
-}
-
-void footer(const char *hint) { centred(HINT_Y, hint, 15, HINT, 290); }
 
 int wrap(const char *msg, int px, int w, char (*lines)[160], int max) {
     int n = 0;
@@ -50,68 +34,6 @@ void spin_arrows(int cx, int cy, int w, pix c) {
     for (int r = 0; r < w / 2; ++r) {
         fill(cx - r, cy - 4 - w / 2 + r, 2 * r + 1, 1, c);    /* up, its point at the top */
         fill(cx - (w / 2 - 1 - r), cy + 4 + r, 2 * (w / 2 - 1 - r) + 1, 1, c); /* down */
-    }
-}
-
-void note_draw(int y, const char *msg) {
-    char lines[3][160];
-    int n = wrap(msg, 15, 320, lines, 3);
-    for (int i = 0; i < n; ++i) centred(y + i * 22, lines[i], 15, HINT, 330);
-}
-
-static int db_y(double db) {
-    if (fabs(db) < 1e-3) db = 0; /* 0 dB is half a pixel: a rounding error would flip a flat line between two rows */
-    db = fmax(-top_db, fmin(top_db, db));
-    return CURVE_Y + (int)lround((top_db - db) / (2 * top_db) * (CURVE_H - 1));
-}
-
-#define CX0 34
-#define CX1 (VIEW_W - 34)
-static int f_x(double f) { return CX0 + (int)lround(log10(f / 20) / 3 * (CX1 - CX0 - 1)); }
-
-/* past half the rate there is no sound: the line goes on level from there */
-static void curve_points(const preset_t *p, double *hz, double *db) {
-    for (int x = 0; x < CX1 - CX0; ++x) hz[x] = fmin(20 * pow(1000, (double)x / (CX1 - CX0 - 1)), curve_rate / 2);
-    preset_response(p, curve_rate, hz, db, CX1 - CX0);
-}
-
-void curve(const preset_t *p, double rate, int grey, const double *f, const double *db, int n) {
-    static const double F[] = { 100, 1000, 10000 };
-    static const char *const L[] = { "100", "1k", "10k" };
-    const int w = CX1 - CX0;
-    double fx[CX1 - CX0], rx[CX1 - CX0], peak = 0;
-    curve_rate = rate, curve_points(p, fx, rx);
-    for (int i = 0; i < w; ++i) peak = fmax(peak, fabs(rx[i]));
-    for (int i = 0; i < n; ++i) peak = fmax(peak, fabs(db[i]));
-    top_db = CURVE_DB * fmax(1, ceil(peak / CURVE_DB - 0.01));
-    for (int k = -2; k <= 2; ++k) fill(CX0, db_y(k * top_db / 2), w, 1, k ? GRID : AXIS);
-    if (top_db > CURVE_DB) { /* another scale than usual is said */
-        char scale[24];
-        snprintf(scale, sizeof scale, "\xc2\xb1%.0f dB", top_db);
-        text_at(CX0 + 3, CURVE_Y + CURVE_H - 16, scale, 14, DIM);
-    }
-    for (int i = 0; i < 3; ++i) {
-        int x = f_x(F[i]);
-        fill(x, CURVE_Y, 1, CURVE_H, GRID);
-        text_at(x + 3, CURVE_Y + CURVE_H - 16, L[i], 14, DIM);
-    }
-    curve_over(p, grey);
-    for (int i = 0; i < n; ++i) fill(f_x(f[i]) - 2, db_y(db[i]) - 2, 5, 5, TEXT);
-}
-
-void curve_over(const preset_t *p, int grey) {
-    pix line = grey ? DIM : ACCENT;
-    int zero = db_y(0), prev = -1;
-    double fx[CX1 - CX0], rx[CX1 - CX0];
-    curve_points(p, fx, rx);
-    for (int x = CX0; x < CX1; ++x) {
-        int y = db_y(rx[x - CX0]);
-        if (!grey) /* a faint fill from the line to 0 dB */
-            for (int k = y < zero ? y : zero; k <= (y < zero ? zero : y); ++k) blend_px(x, k, ACCENT, 48);
-        int a = prev < 0 ? y : prev, lo = a < y ? a : y, hi = a < y ? y : a;
-        fill(x, lo, 1, hi - lo + 1, line);
-        fill(x, y + 1, 1, 1, line); /* two pixels thick */
-        prev = y;
     }
 }
 
