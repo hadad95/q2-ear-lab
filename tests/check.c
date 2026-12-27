@@ -3224,6 +3224,23 @@ static void check_import(void) {
     CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "My IEMs") && all_brought(app));
     reset_eq();
 
+    /* one that can't be read: not taken for an Attune without profiles, which would keep them out for good.
+     * The page says so, and offers to go on without them */
+    attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
+    char profs[PATH_N + 16];
+    snprintf(profs, sizeof profs, "%s/profiles", from);
+    CHECK(!chmod(profs, 0));
+    if (access(profs, R_OK)) {
+        CHECK(attune_import() < 0 && !there(app, "profiles") && !there(app, ".attune-import"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Your Attune profiles aren't here yet\tCouldn't read them from the card\t"));
+        CHECK(strstr(reply, "action\tfresh\t") && strstr(ask("Q2SPOT/1\n1\tapply\n"), "\terror\tCouldn't read"));
+        CHECK(!chmod(profs, 0755) && strstr(ask("Q2SPOT/1\n1\tfresh\n"), "\tok\t") && all_brought(app)); /* readable after all */
+        attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
+        CHECK(!chmod(profs, 0) && strstr(ask("Q2SPOT/1\n1\tfresh\n"), "\tok\t"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "list\tprofiles\tProfile\tDefault\t") && there(app, "profiles/Default"));
+    }
+    CHECK(!chmod(profs, 0755));
+
     /* the EQ Attune applied last can differ from the sliders it saved, so it is the user's at the first Apply */
     attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
     char saved[32];

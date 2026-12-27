@@ -416,6 +416,14 @@ static const char *eq_line(rep_t *r, char *out, size_t room) {
     return out;
 }
 
+static const char *import_error(int brought) { return brought < 0 ? "Couldn't read them from the card" : write_error(); }
+
+/* "fresh": Tuning without Attune's profiles, when they can't be read */
+static void fresh(rep_t *r) {
+    prof_t made;
+    if (attune_import() < 0 && !profile_active(&made)) fail(r, "error", write_error());
+}
+
 /* "tune": Pod's EQ, the profile and what makes its EQ. Pod is asked for its EQ here alone, not for the
  * page it is on. */
 static void tune(rep_t *r) {
@@ -425,9 +433,11 @@ static void tune(rep_t *r) {
         row(r, "info", "", "Needs a newer Q2 Pod", "Update to Q2 Pod 2.0.0 or later", "");
         return;
     }
-    if (!attune_import()) { /* no profile is made meanwhile: one would keep Attune's out */
-        row(r, "info", "", "Your Attune profiles aren't here yet", write_error(), "");
+    int brought = attune_import();
+    if (brought != 1) { /* no profile is made meanwhile: one would keep Attune's out */
+        row(r, "info", "", "Your Attune profiles aren't here yet", import_error(brought), "");
         row(r, "list", "tune", "Try again", "Copies them from Attune, which keeps its own", "");
+        if (brought < 0) row(r, "action", "fresh", "Go on without them", "Starts with an empty profile", "");
         return;
     }
     if (!run_held()) kept = old_sliders_save(); /* an import that came through only now */
@@ -677,6 +687,7 @@ static void op_uncal(rep_t *r, int args, char **args_in) {
     if (done > 0) snprintf(r->msg, sizeof r->msg, "Calibration reset. Apply to update Pod's EQ");
     else fail(r, "error", done ? write_error() : "There's no calibration");
 }
+static void op_fresh(rep_t *r, int args, char **args_in) { fresh(r); }
 static void op_profiles(rep_t *r, int args, char **args_in) { profiles(r); }
 static void op_use(rep_t *r, int args, char **args_in) { use(r, args_in[0]); }
 static void op_pren(rep_t *r, int args, char **args_in) { pren(r, args_in[0], args_in[1]); }
@@ -700,6 +711,7 @@ static const struct {
     { "mat", 1, 1, 1, op_mat },           { "folders", 0, 2, 1, folders },
     { "matdir", 1, 1, 1, op_matdir },     { "tune", 0, 1, 1, op_tune },
     { "song", 0, 2, 2, op_song },         { "pick", 1, 1, 2, op_pick },
+    { "fresh", 0, 0, 1, op_fresh },
     { "uncal", 0, 0, 2, op_uncal },       { "profiles", 0, 1, 2, op_profiles },
     { "use", 1, 1, 2, op_use },           { "pnew", 0, 1, 2, pnew },
     { "pren", 2, 2, 2, op_pren },         { "pdel", 1, 1, 2, op_pdel },
@@ -709,7 +721,8 @@ static const struct {
 static void handle(rep_t *r, const char *op, int args, char **a) {
     for (size_t i = 0; i < sizeof OPS / sizeof *OPS; ++i) {
         if (strcmp(op, OPS[i].op)) continue;
-        if (OPS[i].caps == 2 && has_cap("eq") && !attune_import()) return fail(r, "error", write_error());
+        int brought = OPS[i].caps == 2 && has_cap("eq") ? attune_import() : 1;
+        if (brought != 1) return fail(r, "error", import_error(brought));
         if (args >= OPS[i].min && args <= OPS[i].max && (!OPS[i].caps || !missing_cap()) &&
             (OPS[i].caps < 2 || has_cap("eq")))
             return OPS[i].run(r, args, a);

@@ -67,14 +67,21 @@ static int card_sync(void) {
     return ok;
 }
 
-/* The profiles in Attune's folder from into gather: how many, -1 when the card can't take them. */
+/* The profiles in Attune's folder from into gather: how many, -1 when the card can't take them, -2 when
+ * they can't be read. */
 static int gather_profiles(const char *from, const char *gather) {
     char profiles[PATH_N], src[DIR_N], dst[DIR_N];
     int count = 0, ok = 1, files = 0;
     if (mkdir(gather, 0755) && errno != EEXIST) return -1;
     snprintf(profiles, sizeof profiles, "%.480s/profiles", from);
     DIR *folder = opendir(profiles);
-    for (struct dirent *de; folder && ok && (de = readdir(folder));) {
+    if (!folder && errno != ENOENT) return LOG("import: can't read %s", profiles), -2;
+    for (struct dirent *de; folder && ok; ) {
+        errno = 0;
+        if (!(de = readdir(folder))) {
+            if (errno) return LOG("import: can't read %s", profiles), closedir(folder), -2;
+            break;
+        }
         /* hidden: only a rename of Attune's cut short, for store_recover to finish */
         if (de->d_name[0] == '.' && strncmp(de->d_name, ".renaming", 9)) continue;
         snprintf(src, sizeof src, "%s/%s", profiles, de->d_name);
@@ -106,9 +113,9 @@ int attune_import(void) {
         int ok = count > 0 && copy(from, app_dir, ACTIVE_FILE, 0) && copy(from, app_dir, PREVIEW_FILE, 0) &&
                  card_sync() && !rename(gather, profiles);
         if (!ok) {
-            LOG("import: Attune's profiles not brought: %s", write_error());
+            LOG("import: Attune's profiles not brought: %s", count == -2 ? "can't read them" : write_error());
             gather_clear(gather, 0);
-            return 0;
+            return count == -2 ? -1 : 0;
         }
         card_sync();
         LOG("import: %d profile%s brought from %s", count, count == 1 ? "" : "s", from);

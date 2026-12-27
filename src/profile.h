@@ -43,8 +43,8 @@ int profile_delete(const char *name);
 void store_recover(void);
 /* import.c: Attune's profiles and preview song copied from its folder on the card, as long
  * as Ear Lab has no profiles folder. To be called before anything here that makes one (profile_active).
- * 1 when there is nothing (more) to bring, 0 when the card couldn't take it: nothing is brought then,
- * and the next call tries again. */
+ * 1 when there is nothing (more) to bring, 0 when the card couldn't take it, -1 when it couldn't be read:
+ * nothing is brought then, and the next call tries again. */
 int attune_import(void);
 
 void tuning_load(double values[SLIDERS]);            /* all 0 when there is no file */
