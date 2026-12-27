@@ -35,7 +35,9 @@ int profile_clean_name(const char *in, char *out, size_t n);
  * name. */
 int profile_new(const char *name, char *made, size_t n);
 int profile_rename(const char *old, const char *name, char *made, size_t n); /* 1; 0 can't; -2 empty */
-int profile_delete(const char *name); /* not the last one; another in use if it was */
+/* Not the last one; another in use if it was. 1; 0 when it stays whole, as its folder holds something of the
+ * user's (a Mac's hidden files aren't); -1 when the card can't be written. */
+int profile_delete(const char *name);
 /* After a power cut: a profile folder left mid-rename is put back under its name, and a
  * calib.txt.next left by a save is finished or removed. Logs each. Not while a run is up (run_held), which may be saving. */
 void store_recover(void);

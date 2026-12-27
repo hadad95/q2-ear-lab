@@ -527,7 +527,9 @@ static void pdel(rep_t *r, const char *name) {
         return;
     }
     del_armed[0] = 0;
-    if (!profile_delete(name)) return fail(r, "error", "Couldn't delete it: its folder has other files");
+    int deleted = profile_delete(name);
+    if (!deleted) return fail(r, "error", "Couldn't delete it: its folder has other files");
+    if (deleted < 0) return fail(r, "error", write_error());
     snprintf(r->msg, sizeof r->msg, "Deleted %.50s", name);
 }
 

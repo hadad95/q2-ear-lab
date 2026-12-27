@@ -2226,7 +2226,7 @@ static void check_profiles(void) {
           (tuning_load(v), v[SLIDERS - 1] == 2 && v[1] == 0));
     /* a name from outside that isn't a profile's, nor any path: refused */
     CHECK(!profile_use("Nope") && !profile_use("") && !profile_use("../..") && !profile_use(".") && !profile_use("Default/.."));
-    CHECK(!profile_delete("../..") && profile_rename("..", "x", 0, 0) == 0 && profile_active(&p) && !strcmp(p.name, "Default"));
+    CHECK(profile_delete("../..") == 0 && profile_rename("..", "x", 0, 0) == 0 && profile_active(&p) && !strcmp(p.name, "Default"));
     CHECK(strstr(ask("Q2SPOT/1\n1\tuse\t../..\n"), "\terror\tThat profile is gone"));
     /* rename: the folder moves, the one in use follows; unique against the others, not itself */
     CHECK(profile_rename("Profile 4", "Default", made, sizeof made) == 1 && !strcmp(made, "Default 2"));
@@ -2334,6 +2334,18 @@ static void check_profiles(void) {
         CHECK(!access(kept, 0));
     }
     unlink(path);
+    /* nor one with a folder in it, whatever its name, even one of ours */
+    snprintf(path, sizeof path, "%s/profiles/Default 2/._mine", app);
+    CHECK(!mkdir(path, 0755) && !profile_delete("Default 2") && !access(kept, 0) && !rmdir(path));
+    /* what a power cut leaves of a calibration's save, and a Mac's hidden files, don't keep it */
+    static const char *const LEFT[] = { "calib.txt.next.new", "calib.txt.new", "sliders.txt.new", ".DS_Store", "._.DS_Store", "._calib.txt" };
+    CHECK(profile_new("Left", made, sizeof made) == 1);
+    for (int i = 0; i < 6; ++i) {
+        snprintf(kept, sizeof kept, "%s/profiles/Left/%s", app, LEFT[i]);
+        CHECK(file_put(kept, "x", 1, 0));
+    }
+    snprintf(path, sizeof path, "%s/profiles/Left", app);
+    CHECK(profile_delete("Left") && access(path, 0) && profile_use("Default"));
     /* a folder named on a computer, with a % in it: every toast that names it is one Q2 Pod can read */
     snprintf(path, sizeof path, "%s/profiles/100%% Bass", app);
     CHECK(!mkdir(path, 0755) && profile_use("100% Bass"));
@@ -2805,6 +2817,14 @@ static void check_recover_cases(void) {
     CHECK(file_put(path2, "junk\n", 5, 0));
     store_recover();
     CHECK(access(path2, F_OK) != 0 && access(path, F_OK) != 0);
+
+    /* a save cut while calib.txt.next itself was written: nothing of it stays */
+    fresh_app(app, sizeof app);
+    CHECK(profile_new("Zero", made, sizeof made) == 1 && calib_save(&c, 1));
+    snprintf(path2, sizeof path2, "%s/profiles/Zero/calib.txt.next.new", app);
+    CHECK(file_put(path2, "half", 4, 0));
+    store_recover();
+    CHECK(access(path2, F_OK) != 0 && calib_load(&d) && d.strength == NEW_STRENGTH);
 
     /* nothing to recover: the calibration, its one before and profile.txt are unchanged */
     fresh_app(app, sizeof app);

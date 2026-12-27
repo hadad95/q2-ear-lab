@@ -212,11 +212,13 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t n) {
     return ok;
 }
 
-/* what a profile's folder holds, and the two endings of one half written */
+/* what a profile's folder holds, and the endings of one half written */
 static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
-static const char *const ENDING[] = { "", ".new", ".next" };
+static const char *const ENDING[] = { "", ".new", ".next", ".next.new" };
 
+/* a file that goes with its profile: Ear Lab's own, or one a Mac leaves in each folder it opens */
 static int own_file(const char *file) {
+    if (!strcmp(file, ".DS_Store") || !strncmp(file, "._", 2)) return 1;
     for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i) {
         size_t n = strlen(FILES[i]);
         for (size_t k = 0; !strncmp(file, FILES[i], n) && k < sizeof ENDING / sizeof *ENDING; ++k)
@@ -233,25 +235,25 @@ int profile_delete(const char *name) {
     snprintf(keep, sizeof keep, "%s", name); /* name may be one of l's, or cur's */
     profile_active(&cur);
     prof_path(keep, 0, path, sizeof path);
-    DIR *d = opendir(path);
-    int others = !d;
-    for (struct dirent *de; d && !others && (de = readdir(d));)
-        others = strcmp(de->d_name, ".") && strcmp(de->d_name, "..") && !own_file(de->d_name);
-    if (d) closedir(d);
+    DIR *folder = opendir(path);
+    if (!folder) return -1;
+    int others = 0, failed = 0;
+    for (struct dirent *entry; !others && (entry = readdir(folder));) {
+        struct stat st;
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+        others = !own_file(entry->d_name) || fstatat(dirfd(folder), entry->d_name, &st, 0) || !S_ISREG(st.st_mode);
+    }
+    rewinddir(folder);
+    for (struct dirent *entry; !others && !failed && (entry = readdir(folder));)
+        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..")) failed = unlinkat(dirfd(folder), entry->d_name, 0);
+    closedir(folder);
     if (others) { /* something of the user's in it: left, and the whole profile with it */
         LOG("profile: %s not deleted: its folder holds other files", keep);
         return 0;
     }
-    for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i)
-        for (size_t k = 0; k < sizeof ENDING / sizeof *ENDING; ++k) {
-            char file[PATH_N + 8];
-            prof_path(keep, FILES[i], path, sizeof path);
-            snprintf(file, sizeof file, "%s%s", path, ENDING[k]), unlink(file);
-        }
-    prof_path(keep, 0, path, sizeof path);
-    if (rmdir(path)) {
-        LOG("profile: %s not deleted: can't remove its folder", keep);
-        return 0;
+    if (failed || rmdir(path)) {
+        LOG("profile: %s not deleted: can't write", keep);
+        return -1;
     }
     if (!strcmp(cur.name, keep))
         for (int i = 0; i < n; ++i)
@@ -599,6 +601,8 @@ static void recover_calibs(void) {
         char next[PATH_N], path[PATH_N];
         struct stat st;
         calib_t c;
+        prof_path(l[i].name, CALIB_FILE ".next.new", next, sizeof next);
+        if (!unlink(next)) LOG("profile: %s: calib.txt.next.new removed, half written", l[i].name);
         prof_path(l[i].name, CALIB_FILE ".next", next, sizeof next);
         prof_path(l[i].name, CALIB_FILE, path, sizeof path);
         if (stat(next, &st) || !S_ISREG(st.st_mode)) continue;
