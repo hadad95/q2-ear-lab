@@ -566,6 +566,15 @@ static int calib_keep_old(void) {
 int calib_load(calib_t *cal) { return calib_read(cal, CALIB_FILE); }
 int calib_load_prev(calib_t *cal) { return calib_read(cal, CALIB_FILE ".1"); }
 
+int calib_writable(void) {
+    char path[PATH_N];
+    file_path(CALIB_FILE ".next.new", path, sizeof path); /* as a save cut short leaves it, should this be */
+    FILE *file = fopen(path, "we");
+    int ok = file && fputs("1\n", file) >= 0;
+    if (file && fclose(file)) ok = 0;
+    return !unlink(path) && ok;
+}
+
 int calib_save(calib_t *cal, int fresh) {
     char path[PATH_N], old[PATH_N + 4], next[PATH_N + 8], text[1024];
     file_path(CALIB_FILE, path, sizeof path);

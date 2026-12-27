@@ -72,6 +72,7 @@ int calib_load_of(const char *name, calib_t *cal);
 /* Written. fresh: a new session's, dated now, the one before moved to calib.txt.1; so is one not
  * on the card yet (cal->saved 0), which keeps the one in use as calib.txt.1. cal->saved is 1 once written. */
 int calib_save(calib_t *cal, int fresh);
+int calib_writable(void); /* 1 when the card takes a file where the calibration goes: tried */
 /* calib.txt.1 back as calib.txt, or none. One never saved (cal->saved 0) leaves calib.txt as it is. 0 when
  * the card refuses, the files as they were. */
 int calib_discard(const calib_t *cal);

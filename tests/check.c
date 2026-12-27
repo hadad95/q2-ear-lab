@@ -1987,6 +1987,10 @@ static void check_calib_store(void) {
     CHECK(!calib_save(&f, 1) && calib_load(&d) && d.strength == 30 && d.match[2] == -4 && calib_load_prev(&e) && e.match[2] == -6);
     unlink(inside), rmdir(next);
     CHECK(!strcmp(write_error(), "Couldn't write to the card")); /* this disk isn't full */
+    /* tried without leaving anything */
+    CHECK(calib_writable() && calib_load(&d));
+    snprintf(path, sizeof path, "%.400s/profiles/Default/calib.txt.next.new", app);
+    CHECK(access(path, F_OK) && !mkdir(path, 0755) && !calib_writable() && !rmdir(path));
     /* discard: the one before back */
     CHECK(calib_discard(&c) && calib_load(&d) && d.match[2] == -6 && !calib_load_prev(&e));
     /* not whole, or strength out of range */

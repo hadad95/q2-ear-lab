@@ -7,16 +7,15 @@
  * same. Each comparison starts clearly louder or quieter and closes in from both sides, its match
  * the middle of where "louder" and "quieter" stop (calib.c), the comparisons interleaved: each
  * band against its neighbour, and a few against 1 kHz. Return opens a menu to resume, start over
- * or leave. At the end the sound goes back (the music paused where it was), the bands' matches
- * are solved from every comparison, fitted and saved, and the result shows with its Strength,
- * compared with the calibration before, and can be applied to Pod's EQ from there. */
+ * or leave. At the end the bands' matches are solved from every comparison, fitted and saved, and the
+ * result shows with its Strength, compared with the calibration before, and can be applied to Pod's EQ
+ * from there. The sound goes back as it closes, the music paused where it was. */
 #include "calib.h"
 #include "earlab.h"
 #include "eq.h"
 #include "preview.h"
 #include "profile.h"
 #include "run.h"
-#include "sound.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,7 +46,7 @@ static struct {
     long long asked;
     long long auto_at;     /* when the next comparison plays by itself; 0 none */
     calib_t res, prev;
-    int have_prev;
+    int have_prev, was_reset; /* was_reset: none in use, though there was one */
     eq_t apply;            /* the result's Apply to Pod's EQ */
     int sent, on_pod;      /* the strengths in the Apply out, and in the one Pod took last; -1 none, or unknown */
     int maybe_on_pod;      /* an Apply of this calibration reached Pod, or may have */
@@ -71,11 +70,12 @@ static const char *unsaved_msg(void) {
 
 static void input(const event_t *event);
 
+/* No more tones. Pod gets the sound back as the run ends (run_end), not before: from then on < and > are its
+ * player's, and one more press of the last answer would skip a track. */
 static void sound_end(void) {
     if (!cs.sounding) return;
     preview_stop(); /* first: a tone still playing would jump to the music's volume */
     vol_back(&cs.vol, "calibrate"); /* so the music doesn't come back at the level set for the tones */
-    sound_give();
     cs.sounding = 0;
 }
 
@@ -125,11 +125,13 @@ static void session_begin(void) {
 }
 
 static void finish(void) {
-    sound_end(); /* the sound back to Pod, its music paused */
+    sound_end();
     memset(&cs.res, 0, sizeof cs.res);
     cs.have_prev = calib_load(&cs.prev);
     cs.res.have = 1;
-    cs.res.strength = cs.have_prev ? cs.prev.strength : 50;
+    cs.res.strength = cs.have_prev && cs.prev.strength ? cs.prev.strength : 50; /* 0%: a new one would do nothing */
+    calib_t reset;
+    cs.was_reset = !cs.have_prev && calib_load_prev(&reset);
     double diffs[CAL_CMPS];
     for (int pair = 0; pair < CAL_CMPS; ++pair) {
         const edges_t *edges = &cs.s.c[pair];
@@ -186,7 +188,7 @@ static void draw_intro(void) {
     };
     char forwho[PROFILE_NAME + 16];
     snprintf(forwho, sizeof forwho, "For %s", cs.profile.name);
-    header("Calibrate", cs.sounding ? forwho : cs.note, 0);
+    header("Calibrate", forwho, 0);
     para(48, WHAT, 3, 16, TEXT);
     para(118, HOW, 3, 16, HINT);
     if (cs.sounding) {
@@ -238,18 +240,18 @@ static void draw_result(void) {
     if (left == CAL_BANDS)
         snprintf(sub, sizeof sub, "No differences heard: nothing to correct");
     else if (left > 3)
-        snprintf(sub, sizeof sub, "%d bands couldn't be judged: left as they are", left);
-    else if (left) { /* "12.5 kHz couldn't be judged: left as it is"; with more, their names */
+        snprintf(sub, sizeof sub, "%d bands not judged: left as they are", left);
+    else if (left) { /* "12.5 kHz not judged: left as it is"; with more, their names */
         size_t len = 0;
         for (int i = 0; i < CAL_BANDS; ++i)
             if (cs.res.unheard >> i & 1)
                 len += (size_t)snprintf(sub + len, sizeof sub - len, "%s%.*s", len ? ", " : "",
                                       (int)strcspn(CAL_NAME[i], " "), CAL_NAME[i]);
-        snprintf(sub + len, sizeof sub - len, " kHz couldn't be judged: left as %s", left > 1 ? "they are" : "it is");
+        snprintf(sub + len, sizeof sub - len, " kHz not judged: left as %s", left > 1 ? "they are" : "it is");
     } else if (cs.have_prev)
         snprintf(sub, sizeof sub, "Within %.1f dB of the calibration before", calib_diff(&cs.res, &cs.prev));
     else
-        snprintf(sub, sizeof sub, "Your first calibration");
+        snprintf(sub, sizeof sub, "%s", cs.was_reset ? "No calibration was in use" : "Your first calibration");
     header("Calibrated", sub, 0);
     calib_bands(&cs.res, cs.res.strength, &preset, 0);
     for (int i = 0; i < CAL_BANDS; ++i) hz[i] = CAL_FC[i], db[i] = cs.res.corr[i] * cs.res.strength / 100;
@@ -277,7 +279,7 @@ static void draw(void) {
     case ST_TEST: draw_test(); break;
     case ST_MENU: draw_menu(); break;
     case ST_RESULT: draw_result(); break;
-    default: header("Calibrate", cs.note, 1); footer("Return: leave");
+    default: header("Calibrate", 0, 0), note_draw(150, cs.note), footer("Return: leave");
     }
     vol_draw(&cs.vol);
     if (cs.toast[0]) popup(cs.toast);
@@ -337,13 +339,14 @@ static void apply(void) {
 
 static void answer(int ans) {
     static const char *const SAID[] = { "quieter", "same", "louder" };
+    if (cs.auto_at) return; /* the last answer pressed twice: the next comparison is about to play */
     if (!cs.heard) return toast(playing() ? "Wait for the test sound" : "Press Play/Pause to hear them first");
     int pair = cs.s.cur;
     double level = cs.s.c[pair].level;
     int done = session_answer(&cs.s, ans);
     LOG("calibrate: %s against %s at %g dB: %s", CAL_NAME[CAL_CMP[pair].test],
         CAL_CMP[pair].against < 0 ? "1 kHz" : CAL_NAME[CAL_CMP[pair].against], level, SAID[ans]);
-    cs.heard = 0, cs.kind = 0;
+    cs.heard = 0, cs.kind = 0, tones.quiet = 1; /* one played again goes on no longer */
     if (done) finish();
     else cs.auto_at = mono_ms() + AUTO_MS;
     cs.dirty = 1;
@@ -357,9 +360,9 @@ static void centre(void) {
             play(T_REF);
             break;
         }
-        if (card_full()) { /* five minutes of answers that couldn't be saved: not started */
-            toast("The card is full: free some space first");
-            LOG("calibrate: not started: the card is full");
+        if (card_full() || !calib_writable()) { /* five minutes of answers that couldn't be saved: not started */
+            toast(card_full() ? "The card is full: free some space first" : "Couldn't write to the card: the result couldn't be saved");
+            LOG("calibrate: not started: %s", write_error());
             break;
         }
         fill(0, 0, VIEW_W, VIEW_H, BG), header("Calibrate", "Preparing\xe2\x80\xa6", 0), screen_show();
@@ -367,6 +370,7 @@ static void centre(void) {
             snprintf(cs.note, sizeof cs.note, "Out of memory"), cs.st = ST_FAIL, sound_end();
             break;
         }
+        run_drain(&cs.vol); /* pressed while it was preparing */
         session_begin();
         break;
     case ST_TEST:

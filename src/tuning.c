@@ -271,6 +271,7 @@ static void preview_begin(void) {
     draw();
     if (!preview_start(song.path, song.at)) {
         snprintf(vs.note, sizeof vs.note, "No preview: %s", *preview_error() ? preview_error() : "it couldn't start");
+        toast(vs.note); /* whole: the line under the title can be too short for what to do about it */
         preview_stop();
         return;
     }
