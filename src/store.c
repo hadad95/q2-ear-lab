@@ -109,9 +109,10 @@ int on_card(const char *path, char *out) {
     return !strncmp(out, rr, n) && (out[n] == 0 || out[n] == '/');
 }
 
-int playing_song(char *path, size_t n, char *title, size_t tn) {
+int playing_song(char *path, size_t n, char *title, size_t tn, place_t *at) {
     char f[PATH_N], *s;
     int on = 0;
+    double sec = 0, cs = 0, ce = 0;
     *path = *title = 0;
     snprintf(f, sizeof f, "%s/q2-player", tmp_dir);
     if (!(s = file_get(f, 0))) return 0;
@@ -121,8 +122,15 @@ int playing_song(char *path, size_t n, char *title, size_t tn) {
         if (!strcmp(l, "status=playing") || !strcmp(l, "status=paused")) on = 1;
         else if (!strncmp(l, "path=", 5)) snprintf(path, n, "%s", l + 5);
         else if (!strncmp(l, "title=", 6)) snprintf(title, tn, "%s", l + 6);
+        else if (!strncmp(l, "sec=", 4)) sec = atof(l + 4);
+        else if (!strncmp(l, "cuestart=", 9)) cs = atof(l + 9) / 1000;
+        else if (!strncmp(l, "cueend=", 7)) ce = atof(l + 7) / 1000;
     }
     free(s);
+    /* sec counts from the track's start, a CUE track's too; cuestart and cueend (ms) place the
+     * track in its file */
+    cs = cs > 0 ? cs : 0;
+    if (at) *at = (place_t){ cs, ce > cs ? ce : 0, cs + (sec > 0 ? sec : 0) };
     char real[PATH_MAX];
     return on && *path && on_card(path, real) && song_file(path);
 }

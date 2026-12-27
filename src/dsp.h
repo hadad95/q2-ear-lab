@@ -1,8 +1,11 @@
-/* Adapted from q2-attune v1.2.0 (src/dsp.h). */
+/* Adapted from q2-attune v1.2.1 (src/dsp.h). */
 /* The filters: bands as biquads, computed as Q2 Pod computes them (q2-pod patch/peq.c, the RBJ
- * cookbook), their response for the curves, and the chain the B side plays through. */
+ * cookbook), their response for the curves, and the chain a player runs them through; and Tuning's
+ * sliders as bands, and bands as Equalizer APO text for Q2 Pod's EQ, so what Tuning plays is what
+ * Apply plays. */
 #ifndef DSP_H
 #define DSP_H
+#include <stddef.h>
 
 enum { F_PK, F_LSC, F_HSC };
 typedef struct {
@@ -10,7 +13,7 @@ typedef struct {
     double fc, gain, q;    /* Hz, dB, Q */
 } band_t;
 
-#define BANDS_MAX 8 /* a trial's change: a band or two (a tilt is a shelf pair) */
+#define BANDS_MAX 20 /* a calibration's filters and every slider's (Q2 Pod takes 30); a trial's change is one or two */
 typedef struct {
     int n;
     band_t b[BANDS_MAX];
@@ -27,6 +30,35 @@ coeff_t band_coeff(const band_t *b, double rate);
 double preset_db(const preset_t *p, double f, double rate);
 /* preset_db at each of n frequencies into db, the coefficients worked out once: for a sweep. */
 void preset_response(const preset_t *p, double rate, const double *f, double *db, int n);
+
+/* Q2 Pod's Auto preamp for the preset at rate, dB (<= 0): minus the largest response peak over
+ * its sweep (q2-pod peq_auto: 1024 log-spaced points from 1 Hz to Nyquist, and the centres),
+ * never a boost, at most -60. */
+double preset_auto_preamp(const preset_t *p, double rate);
+/* The preset as Equalizer APO text, one "Filter N: ON PK Fc <Hz> Hz Gain <dB> dB Q <q>" a band,
+ * no Preamp line (Auto). An empty preset gets one OFF band, so the text is never without a
+ * filter. Its length, or 0 when it doesn't fit in n. */
+size_t preset_text(const preset_t *p, char *out, size_t n);
+
+/* ---- Tuning's sliders: starting values, to be tuned by ear, in this one table ------------ */
+
+#define SLIDERS 8
+typedef struct {
+    const char *key;   /* in the card's tuning file */
+    const char *name;  /* on screen */
+    double min, max;   /* dB, the slider's ends */
+    int type;          /* the band it moves (Tilt: the HSC; its LSC takes the opposite gain) */
+    double fc, q;
+} slider_t;
+extern const slider_t SLIDER[SLIDERS];
+enum { S_TILT }; /* the one slider that moves two bands */
+#define SLIDER_STEP 0.5
+
+/* Tuning's bands appended to p. A slider at 0 dB adds none, unless keep: the preview's
+ * chain keeps every band in its place, so a slider crossing 0 dB keeps its band's memory. */
+void tuning_bands(const double v[SLIDERS], preset_t *p, int keep);
+/* v clamped to slider i's range and its 0.5 dB steps. */
+double slider_clamp(int i, double v);
 
 /* ---- The chain: float, stereo, a block at a time ------------------------------------------ */
 

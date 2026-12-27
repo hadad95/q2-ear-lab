@@ -27,7 +27,8 @@ static void put(excerpt_t *e, int want, const float *x, int n) {
         }
 }
 
-int excerpt_load(const char *path, unsigned *seed, excerpt_t *e, volatile sig_atomic_t *stop, char *why, size_t wn) {
+int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, excerpt_t *e, volatile sig_atomic_t *stop,
+                 char *why, size_t wn) {
     AVFormatContext *ic = 0;
     AVCodecContext *dc = 0;
     SwrContext *swr = 0;
@@ -59,6 +60,7 @@ int excerpt_load(const char *path, unsigned *seed, excerpt_t *e, volatile sig_at
     double tb = av_q2d(st->time_base);
     e->song_s = ic->duration != AV_NOPTS_VALUE ? (double)ic->duration / AV_TIME_BASE
                 : st->duration != AV_NOPTS_VALUE ? (double)st->duration * tb : 0;
+    e->song_s = (to_s > from_s && to_s < e->song_s ? to_s : e->song_s) - from_s; /* the track's own */
     if (e->song_s < EXCERPT_MIN_SONG_S) {
         snprintf(why, wn, "too short (%.0f s)", e->song_s);
         goto done;
@@ -66,6 +68,7 @@ int excerpt_load(const char *path, unsigned *seed, excerpt_t *e, volatile sig_at
     /* a random place in the middle half, clear of the intro and the fade */
     double lo = e->song_s * 0.25, hi = e->song_s * 0.75 - EXCERPT_S;
     e->start_s = hi > lo ? lo + (hi - lo) * (rand_next(seed) % 1000) / 1000.0 : (e->song_s - EXCERPT_S) / 2;
+    e->start_s += from_s;
     if (!(e->lr = malloc(sizeof(short) * 2 * (size_t)want))) {
         snprintf(why, wn, "no memory");
         goto done;

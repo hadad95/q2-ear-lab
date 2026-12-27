@@ -9,6 +9,7 @@
 #include "earlab.h"
 #include "excerpt.h"
 #include "loud.h"
+#include "output.h"
 #include "sound.h"
 #include "source.h"
 #include "history.h"
@@ -58,8 +59,8 @@ static int play(const char *out, const excerpt_t *e, int loop, const ab_cfg_t *c
     }
     *lufs = n > 3 * AB_RATE ? loudness(pcm + 2 * AB_RATE, (int)n - 2 * AB_RATE, AB_RATE, 0).lufs : LOUD_SILENT;
     printf("     %s: %zu frames, %.2f LUFS, %d silent blocks, %u clipped, heap %.1f MB\n", b ? "B" : "A", n, *lufs, silent,
-           play_clips(), *heap_mb);
-    return n > 3 * AB_RATE && !silent && !play_clips() ? 0 : -1;
+           out_clips(), *heap_mb);
+    return n > 3 * AB_RATE && !silent && !out_clips() ? 0 : -1;
 }
 
 static void note_none(const char *s) { (void)s; }
@@ -72,7 +73,7 @@ int main(int argc, char **argv) {
     char why[96];
     unsigned seed = 1;
     volatile sig_atomic_t stop = 0;
-    if (!excerpt_load(argv[2], &seed, &e, &stop, why, sizeof why)) return printf("FAIL %s: %s\n", argv[2], why), 1;
+    if (!excerpt_load(argv[2], 0, 0, &seed, &e, &stop, why, sizeof why)) return printf("FAIL %s: %s\n", argv[2], why), 1;
     int ok = e.frames == (int)(EXCERPT_S * AB_RATE) && e.start_s >= e.song_s * 0.25 &&
              e.start_s + EXCERPT_S <= e.song_s * 0.75;
     printf("%s excerpt: %d frames from %.1f s of %.1f s\n", ok ? "ok  " : "FAIL", e.frames, e.start_s, e.song_s);
@@ -87,6 +88,19 @@ int main(int argc, char **argv) {
     printf("%s A/B: +12 dB at 1 kHz, gains A %.2f dB, B %.2f dB: out A %.2f LUFS, B %.2f LUFS\n", ok ? "ok  " : "FAIL",
            m.a_db, m.b_db, la, lb);
     excerpt_free(&e);
+
+    /* a CUE track, 8 to 58 s of the file: the excerpt from its own middle half; one too short: none */
+    int cue = 1;
+    for (int k = 0; k < 6; ++k) {
+        cue &= excerpt_load(argv[2], 8, 58, &seed, &e, &stop, why, sizeof why) && e.song_s == 50 && e.start_s >= 20.5 &&
+               e.start_s + EXCERPT_S <= 45.5 && e.frames == (int)(EXCERPT_S * AB_RATE);
+        excerpt_free(&e);
+    }
+    cue &= excerpt_load(argv[2], 25, 0, &seed, &e, &stop, why, sizeof why) && fabs(e.song_s - 35) < 0.1 && e.start_s > 25;
+    excerpt_free(&e);
+    cue &= !excerpt_load(argv[2], 10, 30, &seed, &e, &stop, why, sizeof why) && strstr(why, "too short");
+    printf("%s excerpt of a CUE track\n", cue ? "ok  " : "FAIL");
+    ok &= cue;
 
     /* the source, from the folder SONG is in, as a folder and as the whole card */
     char real[PATH_MAX];

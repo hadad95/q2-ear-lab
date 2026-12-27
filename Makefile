@@ -12,8 +12,8 @@ LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.
 # what the host checks build too; then what needs the Q2's screen, ALSA or FFmpeg
 SRC = src/common.c src/log.c src/store.c src/serve.c src/dsp.c src/loud.c src/ab.c src/handover.c src/theme.c \
       src/stair.c src/bands.c src/modes.c src/words.c src/fix.c src/results.c src/rest.c src/material.c src/history.c src/help.c \
-      src/pcmwrite.c
-Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/chart.c src/helpview.c src/ui.c src/screen.c src/sound.c src/excerpt.c src/source.c
+      src/pcmwrite.c src/calib.c src/eq.c src/profile.c src/import.c
+Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/tuning.c src/calibrate.c src/chart.c src/helpview.c src/ui.c src/screen.c src/output.c src/sound.c src/preview.c src/excerpt.c src/source.c
 FFMPEG ?= $(HOME)/.cache/q2/ffmpeg-4.2
 DIST = dist/.ear-lab
 
@@ -57,18 +57,33 @@ build/host/check: tests/check.c $(SRC) src/*.h VERSION
 	cc $(CFLAGS) -O1 -g -D_GNU_SOURCE -DHOST -fsanitize=address,undefined -Isrc -o $@ tests/check.c $(SRC) -lm
 
 # The Q2's build under qemu-mipsel, against Q2 Pod 2.0.0's own libraries (the sysroot's rootfs/):
-# the decoders on a file of each format, then the A/B output on a song ffmpeg makes here, played
-# into ALSA's file output (tests/q2_ab.c).
+# the decoders on a file of each format; the A/B output on a song ffmpeg makes here, played into
+# ALSA's file output (tests/q2_ab.c); then Tuning's preview and Calibrate's tones the same way
+# (tests/q2_preview.c): a 1 kHz tone after 3 s of silence, as FLAC, MP3, WavPack (50000-sample frames,
+# so the seek lands mid-frame) and 96 kHz 24-bit FLAC, and three songs that change on the way (stereo
+# to mono, mono to stereo, 44.1 to 48 kHz), each from 3 s on, flat and with Tuning's sliders. Each
+# test has its own output file, so make -j runs them side by side.
 ROOTFS = $(SYSROOT)/rootfs
 QEMU = QEMU_LD_PREFIX=$(ROOTFS) QEMU_CPU=P5600 ALSA_CONFIG_PATH=$(ROOTFS)/usr/share/alsa/alsa.conf qemu-mipsel
 SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.m4a build/songs/t-alac.m4a \
         build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
-check-q2: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
+PREVIEWS = tone.flac tone.mp3 tone.wv tone96.flac tomo.mp3 most.mp3 rate.mp3
+check-q2: check-q2-ab check-q2-tones $(PREVIEWS:%=check-q2-%)
+check-q2-ab: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_decoders $(SONGS)
 	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
+check-q2-tones: build/q2/q2_preview
+	@mkdir -p build/previews
+	$(QEMU) build/q2/q2_preview build/previews/tones.raw tones
+$(PREVIEWS:%=check-q2-%): check-q2-%: build/q2/q2_preview build/previews/%
+	@for v in "" "presence=4 body=-2 tilt=1.5" "air=-4 sibilance=-6 warmth=3"; do \
+	    $(QEMU) build/q2/q2_preview build/previews/$*.raw build/previews/$* 3 -12 $$v || exit 1; \
+	done
 build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
-build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
+build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
+	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+build/q2/q2_preview: build/q2/q2_preview.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_%.o: tests/q2_%.c src/*.h $(FFMPEG)/include-q2/libavutil/avconfig.h
 	@mkdir -p build/q2
@@ -97,6 +112,34 @@ build/songs/noise.flac:
 	@mkdir -p build/songs
 	ffmpeg -v error -y -f lavfi -i anoisesrc=c=pink:r=44100:a=0.2:d=60:s=7 -ac 2 $@
 
+# the preview's songs: 3 s of silence, then 6 s of a 1 kHz tone at -12 dBFS
+PTONE = -f lavfi -i "anullsrc=r=44100:cl=stereo:d=3" -f lavfi -i "aevalsrc=0.2511886*sin(2*PI*1000*t):s=44100:d=6:c=stereo"
+build/previews/tone.flac:
+	@mkdir -p build/previews
+	ffmpeg -v error -y $(PTONE) -filter_complex "[0][1]concat=n=2:v=0:a=1" $@
+build/previews/tone.mp3: build/previews/tone.flac
+	ffmpeg -v error -y -i $< -b:a 320k $@
+build/previews/tone96.flac: build/previews/tone.flac
+	ffmpeg -v error -y -i $< -ar 96000 -sample_fmt s32 $@
+build/previews/tone.wv: build/previews/tone.flac
+	ffmpeg -v error -y -i $< -c:a wavpack -sample_fmt s16p -frame_size 50000 $@
+# The parts of the songs that change: 4 s of the tone, without the encoder's silent start, so that
+# it sounds across the join. Mono plays 3 dB lower as stereo: its part is sqrt(2) times as loud.
+PART = @mkdir -p build/previews; ffmpeg -v error -f lavfi -i "aevalsrc=$(1)*sin(2*PI*1000*t):s=$(2):d=4.1:c=$(3)" \
+       -b:a 320k -f mp3 - | ffmpeg -v error -y -ss 0.1 -i - -c copy -id3v2_version 0 -write_xing 0 $@
+build/previews/part-st.mp3:
+	$(call PART,0.2511886,44100,stereo)
+build/previews/part-mo.mp3:
+	$(call PART,0.3552344,44100,mono)
+build/previews/part-st48.mp3:
+	$(call PART,0.2511886,48000,stereo)
+build/previews/tomo.mp3: build/previews/part-st.mp3 build/previews/part-mo.mp3
+	cat $^ > $@
+build/previews/most.mp3: build/previews/part-mo.mp3 build/previews/part-st.mp3
+	cat $^ > $@
+build/previews/rate.mp3: build/previews/part-st.mp3 build/previews/part-st48.mp3
+	cat $^ > $@
+
 clean:
 	rm -rf build dist
-.PHONY: all check check-q2 clean
+.PHONY: all check check-q2 check-q2-ab check-q2-tones $(PREVIEWS:%=check-q2-%) clean

@@ -20,6 +20,8 @@ typedef struct {
     char paths[SOURCE_SONGS][PATH_N];
     int npaths, next;
     char last[PATH_N];        /* MAT_LAST's song, "" when none was playing or paused */
+    char last_title[256];
+    place_t last_at;          /* its place in the file: a CUE track's part of the album's */
     unsigned seed;
 } source_t;
 

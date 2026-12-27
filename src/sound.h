@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.0 (src/sound.h). */
-/* The sound: taken from Q2 Pod (audio=2) and given back (handover.c), and the output thread that
- * plays the excerpt's A and B (ab.h) on the device Q2 Pod hands over (sound.c). */
+/* The sound: taken from Q2 Pod (audio=2) and given back (handover.c), and the player of the
+ * excerpt's A and B (ab.h) on the shared output (sound.c; output.h). */
 #ifndef SOUND_H
 #define SOUND_H
 #include "ab.h"
@@ -24,7 +24,7 @@ void volume_ask(const char *text);
 /* q2-groovebox's software volume for Bluetooth and USB: a level 0-100 as a linear gain. */
 float bt_gain(int level);
 
-/* ---- sound.c: the output ------------------------------------------------------------------ */
+/* ---- sound.c: the A/B player --------------------------------------------------------------- */
 
 /* The excerpt lr (loop frames, its loop baked) played round and round from its start, cfg's A
  * and B, on the output sound_take was given; starts on A, playing. 1 when it plays. */
@@ -34,10 +34,6 @@ void play_config(const ab_cfg_t *c); /* faded in over the next block */
 void play_side(int b);              /* 1: B */
 void play_pause(int on);
 void play_restart(void);            /* from the excerpt's start, faded out and in */
-void play_gain(int level);          /* a 'v' datagram's: the level to apply, -1 none */
 const char *play_error(void);       /* not empty once the output failed */
-/* Counts since play_start: ALSA underruns, and samples clipped at the output (the headroom
- * should leave none: a safety net, logged). */
-unsigned play_underruns(void), play_clips(void);
 
 #endif

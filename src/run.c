@@ -1,6 +1,7 @@
 /* What every full-screen run does alike (run.h). */
 #include "run.h"
 #include "earlab.h"
+#include "output.h"
 #include "sound.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -65,7 +66,7 @@ int vol_event(vol_t *v, const event_t *e) {
     if (e->kind != 'v') return 0;
     if (v->level >= 0 && e->a != v->level) v->until = mono_ms() + VOLUME_MS;
     v->level = e->a;
-    play_gain(e->b);
+    out_gain(e->b);
     return 1;
 }
 
@@ -84,7 +85,7 @@ void menu_draw(const char *const *rows, int n, int sel, const vol_t *v) {
 void out_watch(const char *name) {
     static unsigned u, c;
     static long long told;
-    unsigned nu = play_underruns(), nc = play_clips();
+    unsigned nu = out_underruns(), nc = out_clips();
     if (nu < u || nc < c) u = c = 0; /* counted again from a new play_start */
     if ((nu == u && nc == c) || mono_ms() - told < 1000) return;
     u = nu, c = nc, told = mono_ms();

@@ -1,0 +1,57 @@
+/* Adapted from q2-attune v1.2.1 (src/attune.h). */
+/* Q2 Pod's EQ, read and set for the page's Tune your EQ (q2-pod docs/internals.md, Q2 Shelf, Card
+ * apps, EQ). */
+#ifndef EQ_H
+#define EQ_H
+
+/* One request at a time: tmp_dir/q2-ear-lab.eq, a new seq on line 1 then the body; the answer in
+ * q2-ear-lab.eq.done, "<seq> ok" then the mode and the PEQ, or "<seq> error <why>". */
+enum { EQ_IDLE, EQ_WAITING, EQ_OK, EQ_ERROR, EQ_TIMEOUT };
+#define EQ_WAIT_MS 3000 /* Q2 Pod reads the file every 500 ms and answers within the same pass */
+/* a run leaving waits this long: Q2 Pod KILLs a run 3 s after its TERM (Return held), and each
+ * of an Apply's two round trips takes up to 500 ms */
+#define EQ_FINISH_MS 2000
+
+typedef struct {
+    int state;          /* EQ_ */
+    char seq[24];       /* the request out, or answered last */
+    long long sent;     /* mono_ms when it went out */
+    char why[128];      /* EQ_ERROR's reason, as Q2 Pod gave it */
+    char mode[8];       /* EQ_OK: "peq", "3eq" or "off" */
+    char *text;         /* EQ_OK: the PEQ as preset text, malloc'd */
+    int get;            /* the request out is "get": its answer logged in one line, no PEQ */
+    int apply;          /* an eq_apply under way: its get, then its preset */
+    char *pending;      /* eq_apply's preset, sent once its get is answered */
+    int backed_up;      /* eq_apply saved Pod's PEQ before it to EQ/before_ear_lab.txt */
+} eq_t;
+
+/* Sends body ("get", "on", "off" or a preset). 0 when one is still waiting or the file can't be
+ * written. */
+int eq_send(eq_t *q, const char *body);
+/* Looks for the answer; returns q->state. A wait past EQ_WAIT_MS becomes EQ_TIMEOUT. */
+int eq_poll(eq_t *q);
+/* Apply: preset to Pod's EQ, keeping the PEQ it replaces. A "get" first; when the PEQ it answers
+ * isn't one Ear Lab applied (applied.txt), it is saved to the card's EQ/before_ear_lab.txt
+ * (q->backed_up), and only then is the preset sent, all within eq_poll's EQ_WAITING. One that
+ * can't be saved leaves Pod's EQ as it was: EQ_ERROR. 0 when it can't be asked. */
+int eq_apply(eq_t *q, const char *preset);
+/* Before a run exits: polls until the answer (an Apply's preset too) is in, or EQ_FINISH_MS has
+ * passed, so the preset isn't left unsent. */
+void eq_finish(eq_t *q);
+/* The keeping, in profile.c: peq_backup saves peq to EQ/before_ear_lab.txt unless it is one of the
+ * EQs peq_applied recorded or has no filter (1, *saved when it wrote); peq_applied records a PEQ an
+ * Apply sends, or Pod's answer to it, ahead of the earlier ones. */
+int peq_backup(const char *peq, int *saved);
+void peq_applied(const char *peq);
+/* Parses an answer's text into q (the part of eq_poll a check can drive). 1 when it answers
+ * q->seq. */
+int eq_answer(eq_t *q, const char *done);
+
+/* The PEQ's bands in use (ON filters) and whether its preamp is Auto (no Preamp: line). */
+int peq_bands_on(const char *text);
+int peq_auto_preamp(const char *text);
+
+/* The server's EQ state, which the page shows (the checks set it). */
+extern eq_t serve_eq;
+
+#endif

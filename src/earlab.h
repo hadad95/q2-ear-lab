@@ -58,9 +58,14 @@ unsigned rand_next(unsigned *seed); /* xorshift32 */
 int system_dir(const char *name);
 /* path, resolved, when it is the card's root or within it, into out (PATH_MAX); 1 then. */
 int on_card(const char *path, char *out);
+/* Where a song lies in its file, s. A song with a file of its own: 0 and 0. A CUE track: its start
+ * and end in the album's (end_s 0: the file's end). at_s: the player's place, in the file. */
+typedef struct {
+    double start_s, end_s, at_s;
+} place_t;
 /* The song the player has, playing or paused, when it's a song on the card (player=1's state):
- * its path and title. 1 when there is one. */
-int playing_song(char *path, size_t n, char *title, size_t tn);
+ * its path, its title and its place (at may be 0). 1 when there is one. */
+int playing_song(char *path, size_t n, char *title, size_t tn, place_t *at);
 
 /* ---- material.c: what a run plays (PLAN.md, Program material) ------------------------------- */
 
@@ -85,6 +90,8 @@ int fixit_main(int argc, char **argv);  /* fixit.c: Spot and fix */
 int help_main(int argc, char **argv);   /* helpview.c: How it works, $Q2_CONTEXT its topic */
 int chart_main(int argc, char **argv);  /* chart.c: a level's progress, $Q2_CONTEXT its key */
 int train_main(int argc, char **argv);  /* train.c: a training run, $Q2_CONTEXT its mode's key */
+int tuning_main(int argc, char **argv);    /* tuning.c: the EQ's sliders, over the preview song */
+int calibrate_main(int argc, char **argv); /* calibrate.c: the listening test */
 
 /* ---- serve.c ------------------------------------------------------------------------------- */
 

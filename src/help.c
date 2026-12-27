@@ -52,6 +52,17 @@ const help_t HELP[] = {
       { "A/B check",
         "Compare the music as it is with a few test EQs. The first, \"No change\", lets you check that "
         "switching is silent and seamless." } } },
+    { "calibrate", "Calibrate", "Matching the EQ to your IEMs", 2, {
+      { "Calibrate",
+        "Your IEMs and ears make some treble bands louder than others. You hear two sounds: say if the "
+        "second was louder, quieter or the same. It takes about 5 minutes." },
+      { "What it changes",
+        "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
+        "much of it is used. Nothing plays through it until you choose Apply." } } },
+    { "tuning", "Tuning", "Shaping the sound with sliders", 1, {
+      { "Tuning",
+        "Each slider changes one quality, such as Warmth or Air, while your preview song plays. EQ "
+        "preview switches it off to compare. Apply sends it to Pod's EQ, for all your music." } } },
 };
 const int HELP_COUNT = sizeof HELP / sizeof *HELP;
 

@@ -1,0 +1,69 @@
+/* Adapted from q2-attune v1.2.1 (src/attune.h). */
+/* What Tune your EQ keeps on the card (profile.c): a profile per IEM, its sliders and calibration;
+ * the preview song; and the EQs applied. */
+#ifndef PROFILE_H
+#define PROFILE_H
+#include "calib.h"
+#include "dsp.h"
+#include <stddef.h>
+
+/* in a profile's folder; a save's next calibration and the one before it have .next and .1 after */
+#define TUNING_FILE "tuning.txt"
+#define CALIB_FILE "calib.txt"
+/* in app_dir: the profile in use, the preview song, and the EQs Ear Lab's Applies left, newest first */
+#define ACTIVE_FILE "profile.txt"
+#define PREVIEW_FILE "preview.txt"
+#define APPLIED_FILE "applied.txt"
+
+/* Profiles, one per IEM: the sliders, calibration and export below are the active one's. */
+#define PROFILES_MAX 20
+#define PROFILE_NAME 40 /* bytes at most */
+typedef struct { char name[PROFILE_NAME + 8]; } prof_t; /* its name, its folder's too */
+int profile_list(prof_t *out, int max);       /* by name, case aside; how many */
+int profile_active(prof_t *p);                 /* the one in use; makes "Default" when none */
+int profile_use(const char *name);             /* 1 when it's now in use */
+/* A name fit for the page and for a FAT folder and file name: no / \ : * ? " < > | %, control
+ * characters, leading dot or doubled spaces, PROFILE_NAME bytes at most, cut on a character; 0
+ * when nothing is left. */
+int profile_clean_name(const char *in, char *out, size_t n);
+/* A new profile, in use from now, named name (cleaned, made unique; 0: "Profile N"), its name
+ * as made into made. 1; 0 when the card can't take it, -1 at PROFILES_MAX, -2 for an empty
+ * name. */
+int profile_new(const char *name, char *made, size_t n);
+int profile_rename(const char *old, const char *name, char *made, size_t n); /* 1; 0 can't; -2 empty */
+int profile_delete(const char *name); /* not the last one; another in use if it was */
+/* After a power cut: a profile folder left mid-rename is put back under its name, and a
+ * calib.txt.next left by a save is finished or removed. Logs each. Not while a run is up (run_held), which may be saving. */
+void store_recover(void);
+/* import.c: Attune's profiles, preview song and applied EQs copied from its folder on the card, as long
+ * as Ear Lab has no profiles folder. To be called before anything here that makes one (profile_active).
+ * 1 when there is nothing (more) to bring, 0 when the card couldn't take it: nothing is brought then,
+ * and the next call tries again. */
+int attune_import(void);
+
+void tuning_load(double v[SLIDERS]);            /* all 0 when there is no file */
+int tuning_save(const double v[SLIDERS]);       /* 1 when written */
+int tuning_flat(const double v[SLIDERS]);       /* 1 when every slider is at 0 */
+/* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. */
+int preview_song(char *out, size_t n);
+int preview_song_set(const char *path);
+/* The active profile's calib.txt: 1 when there is a whole one, its filters fitted (calib_fit). */
+int calib_load(calib_t *c);
+int calib_load_prev(calib_t *c);               /* the one before it, calib.txt.1 */
+/* that profile's, in use or not: its date, strength and matches, not fitted (no filters, for
+ * a list) */
+int calib_load_of(const char *name, calib_t *c);
+/* Written. fresh: a new session's, dated now, the one before moved to calib.txt.1; so is one not
+ * on the card yet (c->saved 0), which keeps the one in use as calib.txt.1. c->saved is 1 once written. */
+int calib_save(calib_t *c, int fresh);
+/* calib.txt.1 back as calib.txt, or none. A calibration never saved (c->saved 0) touches no file. */
+int calib_discard(const calib_t *c);
+int calib_reset(void);                         /* none from now: calib.txt moved to calib.txt.1 */
+/* The preset: the calibration at its strength (c may be 0), then Tuning's sliders. keep as
+ * tuning_bands'. */
+void profile_bands(const calib_t *c, const double v[SLIDERS], preset_t *p, int keep);
+int profile_text(const calib_t *c, const double v[SLIDERS], char *out, size_t n); /* APO text */
+const char *export_name(void);                 /* "Ear Lab - <active profile>.txt" */
+int profile_export(const calib_t *c, const double v[SLIDERS]); /* to <card>/EQ/export_name() */
+
+#endif
