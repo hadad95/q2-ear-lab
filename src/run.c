@@ -112,12 +112,18 @@ void menu_draw(const char *const *rows, int count, int sel, const vol_t *vol) {
     if (vol->level >= 0) centred(ROW_Y + count * ROW_H + 12, "< and >: volume", 15, HINT, 290);
 }
 
-void out_watch(const char *name) {
+int out_watch(const char *name) {
     static unsigned u, c;
     static long long told;
     unsigned nu = out_underruns(), nc = out_clips();
+    if (out_lost()) {
+        popup("The output changed or was lost\nWaiting for it\xe2\x80\xa6");
+        screen_show(), out_follow();
+        return 1;
+    }
     if (nu < u || nc < c) u = c = 0; /* counted again from a new play_start */
-    if ((nu == u && nc == c) || mono_ms() - told < 1000) return;
+    if ((nu == u && nc == c) || mono_ms() - told < 1000) return 0;
     u = nu, c = nc, told = mono_ms();
     LOG("%s: output: %u underrun%s, %u sample%s clipped so far", name, u, u == 1 ? "" : "s", c, c == 1 ? "" : "s");
+    return 0;
 }

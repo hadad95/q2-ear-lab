@@ -492,7 +492,10 @@ int calibrate_main(int argc, char **argv) {
         if (cs.auto_at) wait = (int)fmax(1, fmin(wait, cs.auto_at - mono_ms()));
         if (screen_wait(wait, &event)) input(&event), last = mono_ms();
         if (cs.apply.state == EQ_WAITING) applied();
-        if (cs.sounding) out_watch("calibrate");
+        if (cs.sounding && out_watch("calibrate")) { /* what was playing was cut: again */
+            cs.dirty = 1;
+            if (cs.st == ST_TEST) cs.heard = 0, cs.kind = 0, tones.quiet = 1, cs.auto_at = mono_ms() + AUTO_MS;
+        }
         if (cs.sounding && playing()) break_tick();
         if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = 0, cs.dirty = 1, run_quit |= cs.discarded;
         if (cs.sounding && *preview_error()) {

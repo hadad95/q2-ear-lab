@@ -9,6 +9,7 @@
 #include "fpu.h"
 #include "pcmwrite.h"
 #include "run.h"
+#include "screen.h"
 #include "sound.h"
 #include <alsa/asoundlib.h>
 #include <errno.h>
@@ -44,6 +45,9 @@ static volatile unsigned beat; /* the thread's last block, in mono_ms */
                        * losing touch for a few seconds goes on after it. */
 #define STUCK_MS 2000 /* and how long a stop waits for the last one */
 static int stuck; /* the thread hasn't ended: the PCM is still its own */
+static volatile int moved; /* Pod's output is another one now, or this one failed: asked before the next start */
+#define FOLLOW_MS 10000    /* an output that fails again this soon after it was opened again is gone */
+static long long followed = -FOLLOW_MS;
 static int open_err; /* pcm_open's last failure, so the screen can say what to do about a busy output */
 
 static void dac_set(unsigned long req, int value) {
@@ -147,6 +151,9 @@ static void pcm_holder(const char *dev) {
     free(st), free(cmd);
 }
 
+/* before the next try. It can be 5 s of them, so Return leaves the run. */
+static void open_wait(void) { run_quit |= screen_returned(100); }
+
 static int pcm_open(void) {
     char usb[16];
     const char *dev = strcmp(device, "usb") ? device : usb_device(usb);
@@ -154,7 +161,7 @@ static int pcm_open(void) {
     jack = !strcmp(dev, "plughw:0,0");
     setenv("LIBASOUND_THREAD_SAFE", "0", 1);
     for (int i = 0; i < (jack ? 20 : 50) && !run_quit && (err = snd_pcm_open(&pcm, dev, SND_PCM_STREAM_PLAYBACK, 0)); ++i)
-        pcm = 0, usleep(100000);
+        pcm = 0, open_wait();
     if (!pcm && !err) err = -EINTR; /* the run is ending */
     open_err = err;
     if (err) return LOG("output: can't open %s: %s", dev, snd_strerror(err)), err == -EBUSY ? pcm_holder(dev) : (void)0, 0;
@@ -163,7 +170,7 @@ static int pcm_open(void) {
                         -EBUSY &&
                     !jack && !run_quit && i < 50;
          ++i)
-        usleep(100000);
+        open_wait();
     if (err) return LOG("output: can't set up %s: %s", dev, snd_strerror(err)), snd_pcm_close(pcm), pcm = 0, 0;
     if (jack) dac_set(DAC_PCM, 0), dac_set(DAC_MUTE, 0);
     LOG("output: output %s", dev);
@@ -173,11 +180,19 @@ static int pcm_open(void) {
 int out_start(out_fill_fn fill) {
     if (stuck && !pthread_tryjoin_np(out_th, 0)) stuck = 0, out_stop(); /* it came back: closed now */
     if (running || stuck || !taken) return 0;
-    error = "", underruns = clips = 0, fill_next = fill;
-    gain = gain_level < 0 ? 1 : bt_gain(gain_level);
+    char tried[sizeof device];
+    int ok;
+    if (moved) sound_where();
+    do { /* an output that doesn't open may have just gone, and Pod be on another: then that one */
+        error = "", underruns = clips = 0, fill_next = fill;
+        gain = gain_level < 0 ? 1 : bt_gain(gain_level);
+        snprintf(tried, sizeof tried, "%s", device);
+        ok = pcm_open();
+    } while (!ok && !run_quit && sound_where() && strcmp(tried, device));
+    moved = !ok;
     /* busy: Q2 Pod's player still holds it, as after a queue played to its end; playing and pausing
      * a song lets it go (q2-pod's take stops a finished queue without freeing the output) */
-    if (!pcm_open())
+    if (!ok)
         return error = open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
                                           : "Can't open the output",
                0;
@@ -210,13 +225,33 @@ void out_stop(void) {
 }
 
 int out_running(void) { return running; }
-/* Pod's output can change under a run, whose sound stays on the device it was given. A level for another
- * kind of output isn't this one's: a soft volume would jump to full. (Bluetooth's own is 100 while the
- * headset keeps the volume; a USB DAC's is always the volume shown.) */
+
+int out_lost(void) {
+    return running && !stuck && (moved || (*out_error() && mono_ms() - followed >= FOLLOW_MS));
+}
+
+int out_follow(void) {
+    int failed = *error != 0;
+    LOG("output: %s: asking Q2 Pod for the output again", failed ? "it failed" : "Q2 Pod's output changed");
+    moved = 1;
+    out_stop();
+    int ok = out_start(fill_next);
+    if (failed) followed = mono_ms();
+    return ok;
+}
+
+/* Pod's output can change under a run: out_lost says so. A level for another kind of output isn't this one's: a
+ * soft volume would jump to full. (Bluetooth's own is 100 while the headset keeps the volume; a USB DAC's in
+ * software is always the volume shown.) */
 void out_gain(int volume, int level) {
-    if ((level < 0) != (gain_level < 0) || (!strcmp(device, "usb") && level != volume)) return;
+    int usb = !strcmp(device, "usb");
+    if (level == OUT_JACK ? strcmp(device, "plughw:0,0") != 0 : level == OUT_DAC ? !usb : gain_level < 0 || (usb && level != volume)) {
+        moved = 1;
+        return;
+    }
+    if (level < 0) return; /* the DAC has applied it */
     gain_level = level; /* the next out_start's too: Q2 Pod says a level only when it changes */
-    gain = level < 0 ? 1 : bt_gain(level);
+    gain = bt_gain(level);
 }
 const char *out_error(void) {
     /* signed: the thread can set beat after the time is read here, and it is then a little ahead */

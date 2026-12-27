@@ -9,6 +9,9 @@
  * or USB the volume (q2-pod docs/internals.md, A game that switches the sound). 1 when taken;
  * the music is stopped, its place kept. */
 int sound_take(void);
+/* While it is taken: which output it is on now, asked again (Pod answers with its current one). 0: no answer, and the
+ * device stays as it was. */
+int sound_where(void);
 /* Q2 Pod's player paused when it plays (player=1's tmp_dir/q2-ear-lab.player), before
  * sound_take, so that sound_give leaves the music paused where it was. 1 when it was paused, or
  * wasn't playing. */

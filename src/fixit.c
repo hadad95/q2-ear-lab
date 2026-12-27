@@ -329,7 +329,7 @@ int fixit_main(int argc, char **argv) {
             while (screen_wait(0, &e)) input(&e);
             if (fs.stale && fs.state == F_ADJUST) draw(), configure();
         }
-        if (fs.playing) out_watch("fixit");
+        if (fs.playing && out_watch("fixit")) fs.dirty = 1;
         if (fs.playing && !fs.menu && !fs.rest) break_tick();
         if (fs.playing && *play_error()) fs.playing = 0, play_stop(), fs.state = F_NOTHING, note(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("fixit: idle, leaving"), run_quit = 1;

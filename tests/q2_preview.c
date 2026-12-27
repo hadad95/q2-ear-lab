@@ -20,7 +20,10 @@
 #include "excerpt.h"
 #include "output.h"
 #include "preview.h"
+#include "run.h"
+#include "screen.h"
 #include "sound.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <malloc.h>
 #include <math.h>
@@ -29,7 +32,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 extern char device[64];
@@ -77,7 +82,6 @@ static int volume_kept(const char *out) {
     gain_level = 60;
     if (!tones_start(&tones)) return printf("FAIL volume: didn't start: %s\n", preview_error()), 1;
     out_gain(30, 30);
-    out_gain(30, -1); /* Pod went over to the jack: no level for this output, which goes on as it was */
     preview_stop();
     unlink(out);
     if (!tones_start(&tones)) return printf("FAIL volume: didn't start again: %s\n", preview_error()), 1;
@@ -170,11 +174,92 @@ static int stalled(const char *out) {
     return !ok || !again;
 }
 
+/* ---- Pod's output changes ---- */
+
+/* the output's writes come through here (the link's --wrap): one that is gone says so */
+static volatile int broken;
+long __real_snd_pcm_writei(void *pcm, const void *lr, unsigned long frames);
+long __wrap_snd_pcm_writei(void *pcm, const void *lr, unsigned long frames) {
+    return broken ? -ENODEV : __real_snd_pcm_writei(pcm, lr, frames);
+}
+
+static volatile int pod_on;
+static char pod_answer[96];
+static void *pod(void *arg) { /* answers every "game" with pod_answer */
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/q2-ear-lab.audio", tmp_dir);
+    for (; pod_on; usleep(20000)) {
+        char *text = file_get(path, 0);
+        if (text && !strcmp(text, "game\n")) file_put(path, pod_answer, strlen(pod_answer), 0);
+        free(text);
+    }
+    unlink(path);
+    return arg;
+}
+
+static int left_at(const char *path) { /* the left sample half a second in, on a file played to */
+    short pcm[2] = { 0 };
+    FILE *file = fopen(path, "rb");
+    if (file) fseek(file, 4 * (OUT_LEAD * OUT_PERIOD + 4096), SEEK_SET), fread(pcm, 2, 2, file), fclose(file);
+    return pcm[0];
+}
+
+static int follows(const char *out) {
+    char other[64];
+    pthread_t thread;
+    int bad = 0, want = (int)lrint(0.25 * 32767 * bt_gain(40));
+    snprintf(other, sizeof other, "%s.b", out), unlink(other);
+    snprintf(pod_answer, sizeof pod_answer, "file:FILE=%s,FORMAT=raw 40\n", other);
+    pod_on = 1, pthread_create(&thread, 0, pod, 0);
+
+    /* another kind of output: Pod is asked which, and what played goes on there, at its volume */
+    if (!out_start(sides_slowly)) return printf("FAIL follow: didn't start: %s\n", out_error()), 1;
+    int before = out_lost();
+    out_gain(40, OUT_JACK);
+    int lost = out_lost(), again = out_follow();
+    usleep(300000);
+    int after = out_lost();
+    out_stop();
+    int got = left_at(other), ok = !before && lost && again && !after && abs(got - want) < 3;
+    printf("%s output: Pod's changed: %s, then %d there (want %d)\n", ok ? "ok  " : "FAIL", again ? "followed" : "not followed", got, want), bad |= !ok;
+
+    /* an output that fails is asked for once, and one that fails again at once is given up */
+    ok = out_start(sides_slowly), broken = 1;
+    for (int i = 0; ok && i < 100 && !out_lost(); ++i) usleep(20000);
+    ok = ok && *out_error() && out_lost();
+    broken = 0, ok = ok && out_follow() && !*out_error();
+    broken = 1;
+    for (int i = 0; ok && i < 100 && !*out_error(); ++i) usleep(20000);
+    ok = ok && *out_error() && !out_lost();
+    out_stop(), broken = 0;
+    printf("%s output: fails, asked for again, fails again: %s\n", ok ? "ok  " : "FAIL", *out_error() ? out_error() : "not said"), bad |= !ok;
+
+    /* one that doesn't open: Return ends the wait, and the run; the volume that came meanwhile is kept */
+    struct sockaddr_un addr = { .sun_family = AF_UNIX };
+    snprintf(addr.sun_path, sizeof addr.sun_path, "%s/q2-ear-lab.input.sock", tmp_dir);
+    snprintf(pod_answer, sizeof pod_answer, "nosuch 40\n"), snprintf(device, sizeof device, "nosuch");
+    int sock = socket(AF_UNIX, SOCK_DGRAM, 0);
+    event_t event;
+    ok = screen_listen() && sendto(sock, "v 41 41", 7, 0, (struct sockaddr *)&addr, sizeof addr) == 7 &&
+         sendto(sock, "k u 170", 7, 0, (struct sockaddr *)&addr, sizeof addr) == 7;
+    long long from = mono_ms();
+    ok = ok && !out_start(sides) && run_quit;
+    int ms = (int)(mono_ms() - from);
+    ok = ok && ms < 1500 && screen_wait(0, &event) && event.kind == 'v' && event.a == 41;
+    printf("%s output that doesn't open: Return leaves in %d ms\n", ok ? "ok  " : "FAIL", ms), bad |= !ok;
+    close(sock), unlink(addr.sun_path), unlink(other);
+    pod_on = 0, run_quit = 0, pthread_join(thread, 0);
+    snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", out), gain_level = -1;
+    return bad;
+}
+
 static int output(const char *out) {
     int bad = switched(out, "q2mono", 0, 4, 0.25, 0.5) | switched(out, "q2mono", 1, 4, 0.375, 0.375);
     bad |= switched(out, "q2mono", 2, 4, 0.25, 0.25) | switched(out, "q2mono", 3, 4, 0.5, 0.5);
     bad |= switched(out, "q2swap", 1, 4, 0.5, 0.25) | switched(out, "q2mono", 1, 0, 0.25, 0.5);
-    return bad | soft_volume(out) | stalled(out);
+    bad |= soft_volume(out);
+    bad |= follows(out);
+    return bad | stalled(out);
 }
 
 /* ---- A slow card: the song is a pipe, which gives it as late as each check needs ---- */

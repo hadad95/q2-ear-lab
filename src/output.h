@@ -21,9 +21,15 @@ int out_start(out_fill_fn fill);
 void out_fade_wait(void); /* once a player has set its fade out: until it has been heard */
 void out_stop(void);      /* the thread ended and the PCM closed; nothing when it isn't open */
 int out_running(void);    /* started and not stopped yet, an output that failed included */
-/* A 'v' datagram's: the volume, and the level to apply from now on (-1 none), unless it is for another output
- * than the one playing */
+/* A 'v' datagram's: the volume, and the level to apply from now on, or OUT_JACK or OUT_DAC. One for another kind
+ * of output than the one playing isn't applied: Pod's output changed (out_lost). */
+#define OUT_JACK (-1) /* a headphone jack: nothing to apply */
+#define OUT_DAC (-2)  /* a USB DAC that applies it */
 void out_gain(int volume, int level);
+/* 1 when what plays should start again on the output Pod is on now: it changed, or this one failed. out_follow
+ * does that, the player going on from where it was; it can take seconds. 0: it couldn't (out_error). */
+int out_lost(void);
+int out_follow(void);
 const char *out_error(void); /* not empty once the output failed */
 /* Counts since out_start: ALSA underruns, and samples clipped at the output (a player's headroom
  * should leave none: a safety net, logged). */

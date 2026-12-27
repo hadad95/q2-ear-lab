@@ -57,7 +57,11 @@ int screen_open(void) {
     if (mem == MAP_FAILED) return LOG("screen: can't map the framebuffer"), mem = 0, 0;
     LOG("screen: %ux%u, virtual %ux%u, showing page at %u, line %u bytes, %u bytes", var.xres,
         var.yres, var.xres_virtual, var.yres_virtual, var.yoffset, fix.line_length, fix.smem_len);
+    screen_listen();
+    return 1;
+}
 
+int screen_listen(void) {
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     snprintf(sock_path, sizeof sock_path, "%s/q2-ear-lab.input.sock", tmp_dir);
     snprintf(addr.sun_path, sizeof addr.sun_path, "%s", sock_path);
@@ -65,7 +69,7 @@ int screen_open(void) {
     unlink(sock_path);
     if (sock >= 0 && bind(sock, (struct sockaddr *)&addr, sizeof addr)) close(sock), sock = -1;
     if (sock < 0) LOG("screen: can't bind %s", sock_path);
-    return 1;
+    return sock >= 0;
 }
 
 int screen_input_ok(void) { return sock >= 0; }
@@ -120,7 +124,10 @@ static int was_ignored(int key) {
     return 0;
 }
 
-int screen_wait(int ms, event_t *e) {
+static event_t kept[32]; /* what came during screen_returned's waits */
+static int kept_n;
+
+static int event_read(int ms, event_t *e) {
     struct pollfd p = { sock, POLLIN, 0 };
     char msg[64];
     memset(e, 0, sizeof *e);
@@ -142,11 +149,29 @@ int screen_wait(int ms, event_t *e) {
     case 'w': e->a = num(&r, 0); break;
     case 'v':
         e->a = num(&r, 0), e->b = num(&r, &h);
-        if (h) e->b = -1;
+        if (h) e->b = -2;
         break;
     default: e->kind = 0;
     }
     return e->kind != 0;
+}
+
+int screen_wait(int ms, event_t *e) {
+    if (!kept_n) return event_read(ms, e);
+    *e = kept[0];
+    memmove(kept, kept + 1, (size_t)--kept_n * sizeof *kept);
+    return 1;
+}
+
+int screen_returned(int ms) {
+    event_t e;
+    for (long long now = mono_ms(), end = now + ms; now < end; now = mono_ms()) {
+        if (!event_read((int)(end - now), &e)) continue;
+        if (e.kind == 'k' && e.act == 'u' && e.a == KEY_RETURN) return 1;
+        /* full: the wheel's travel gives way, which the run would drop anyway */
+        if (kept_n < (int)(sizeof kept / sizeof *kept) - (e.kind == 'w' ? 8 : 0)) kept[kept_n++] = e;
+    }
+    return 0;
 }
 
 /* Q2 Pod's wheel: 448 sixteenths of travel a step at 50% sensitivity (q2-toolbox's input.go

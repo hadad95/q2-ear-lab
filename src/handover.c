@@ -12,6 +12,8 @@
 
 #define TAKE_MS 3000 /* Q2 Pod answers within 500 ms; the take's stops take 400 more */
 
+#define WHERE_MS 1000
+
 char device[64] = "plughw:0,0";
 int taken, gain_level = -1;
 
@@ -31,23 +33,29 @@ int sound_answer(const char *text, char *dev, int n, int *gain) {
     return 1;
 }
 
-int sound_take(void) {
+/* "game", and Pod's answer within ms */
+static int sound_ask(int ms) {
     char path[PATH_N];
     audio_path(path);
     if (!file_put(path, "game\n", 5, 0)) return LOG("sound: can't write %s", path), 0;
-    for (long long end = mono_ms() + TAKE_MS; mono_ms() < end; usleep(50000)) {
+    for (long long end = mono_ms() + ms; mono_ms() < end; usleep(50000)) {
         char *a = file_get(path, 0);
         int ok = sound_answer(a, device, sizeof device, &gain_level);
         free(a);
-        if (ok) {
-            LOG("sound: taken: device %s, gain %d", device, gain_level);
-            return taken = 1;
-        }
+        if (ok) return LOG("sound: taken: device %s, gain %d", device, gain_level), 1;
     }
-    LOG("sound: Q2 Pod didn't hand the sound over in %d ms", TAKE_MS);
+    return LOG("sound: no answer from Q2 Pod in %d ms", ms), 0;
+}
+
+int sound_take(void) {
+    char path[PATH_N];
+    if (sound_ask(TAKE_MS)) return taken = 1;
+    audio_path(path);
     file_put(path, "music\n", 6, 0); /* in case it does, late */
     return 0;
 }
+
+int sound_where(void) { return taken && sound_ask(WHERE_MS); }
 
 void sound_give(void) {
     char path[PATH_N];

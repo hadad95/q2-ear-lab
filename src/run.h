@@ -47,7 +47,9 @@ void break_draw(void); /* the reminder over the screen, and its keys in the foot
  * run was ended meanwhile. */
 int help_first(const char *key);
 
-/* The output's underruns and clipped samples, logged when they change (at most once a second). */
-void out_watch(const char *name);
+/* While something plays, in the run's loop: the output followed when Pod's changed or it failed (output.h), 1
+ * then, the screen to be drawn again; and its underruns and clipped samples logged when they change (at most once
+ * a second). */
+int out_watch(const char *name);
 
 #endif

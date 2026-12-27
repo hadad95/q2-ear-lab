@@ -14,6 +14,7 @@ extern pix canvas[VIEW_H][VIEW_W];
 
 /* 1 when the framebuffer and the input socket are open. */
 int screen_open(void);
+int screen_listen(void); /* the input socket alone; screen_open's */
 void screen_show(void); /* the canvas, onto the panel */
 void screen_close(void);
 
@@ -22,11 +23,14 @@ enum { KEY_RETURN = 170, KEY_PLAY = 171, KEY_CENTRE = 218, KEY_PREV = 222, KEY_N
 typedef struct {
     char kind;   /* 'k', 'w', 't', 'v'; 0 none */
     char act;    /* 'd', 'u', 'm' */
-    int a, b, c; /* k: the code; w: the travel; t: x, y; v: the level, then the gain (-1 none,
-                  * as on the jack or for hNN, which the DAC applies) */
+    int a, b, c; /* k: the code; w: the travel; t: x, y; v: the level, then the gain (-1 none, on the
+                  * jack; -2 for hNN, which a USB DAC applies) */
 } event_t;
 /* Waits up to ms for one; 1 with it in e, 0 none (or a signal). */
 int screen_wait(int ms, event_t *e);
+/* For a wait outside the run's loop: up to ms, 1 as soon as Return was let go. Everything else that comes is kept
+ * for screen_wait. */
+int screen_returned(int ms);
 void screen_ignore(int key); /* its next release isn't given: the press was dropped (run_drain) */
 /* A wheel's travel as steps of the Q2's own wheel at the user's sensitivity: + is clockwise. */
 int wheel_steps(int travel);

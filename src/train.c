@@ -474,7 +474,7 @@ int train_main(int argc, char **argv) {
         int boxed = vol_boxed(&ts.vol);
         if (ts.dirty || boxed) draw();
         if (screen_wait(boxed ? 100 : 1000, &e)) input(&e), last = mono_ms();
-        if (ts.playing) out_watch("train");
+        if (ts.playing && out_watch("train")) ts.dirty = 1;
         if (ts.playing && !ts.menu && !ts.rest) break_tick();
         if (ts.playing && *play_error()) ts.playing = 0, play_stop(), ts.state = T_NOTHING, note(play_error());
         if (mono_ms() - last > IDLE_MS) LOG("train: idle, leaving"), run_quit = 1;
