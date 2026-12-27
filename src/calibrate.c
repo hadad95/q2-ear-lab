@@ -13,6 +13,7 @@
 #include "calib.h"
 #include "earlab.h"
 #include "eq.h"
+#include "output.h"
 #include "preview.h"
 #include "profile.h"
 #include "run.h"
@@ -25,7 +26,6 @@
 
 #define IDLE_MS (10 * 60000) /* untouched this long, Calibrate leaves */
 #define TOAST_MS 2500
-#define LATENCY_MS 110 /* from the ask to the ear: ALSA's buffer and a block */
 #define AUTO_MS 500    /* after an answer, the next comparison plays by itself this much later */
 
 enum { ST_INTRO, ST_TEST, ST_MENU, ST_RESULT, ST_FAIL };
@@ -45,6 +45,7 @@ static struct {
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
     long long asked;
+    int latency;           /* and how much later it is heard, ms */
     long long auto_at;     /* when the next comparison plays by itself; 0 none */
     calib_t res, prev;
     int have_prev, was_reset; /* was_reset: none in use, though there was one */
@@ -126,11 +127,11 @@ static void play(int kind) {
     }
     tones.kind = kind, tones.quiet = 0;
     __atomic_fetch_add(&tones.req, 1, __ATOMIC_RELEASE); /* last: the output thread takes the ask with what it needs set */
-    cs.kind = kind, cs.asked = mono_ms(), cs.dirty = 1;
+    cs.kind = kind, cs.asked = mono_ms(), cs.latency = out_latency(), cs.dirty = 1;
 }
 
 /* where the sound asked last is at the ear (P_), and the ms until that changes */
-static int phase(int *next) { return tones_phase(cs.kind, mono_ms() - cs.asked - LATENCY_MS, next); }
+static int phase(int *next) { return tones_phase(cs.kind, mono_ms() - cs.asked - cs.latency, next); }
 static int in_phase(int wanted) { return phase(&(int){ 0 }) == wanted; }
 static int playing(void) { return !in_phase(P_OVER); }
 

@@ -21,6 +21,7 @@ int out_start(out_fill_fn fill);
 void out_fade_wait(void); /* once a player has set its fade out: until it has been heard */
 void out_stop(void);      /* the thread ended and the PCM closed; nothing when it isn't open */
 int out_running(void);    /* started and not stopped yet, an output that failed included */
+int out_latency(void);    /* ms from a change in what a player gives to hearing it: about 110, more on Bluetooth */
 /* A 'v' datagram's: the volume, and the level to apply from now on, or OUT_JACK or OUT_DAC. One for another kind
  * of output than the one playing isn't applied: Pod's output changed (out_lost). */
 #define OUT_JACK (-1) /* a headphone jack: nothing to apply */

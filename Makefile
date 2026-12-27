@@ -92,7 +92,7 @@ build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o
 build/q2/q2_ab: build/q2/q2_ab.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
 	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_preview: build/q2/q2_preview.o $(filter-out build/q2/main.o build/q2/listen.o build/q2/train.o build/q2/fixit.o build/q2/tuning.o build/q2/calibrate.o build/q2/chart.o build/q2/helpview.o build/q2/run.o,$(Q2_SRC:src/%.c=build/q2/%.o)) build/q2/crt-q2.o
-	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) --wrap=snd_pcm_writei -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
+	ld.lld $(filter-out -s,$(LDFLAGS_Q2)) --wrap=snd_pcm_writei --wrap=snd_pcm_delay -o $@ $^ $(LIBS_Q2:%=$(SYSROOT)/lib/%)
 build/q2/q2_%.o: tests/q2_%.c src/*.h $(FFMPEG)/include-q2/libavutil/avconfig.h
 	@mkdir -p build/q2
 	$(CC_Q2) $(LFS) $(CFLAGS) -Isrc -I$(FFMPEG)/include-q2 -c $< -o $@

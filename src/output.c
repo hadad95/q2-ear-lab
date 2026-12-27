@@ -40,6 +40,7 @@ static volatile int running;
 static volatile unsigned underruns, clips;
 static volatile float gain = 1;
 static const char *volatile error = ""; /* fixed texts, so that neither thread sees half of one */
+static volatile int delay_ms; /* what the output holds after a write, its link's delay with it on Bluetooth */
 static volatile unsigned beat; /* the thread's last block, in mono_ms */
 #define STALL_MS 8000 /* no block for so long: the output takes no more sound (a block is 21 ms). Bluetooth
                        * losing touch for a few seconds goes on after it. */
@@ -118,6 +119,9 @@ static void *out_thread(void *arg) {
         unsigned missed = 0;
         int err = pcm_write_all(pcm, s16, OUT_PERIOD, alsa_writei, alsa_recover, &missed);
         underruns += missed;
+        snd_pcm_sframes_t held;
+        if ((block == OUT_LEAD || !(block % 50)) && !err && !snd_pcm_delay(pcm, &held) && held >= 0)
+            delay_ms = (int)(held > OUT_RATE ? 1000 : held * 1000 / OUT_RATE);
         if (err) {
             error = "The output stopped";
             LOG("output: ALSA: %s", snd_strerror(err));
@@ -196,7 +200,7 @@ int out_start(out_fill_fn fill) {
         return error = open_err == -EBUSY ? "The output is busy: play and pause a song, then try again"
                                           : "Can't open the output",
                0;
-    running = 1, beat = (unsigned)mono_ms();
+    running = 1, delay_ms = 4 * OUT_PERIOD * 1000 / OUT_RATE, beat = (unsigned)mono_ms();
     if (pthread_create(&out_th, 0, out_thread, 0)) return running = 0, out_stop(), 0;
     return 1;
 }
@@ -225,6 +229,7 @@ void out_stop(void) {
 }
 
 int out_running(void) { return running; }
+int out_latency(void) { return delay_ms + OUT_PERIOD * 1000 / OUT_RATE + 1; }
 
 int out_lost(void) {
     return running && !stuck && (moved || (*out_error() && mono_ms() - followed >= FOLLOW_MS));

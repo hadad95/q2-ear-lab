@@ -197,6 +197,12 @@ static void *pod(void *arg) { /* answers every "game" with pod_answer */
     return arg;
 }
 
+static volatile long held; /* frames an output says it holds; 0 its own word */
+int __real_snd_pcm_delay(void *pcm, long *frames);
+int __wrap_snd_pcm_delay(void *pcm, long *frames) {
+    return held ? *frames = held, 0 : __real_snd_pcm_delay(pcm, frames);
+}
+
 static int left_at(const char *path) { /* the left sample half a second in, on a file played to */
     short pcm[2] = { 0 };
     FILE *file = fopen(path, "rb");
@@ -222,6 +228,12 @@ static int follows(const char *out) {
     out_stop();
     int got = left_at(other), ok = !before && lost && again && !after && abs(got - want) < 3;
     printf("%s output: Pod's changed: %s, then %d there (want %d)\n", ok ? "ok  " : "FAIL", again ? "followed" : "not followed", got, want), bad |= !ok;
+
+    /* how late a sound is heard is what the output says, as Bluetooth's link adds to it */
+    held = 14400, ok = out_start(sides_slowly), usleep(300000);
+    int late = out_latency();
+    out_stop(), held = 0, ok = ok && late > 300 && late < 330;
+    printf("%s output: holding 300 ms, heard %d ms after\n", ok ? "ok  " : "FAIL", late), bad |= !ok;
 
     /* an output that fails is asked for once, and one that fails again at once is given up */
     ok = out_start(sides_slowly), broken = 1;
