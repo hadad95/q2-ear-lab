@@ -59,10 +59,11 @@ static int exists(const char *name) {
     return 0;
 }
 
-static int set_active(const char *name) {
-    char path[PATH_N], text[PROFILE_NAME + 2];
+/* was: the name it still has, while it is being renamed; 0 none */
+static int set_active(const char *name, const char *was) {
+    char path[PATH_N], text[2 * sizeof(prof_t)];
     snprintf(path, sizeof path, "%s/" ACTIVE_FILE, app_dir);
-    int len = snprintf(text, sizeof text, "%s\n", name);
+    int len = snprintf(text, sizeof text, "%s\n%s%s", name, was ? was : "", was ? "\n" : "");
     return file_put(path, text, (size_t)len, 1);
 }
 
@@ -74,7 +75,8 @@ static int make_dir(const char *name) {
     return !mkdir(path, 0755) || errno == EEXIST;
 }
 
-/* The profile in use: profile.txt's, else the first by name; with none at all, "Default" is made. */
+/* The profile in use: profile.txt's, by its second name when a rename was cut short, else the first by
+ * name; with none at all, "Default" is made. */
 int profile_active(prof_t *profile) {
     static prof_t list[PROFILES_MAX];
     char path[PATH_N];
@@ -85,16 +87,17 @@ int profile_active(prof_t *profile) {
             LOG("profile: can't make the Default profile");
             return 0;
         }
-        set_active("Default");
+        set_active("Default", 0);
         LOG("profile: Default made");
         return 1;
     }
     snprintf(path, sizeof path, "%s/" ACTIVE_FILE, app_dir);
     char *text = file_get(path, 0);
-    if (text) text[strcspn(text, "\n")] = 0;
     *profile = list[0];
-    for (int i = 0; text && i < count; ++i) /* case aside: FAT can't tell names apart by case alone */
-        if (!strcasecmp(list[i].name, text)) *profile = list[i];
+    char *rest = text, *name;
+    for (int found = 0; !found && (name = strsep(&rest, "\n"));)
+        for (int i = 0; i < count; ++i) /* case aside: FAT can't tell names apart by case alone */
+            if (!strcasecmp(list[i].name, name)) *profile = list[i], found = 1;
     free(text);
     return 1;
 }
@@ -108,7 +111,7 @@ static void file_path(const char *file, char *out, size_t room) {
 
 int profile_use(const char *name) {
     if (!exists(name)) return 0;
-    int ok = set_active(name);
+    int ok = set_active(name, 0);
     LOG("profile: %s %s", name, ok ? "in use" : "not set: can't write");
     return ok ? 1 : -1;
 }
@@ -170,7 +173,7 @@ int profile_new(const char *name_in, char *made, size_t room) {
         snprintf(name, sizeof name, "Profile %d", count + 1);
     unique(name, sizeof name, 0);
     int dir_made = make_dir(name);
-    if (!dir_made || !set_active(name)) {
+    if (!dir_made || !set_active(name, 0)) {
         char path[PATH_N];
         prof_path(name, 0, path, sizeof path);
         if (dir_made) rmdir(path); /* or it would be listed, and the next try make another */
@@ -205,13 +208,11 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t room
     profile_active(&cur);
     int ok = 1;
     if (strcmp(old, name)) {
-        ok = move_profile(old, name);
-        /* the one in use must follow its folder; when the card can't take that, the folder goes back (no room
-         * needed) and the card is full */
-        if (ok && !strcmp(cur.name, old) && !set_active(name)) {
-            ok = 0;
-            if (!move_profile(name, old)) LOG("profile: %s not moved back to %s", name, old);
-        }
+        /* the one in use must follow its folder: both names are on the card first, so it does wherever the
+         * power is cut; a card that can't take them keeps the old one */
+        int used = !strcmp(cur.name, old);
+        ok = (!used || set_active(name, old)) && move_profile(old, name);
+        if (!ok && used) set_active(old, 0);
     }
     LOG("profile: %s %s %s", old, ok ? "renamed" : "not renamed: can't", name);
     if (ok && made) snprintf(made, room, "%s", name);
@@ -263,7 +264,7 @@ int profile_delete(const char *name) {
     }
     if (!strcmp(cur.name, keep))
         for (int i = 0; i < count; ++i)
-            if (strcmp(list[i].name, keep)) { set_active(list[i].name); break; }
+            if (strcmp(list[i].name, keep)) { set_active(list[i].name, 0); break; }
     LOG("profile: %s deleted", keep);
     return 1;
 }

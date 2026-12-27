@@ -2821,6 +2821,29 @@ static void cut_case(void) {
     CHECK(done && cuts == 3);
 }
 
+/* profile "Zero" in use, with another before it by name, renamed "Zero Red", cut before each rename in
+ * turn: it stays the one in use, under one name or the other */
+static int op_rename(void *arg) { return profile_rename("Zero", "Zero Red", arg, 64) == 1; }
+static void cut_rename(void) {
+    char app[PATH_N], made[64];
+    calib_t cal;
+    prof_t used;
+    make_cal(&cal, OLD_M, OLD_STRENGTH);
+    int done = 0, cuts = 0;
+    for (int cut = 1; cut <= 4 && !done; ++cut) {
+        fresh_app(app, sizeof app);
+        CHECK(profile_new("Aria", made, sizeof made) == 1 && profile_new("Zero", made, sizeof made) == 1);
+        CHECK(calib_save(&cal, 1));
+        int code = in_child(cut, op_rename, made);
+        done = !code, cuts += code == CUT_EXIT;
+        CHECK(done || code == CUT_EXIT);
+        store_recover();
+        CHECK(profile_active(&used) && !strncmp(used.name, "Zero", 4) && cal_is(OLD_M, OLD_STRENGTH));
+        CHECK(!done || !strcmp(used.name, "Zero Red"));
+    }
+    CHECK(done && cuts == 2);
+}
+
 /* the store_recover cases that need no cut: an old-style .renaming, a .renaming-<name> for a name
  * taken, a calib.txt.next that isn't whole, nothing to recover, and no profiles folder */
 static void check_recover_cases(void) {
@@ -3025,6 +3048,7 @@ static void check_recover(void) {
     cut_save(1);
     cut_save(0);
     cut_case();
+    cut_rename();
     check_recover_cases();
     paths_init(dir);
 }
