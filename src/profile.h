@@ -21,10 +21,11 @@
 #define APPLIED_FILE "applied.txt"
 
 /* Profiles, one per IEM: the sliders, calibration and export below are the active one's. */
-#define PROFILES_MAX 20
+#define PROFILES_MAX 40 /* a page of them, with its rows for New, Rename and Delete, is within ROWS_MAX */
 #define PROFILE_NAME 40 /* bytes at most */
 typedef struct { char name[PROFILE_NAME + 8]; } prof_t; /* its name, its folder's too */
 int profile_list(prof_t *out, int max);       /* by name, case aside; how many */
+int profiles_hidden(void); /* how many more folders there are: past the most, or their names too long */
 int profile_active(prof_t *profile);                 /* the one in use; makes "Default" when none */
 int profile_use(const char *name);             /* 1 when it's now in use; 0 no such profile, -1 can't write */
 /* A name fit for the page and for a FAT folder and file name: no / \ : * ? " < > | %, control

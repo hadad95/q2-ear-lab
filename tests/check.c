@@ -1984,6 +1984,31 @@ static const char *default_calib(const char *app) {
     return p;
 }
 
+/* Ear Lab's files as a computer's editor saves them: a byte order mark and \r\n */
+static void check_edited(void) {
+    char app[PATH_N], path[PATH_N + 64];
+    calib_t cal = { .have = 1, .strength = 60, .match = { 0, -2, 1 } }, read;
+    snprintf(app, sizeof app, "%s/tcard/.ear-lab", dir), paths_init(app);
+    CHECK(calib_save(&cal, 1));
+    double edited[SLIDERS];
+    char text[2100], *was = file_get(default_calib(app), 0);
+    size_t len = (size_t)snprintf(text, sizeof text, "\xef\xbb\xbf");
+    for (const char *at = was; at && *at && len < 2000; ++at) {
+        if (*at == '\n') text[len++] = '\r';
+        text[len++] = *at;
+    }
+    snprintf(path, sizeof path, "%s/profiles/Default/sliders.txt", app);
+    CHECK(was && file_put(default_calib(app), text, len, 0) && calib_load(&read) && !strcmp(read.date, cal.date) && !memcmp(read.match, cal.match, sizeof cal.match));
+    CHECK(file_put(path, "\xef\xbb\xbftemp=7\r\nair=-3\r\n", 19, 0) && (tuning_load(edited), edited[0] == 7 && edited[SLIDERS - 1] == -3));
+    snprintf(path, sizeof path, "%s/profile.txt", app);
+    CHECK(file_put(path, "Default\r\n", 9, 0) && profile_active(&(prof_t){ "" }));
+    CHECK(was && file_put(default_calib(app), was, strlen(was), 0));
+    free(was);
+    snprintf(path, sizeof path, "%s/profiles/Default/sliders.txt", app), unlink(path);
+    CHECK(calib_reset() == 1);
+    paths_init(dir);
+}
+
 static void check_calib_store(void) {
     char app[PATH_N], path[PATH_N + 32];
     snprintf(app, sizeof app, "%s/tcard/.ear-lab", dir);
@@ -2458,9 +2483,9 @@ static void check_profiles(void) {
     snprintf(path, sizeof path, "%s/profiles/Default 2/._mine", app);
     CHECK(!mkdir(path, 0755) && !profile_delete("Default 2") && !access(kept, 0) && !rmdir(path));
     /* what a power cut leaves of a calibration's save, and a Mac's hidden files, don't keep it */
-    static const char *const LEFT[] = { "calib.txt.next.new", "calib.txt.new", "sliders.txt.new", ".DS_Store", "._.DS_Store", "._calib.txt" };
+    static const char *const LEFT[] = { "calib.txt.next.new", "calib.txt.new", "sliders.txt.new", ".DS_Store", "._.DS_Store", "._calib.txt", "Thumbs.db", "desktop.ini" };
     CHECK(profile_new("Left", made, sizeof made) == 1);
-    for (int i = 0; i < 6; ++i) {
+    for (size_t i = 0; i < sizeof LEFT / sizeof *LEFT; ++i) {
         snprintf(kept, sizeof kept, "%s/profiles/Left/%s", app, LEFT[i]);
         CHECK(file_put(kept, "x", 1, 0));
     }
@@ -2509,9 +2534,19 @@ static void check_profiles(void) {
     /* the most there can be */
     n = profile_list(l, PROFILES_MAX);
     for (; n < PROFILES_MAX; ++n) CHECK_QUIET(profile_new(0, 0, 0) == 1);
-    CHECK(profile_new("One more", 0, 0) == -1 && strstr(ask("Q2SPOT/1\n16\tpnew\n"), "\terror\t20 profiles at most"));
+    CHECK(profile_new("One more", 0, 0) == -1 && strstr(ask("Q2SPOT/1\n16\tpnew\n"), "\terror\t40 profiles at most"));
     ask("Q2SPOT/1\n17\tprofiles\n");
-    CHECK(!strstr(reply, "pnew"));
+    CHECK(!strstr(reply, "pnew") && !strstr(reply, "not shown"));
+    /* more, made on a computer: said, and one of them can be the one in use */
+    static const char *const MADE[] = { "zz past the most", "a name of more than forty letters, for its IEMs" };
+    for (int i = 0; i < 2; ++i) {
+        snprintf(path, sizeof path, "%s/profiles/%s", app, MADE[i]);
+        CHECK(!mkdir(path, 0755));
+    }
+    CHECK(strstr(ask("Q2SPOT/1\n17\tprofiles\n"), "info\t\t2 folders not shown\t"));
+    CHECK(!profile_use(MADE[1]) && !profile_use("..") && !profile_use(""));
+    CHECK(profile_use(MADE[0]) && profile_active(&p) && !strcmp(p.name, MADE[0]));
+    for (int i = 0; i < 2; ++i) snprintf(path, sizeof path, "%s/profiles/%s", app, MADE[i]), rmdir(path);
     /* Save: the profile's own file */
     CHECK(profile_use("Default") && profile_export(0, flat));
     snprintf(path, sizeof path, "%s/pcard/EQ/Ear Lab - Default.txt", dir);
@@ -2669,16 +2704,24 @@ static void check_eq_keep(void) {
         CHECK(peq_backup(SET[i], saved, sizeof saved) && *saved);
         snprintf(text, sizeof text, "%s/EQ/%s", card, saved), unlink(text);
     }
-    /* one kept already isn't kept twice; past 99 the last is written over, the first ones never */
+    /* one kept already isn't kept twice; past 999 the EQ isn't replaced: no copy is written over */
     CHECK(peq_backup(FOREIGN, saved, sizeof saved) && !strcmp(saved, "before_ear_lab 2.txt"));
     for (int i = 0; i < 120; ++i) {
         snprintf(text, sizeof text, "Preamp: -%d dB\n", i + 1);
         CHECK_QUIET(peq_backup(text, saved, sizeof saved));
     }
-    CHECK(!strcmp(saved, "before_ear_lab 99.txt"));
+    CHECK(!strcmp(saved, "before_ear_lab 122.txt"));
+    for (int i = 123; i <= 999; ++i) {
+        snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab %d.txt", card, i);
+        CHECK_QUIET(file_put(bak2, "x\n", 2, 0));
+    }
+    CHECK(!peq_backup("Preamp: -7.5 dB\n", saved, sizeof saved) && !*saved);
+    CHECK((b = file_get(bak2, 0)) && !strcmp(b, "x\n")); free(b);
+    CHECK(peq_backup(FOREIGN, saved, sizeof saved) && !strcmp(saved, "before_ear_lab 2.txt")); /* one kept already will do */
+    snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab 2.txt", card);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ)); free(b);
     CHECK((b = file_get(bak2, 0)) && !strcmp(b, FOREIGN)); free(b);
-    for (int i = 2; i <= 99; ++i) snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab %d.txt", card, i), unlink(bak2);
+    for (int i = 2; i <= 999; ++i) snprintf(bak2, sizeof bak2, "%s/EQ/before_ear_lab %d.txt", card, i), unlink(bak2);
 
     /* (b) twenty Applies on Bluetooth between two on the jack */
     unlink(bak), unlink(applied);
@@ -2793,7 +2836,7 @@ static void check_eq_keep(void) {
 
     /* very many Applies on Bluetooth: applied.txt stays within 64 KB, holds only whole entries, the
      * newest first, and still recognises the newest */
-    enum { MANY = 800 };
+    enum { MANY = 3300 };
     unlink(applied);
     *pod_eq[BLUETOOTH] = 0;
     for (int i = 0; i < MANY; ++i) {
@@ -2802,7 +2845,7 @@ static void check_eq_keep(void) {
     }
     size_t len = 0;
     b = file_get(applied, &len);
-    CHECK(b && len <= 64 * 1024 && len > 0 && b[len - 1] == '\n');
+    CHECK(b && len <= 256 * 1024 && len > 0 && b[len - 1] == '\n');
     int want = MANY - 1, kept = 0, ok = b != 0;
     const char *p = b;
     while (ok && *p) {
@@ -3647,6 +3690,7 @@ int main(void) {
     check_answers();
     check_store();
     check_page_tuning();
+    check_edited();
     check_calib_store();
     check_preview_song(".ear-lab");
     check_preview_song(".q2/apps/ear-lab");

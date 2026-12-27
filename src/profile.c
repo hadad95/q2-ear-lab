@@ -32,16 +32,23 @@ static int by_name(const void *one, const void *other) {
     return strcasecmp(((const prof_t *)one)->name, ((const prof_t *)other)->name);
 }
 
+static int hidden; /* folders the last profile_list left out */
+
 int profile_list(prof_t *out, int max) {
     char dir[PATH_N], path[PATH_N];
     int count = 0;
+    hidden = 0;
     snprintf(dir, sizeof dir, "%s/profiles", app_dir);
     DIR *folder = opendir(dir);
-    for (struct dirent *de; folder && count < max && (de = readdir(folder));) {
+    for (struct dirent *de; folder && (de = readdir(folder));) {
         struct stat st;
-        if (de->d_name[0] == '.' || strlen(de->d_name) > PROFILE_NAME) continue; /* hidden, ours mid-rename */
+        if (de->d_name[0] == '.') continue; /* hidden, ours mid-rename */
         prof_path(de->d_name, 0, path, sizeof path);
         if (stat(path, &st) || !S_ISDIR(st.st_mode)) continue;
+        if (count == max || strlen(de->d_name) > PROFILE_NAME) {
+            ++hidden;
+            continue;
+        }
         memcpy(out[count].name, de->d_name, strlen(de->d_name) + 1), ++count; /* within PROFILE_NAME: checked */
     }
     if (folder) closedir(folder);
@@ -49,14 +56,20 @@ int profile_list(prof_t *out, int max) {
     return count;
 }
 
-/* name is a profile's: exactly one profile_list gives, so no "..", no "/" and no hidden folder
- * (the name comes from the page too). A folder on the card under an unclean name still counts. */
-static int exists(const char *name) {
+int profiles_hidden(void) {
     prof_t list[PROFILES_MAX];
-    int count = profile_list(list, PROFILES_MAX);
-    for (int i = 0; i < count; ++i)
-        if (!strcmp(list[i].name, name)) return 1;
-    return 0;
+    profile_list(list, PROFILES_MAX);
+    return hidden;
+}
+
+/* name is a profile's: a folder there, listed or past PROFILES_MAX, so no "..", no "/" and no hidden one (the
+ * name comes from the page too). A folder on the card under an unclean name still counts. */
+static int exists(const char *name) {
+    char path[PATH_N];
+    struct stat st;
+    if (!*name || *name == '.' || strchr(name, '/') || strlen(name) > PROFILE_NAME) return 0;
+    prof_path(name, 0, path, sizeof path);
+    return !stat(path, &st) && S_ISDIR(st.st_mode);
 }
 
 /* was: the name it still has, while it is being renamed; 0 none */
@@ -93,12 +106,14 @@ int profile_active(prof_t *profile) {
         return 1;
     }
     snprintf(path, sizeof path, "%s/" ACTIVE_FILE, app_dir);
-    char *text = file_get(path, 0);
+    char *text = text_get(path);
     *profile = list[0];
     char *rest = text, *name;
-    for (int found = 0; !found && (name = strsep(&rest, "\n"));)
+    for (int found = 0; !found && (name = strsep(&rest, "\n"));) {
         for (int i = 0; i < count; ++i) /* case aside: FAT can't tell names apart by case alone */
             if (!strcasecmp(list[i].name, name)) *profile = list[i], found = 1;
+        if (!found && exists(name)) snprintf(profile->name, sizeof profile->name, "%s", name), found = 1; /* past the list's end */
+    }
     free(text);
     return 1;
 }
@@ -247,9 +262,10 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t room
 static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1", CALIB_OLD_FILE };
 static const char *const ENDING[] = { "", ".new", ".next", ".next.new" };
 
-/* a file that goes with its profile: Ear Lab's own, or one a Mac leaves in each folder it opens */
+/* a file that goes with its profile: Ear Lab's own, or one that a Mac or Windows leaves in a folder it
+ * opens */
 static int own_file(const char *file) {
-    if (!strcmp(file, ".DS_Store") || !strncmp(file, "._", 2)) return 1;
+    if (!strcmp(file, ".DS_Store") || !strncmp(file, "._", 2) || !strcasecmp(file, "Thumbs.db") || !strcasecmp(file, "desktop.ini")) return 1;
     for (size_t i = 0; i < sizeof FILES / sizeof *FILES; ++i) {
         size_t len = strlen(FILES[i]);
         for (size_t k = 0; !strncmp(file, FILES[i], len) && k < sizeof ENDING / sizeof *ENDING; ++k)
@@ -312,7 +328,7 @@ int profile_delete(const char *name) {
 void tuning_load(double values[SLIDERS]) {
     char path[PATH_N];
     file_path(SLIDERS_FILE, path, sizeof path);
-    char *text = file_get(path, 0);
+    char *text = text_get(path);
     memset(values, 0, sizeof(double) * SLIDERS);
     for (char *line = text, *next; line && *line; line = next) {
         next = line + strcspn(line, "\n");
@@ -330,7 +346,7 @@ void tuning_load(double values[SLIDERS]) {
 static int old_owed(void) {
     char path[PATH_N], *text;
     file_path(SLIDERS_FILE, path, sizeof path);
-    if ((text = file_get(path, 0))) {
+    if ((text = text_get(path))) {
         int is = !strncmp(text, SLIDERS_OWED "\n", sizeof SLIDERS_OWED);
         return free(text), is;
     }
@@ -352,7 +368,7 @@ int tuning_save(const double values[SLIDERS]) {
 int tuning_new(void) {
     char path[PATH_N], *text;
     file_path(SLIDERS_FILE, path, sizeof path);
-    int is = (text = file_get(path, 0)) && !strncmp(text, SLIDERS_NEW "\n", sizeof SLIDERS_NEW);
+    int is = (text = text_get(path)) && !strncmp(text, SLIDERS_NEW "\n", sizeof SLIDERS_NEW);
     free(text);
     return is;
 }
@@ -376,7 +392,7 @@ int place_read(const char *text, place_t *at) {
 int preview_song(char *out, size_t room, char *title, size_t tn, place_t *at) {
     char path[PATH_N];
     snprintf(path, sizeof path, "%s/" PREVIEW_FILE, app_dir);
-    char *text = file_get(path, 0), *line[3] = { "", "", "" }, *rest = text;
+    char *text = text_get(path), *line[3] = { "", "", "" }, *rest = text;
     for (int i = 0; i < 3 && rest; ++i) line[i] = strsep(&rest, "\n");
     int ok = *line[0] && strlen(line[0]) < room;
     place_t place;
@@ -401,11 +417,11 @@ int preview_song_set(const char *song, const char *title, const place_t *at) {
 
 /* ---- Pod's PEQ before Ear Lab's ------------------------------------------------------------- */
 
-#define APPLIED_MAX (64 * 1024)      /* applied.txt's size: older entries are dropped past it */
-/* in the card's EQ folder, for Pod's EQ page to import: before_ear_lab.txt, "before_ear_lab 2.txt"...; the
- * last is written over when there are that many */
+#define APPLIED_MAX (256 * 1024)     /* applied.txt's size: older entries are dropped past it */
+/* in the card's EQ folder, for Pod's EQ page to import: before_ear_lab.txt, "before_ear_lab 2.txt"... With
+ * that many, an EQ isn't replaced: no copy is ever written over */
 #define BACKUP_FILE "before_ear_lab"
-#define BACKUPS_MAX 99
+#define BACKUPS_MAX 999
 
 /* applied.txt's entries, each an EQ with its lines and the '\n' of its last, an empty line between
  * two. Gives the next entry from *pos (moving *pos past it) and its length in *len; 0 at the end. */
@@ -456,17 +472,20 @@ int peq_backup(const char *peq, char *saved, size_t room) {
     mkdir(dir, 0755);
     /* a name of its own, so that no copy is written over: each output can have its own EQ, and Ear Lab's
      * changed on Pod's page is the user's as well. The one that holds this EQ already will do. */
-    int have = 0;
+    int have = 0, room_left = 0;
     for (int number = 1; number <= BACKUPS_MAX && !have; ++number) {
         if (number == 1) snprintf(name, sizeof name, BACKUP_FILE ".txt");
         else snprintf(name, sizeof name, BACKUP_FILE " %d.txt", number);
         snprintf(path, sizeof path, "%s/%s", dir, name);
-        if (access(path, F_OK)) break;
+        if (access(path, F_OK)) {
+            room_left = 1;
+            break;
+        }
         char *text = file_get(path, 0);
         have = text && !strcmp(text, peq);
         free(text);
     }
-    int ok = have || file_put(path, peq, strlen(peq), 1);
+    int ok = have || (room_left && file_put(path, peq, strlen(peq), 1));
     LOG("profile: Pod's PEQ before Ear Lab's %s %s", have ? "is in" : ok ? "saved to" : "couldn't be saved to", path);
     if (ok) snprintf(saved, room, "%s", name);
     return ok;
@@ -507,7 +526,7 @@ void peq_applied(const char *peq) {
 
 /* fit: the filters fitted too, as the preset needs; without, the date, strength and matches alone */
 static int calib_read_at(calib_t *cal, const char *path, int fit) {
-    char *text = file_get(path, 0);
+    char *text = text_get(path);
     int bands = 0;
     memset(cal, 0, sizeof *cal);
     cal->strength = 50;

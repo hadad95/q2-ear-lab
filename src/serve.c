@@ -484,6 +484,8 @@ static void tune(rep_t *r) {
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
 }
 
+#define PROFILES_TEXT "40"
+_Static_assert(PROFILES_MAX == 40, "PROFILES_TEXT is it");
 #define DELETE_MS 10000 /* a delete's second press within this */
 
 /* "profiles": each profile, the one in use marked; New; Rename and Delete for the one in use. A
@@ -512,6 +514,11 @@ static void profiles(rep_t *r) {
         snprintf(title, sizeof title, "Delete %s", cur.name);
         row(r, "action", "pdel", title, "Its calibration and sliders too", cur.name);
     }
+    int more_there = profiles_hidden();
+    if (more_there) {
+        snprintf(title, sizeof title, "%d folder%s not shown", more_there, more_there == 1 ? "" : "s");
+        row(r, "info", "", title, "A name over 40 letters, or over " PROFILES_TEXT " profiles", "");
+    }
 }
 
 static void use(rep_t *r, const char *name) {
@@ -523,7 +530,7 @@ static void use(rep_t *r, const char *name) {
 static void pnew(rep_t *r, int args, char **fields) {
     char made[PROFILE_NAME + 8];
     int ok = profile_new(args ? fields[0] : 0, made, sizeof made);
-    if (ok == -1) return fail(r, "error", "20 profiles at most");
+    if (ok == -1) return fail(r, "error", PROFILES_TEXT " profiles at most");
     if (ok == -2) return fail(r, "error", "That name has no letters");
     if (!ok) return fail(r, "error", write_error());
     if (args) profiles(r); /* a field's reply is the level's own */

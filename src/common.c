@@ -44,6 +44,15 @@ char *file_get(const char *path, size_t *n) {
     return s;
 }
 
+char *text_get(const char *path) {
+    char *text = file_get(path, 0), *to = text;
+    if (!text) return 0;
+    for (const char *from = strncmp(text, "\xef\xbb\xbf", 3) ? text : text + 3; *from; ++from)
+        if (*from != '\r') *to++ = *from;
+    *to = 0;
+    return text;
+}
+
 void folder_sync(const char *path) {
     char folder[PATH_N];
     snprintf(folder, sizeof folder, "%.*s", (int)(strrchr(path, '/') - path), path);

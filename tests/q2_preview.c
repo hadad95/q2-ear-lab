@@ -303,7 +303,10 @@ static int fairly(const char *out, const char *song) {
     double louder = profile_chain(&none, values, PREVIEW_RATE, 44100, &chain);
     unlink(out), preview_chain(&chain, louder - 3); /* a guess that is 3 dB out */
     if (!preview_start(song, (place_t){ 3, 9, 3 })) return printf("FAIL fair: didn't start: %s\n", preview_error()), 1;
-    usleep(120000), preview_bypass(1), usleep(50000);
+    struct stat st = { 0 }; /* how far it is, however fast this machine is: 5 s with the EQ, then 2 s without */
+    for (int i = 0; i < 1000 && st.st_size < 4 * PREVIEW_RATE * 5; ++i) usleep(5000), stat(out, &st);
+    preview_bypass(1);
+    for (off_t from = st.st_size; st.st_size < from + 4 * PREVIEW_RATE * 2;) usleep(5000), stat(out, &st);
     preview_stop(), preview_bypass(0);
     FILE *file = fopen(out, "rb");
     size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, first = OUT_LEAD * OUT_PERIOD + 4800, at;

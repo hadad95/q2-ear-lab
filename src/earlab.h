@@ -20,6 +20,8 @@ void paths_init(const char *dir);
 /* path's bytes, malloc'd and NUL-terminated, *n their count when n is given; 0 when it can't be
  * read or is over 1 MiB. */
 char *file_get(const char *path, size_t *n);
+/* A text file's, as Ear Lab writes them, also when a computer's editor saved it: without \r and a byte order mark. */
+char *text_get(const char *path);
 /* path written whole: path.new, then renamed over it, so a reader never sees half of it.
  * sync: fsync it first, and its folder after, for the card. 1 when it was written. */
 int file_put(const char *path, const void *data, size_t n, int sync);

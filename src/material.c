@@ -14,7 +14,7 @@ void material_get(material_t *m) {
     char path[PATH_N], real[PATH_MAX];
     memset(m, 0, sizeof *m);
     snprintf(path, sizeof path, "%s/" MATERIAL_FILE, app_dir);
-    char *s = file_get(path, 0);
+    char *s = text_get(path);
     if (!s) return;
     s[strcspn(s, "\n")] = 0;
     for (int k = 0; k < 4; ++k) {
