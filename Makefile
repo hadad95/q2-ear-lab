@@ -68,7 +68,8 @@ QEMU = QEMU_LD_PREFIX=$(ROOTFS) QEMU_CPU=P5600 ALSA_CONFIG_PATH=$(ROOTFS)/usr/sh
 SONGS = build/songs/t.flac build/songs/t96.flac build/songs/t.mp3 build/songs/t.m4a build/songs/t-alac.m4a \
         build/songs/t.opus build/songs/t.ogg build/songs/t.wv build/songs/noise.flac
 PREVIEWS = tone.flac tone.mp3 tone.wv tone96.flac tomo.mp3 most.mp3 rate.mp3
-check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop $(PREVIEWS:%=check-q2-%)
+DAMAGED = tone.mp3 tone.wv
+check-q2: check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%)
 check-q2-ab: build/q2/q2_decoders build/q2/q2_ab $(SONGS)
 	$(QEMU) build/q2/q2_decoders $(SONGS)
 	$(QEMU) build/q2/q2_ab build/songs/out.raw build/songs/noise.flac
@@ -83,6 +84,13 @@ check-q2-slow: build/q2/q2_preview
 	$(QEMU) build/q2/q2_preview build/previews/slow.raw slow
 check-q2-loop: build/q2/q2_preview build/previews/tone.flac
 	$(QEMU) build/q2/q2_preview build/previews/loop.raw build/previews/tone.flac loop
+# read up to about 5 s of the song's 9, then again from about 6.5
+check-q2-damaged-tone.mp3: BAD = 0.55 0.72 2.5
+check-q2-damaged-tone.wv: BAD = 0.35 0.55 2.5
+check-q2-damaged-clip: build/q2/q2_preview build/songs/noise.flac
+	$(QEMU) build/q2/q2_preview - build/songs/noise.flac clip
+$(DAMAGED:%=check-q2-damaged-%): check-q2-damaged-%: build/q2/q2_preview build/previews/%
+	$(QEMU) build/q2/q2_preview build/previews/damaged-$*.raw build/previews/$* damaged $(BAD)
 $(PREVIEWS:%=check-q2-%): check-q2-%: build/q2/q2_preview build/previews/%
 	@for v in "" "vocals=40 texture=-20 temp=-15" "air=-40 sib_high=-30 thickness=25"; do \
 	    $(QEMU) build/q2/q2_preview build/previews/$*.raw build/previews/$* 3 -12 $$v || exit 1; \
@@ -150,4 +158,4 @@ build/previews/rate.mp3: build/previews/part-st.mp3 build/previews/part-st48.mp3
 
 clean:
 	rm -rf build dist
-.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop $(PREVIEWS:%=check-q2-%) clean
+.PHONY: all check check-q2 check-q2-ab check-q2-tones check-q2-output check-q2-slow check-q2-loop check-q2-damaged-clip $(DAMAGED:%=check-q2-damaged-%) $(PREVIEWS:%=check-q2-%) clean

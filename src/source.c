@@ -8,6 +8,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#define PLACES 6 /* tried in the one song there is, when a part of it can't be read */
+
 void source_init(source_t *s) {
     memset(s, 0, sizeof *s);
     material_get(&s->mat);
@@ -63,7 +65,10 @@ int source_next(source_t *s, volatile sig_atomic_t *stop, void (*note)(const cha
                 snprintf(s->name, sizeof s->name, "%s", s->last_title);
             snprintf(line, sizeof line, "Loading %s\xe2\x80\xa6", s->name);
             note(line);
-            if (!excerpt_load(path, at.start_s, at.end_s, &s->seed, &s->ex, stop, skip, sizeof skip)) {
+            int got = 0, places = 0;
+            do got = excerpt_load(path, at.start_s, at.end_s, &s->seed, &s->ex, stop, skip, sizeof skip);
+            while (got < 0 && ++places < PLACES && s->mat.kind == MAT_LAST); /* there is no other song to go to */
+            if (got < 1) {
                 LOG("source: skipped %s: %s", path, skip);
                 if (s->mat.kind == MAT_LAST) return snprintf(why, n, "The last song can't be played: %s", skip), 0;
                 continue;

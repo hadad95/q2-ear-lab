@@ -99,8 +99,8 @@ int main(int argc, char **argv) {
     cue &= excerpt_load(argv[2], 25, 0, &seed, &e, &stop, why, sizeof why) && fabs(e.song_s - 35) < 0.1 && e.start_s > 25;
     excerpt_free(&e);
     /* a file whose length is missing or wrong, not reaching the track: the track's own */
-    cue &= !excerpt_load(argv[2], 70, 130, &seed, &e, &stop, why, sizeof why) && !strstr(why, "too short");
-    cue &= !excerpt_load(argv[2], 70, 0, &seed, &e, &stop, why, sizeof why) && !strstr(why, "too short");
+    cue &= excerpt_load(argv[2], 70, 130, &seed, &e, &stop, why, sizeof why) < 1 && !strstr(why, "too short");
+    cue &= excerpt_load(argv[2], 70, 0, &seed, &e, &stop, why, sizeof why) < 1 && !strstr(why, "too short");
     cue &= !excerpt_load(argv[2], 10, 30, &seed, &e, &stop, why, sizeof why) && strstr(why, "too short");
     printf("%s excerpt of a CUE track\n", cue ? "ok  " : "FAIL");
     ok &= cue;

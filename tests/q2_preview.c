@@ -15,7 +15,11 @@
  * that takes no more sound without saying so (a pipe nobody reads).
  *   q2_preview OUT.raw output
  * And a slow card: a song's first sound faded in however late it is, and leaving without waiting for it.
- *   q2_preview OUT.raw slow */
+ *   q2_preview OUT.raw slow
+ * And a damaged one: a song whose bytes from FROM to TO, shares of its file, can't be read goes on after them,
+ * at least SECONDS of its tone before it starts again; and a training clip from a damaged song.
+ *   q2_preview OUT.raw SONG damaged FROM TO SECONDS
+ *   q2_preview OUT.raw SONG clip */
 #include "earlab.h"
 #include "excerpt.h"
 #include "output.h"
@@ -34,6 +38,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -274,6 +279,83 @@ static int output(const char *out) {
     return bad | stalled(out);
 }
 
+/* the seconds of sound, or of silence, from frame *at on; *at moved past them */
+static double stretch(const short *pcm, size_t frames, size_t *at, int sound) {
+    size_t from = *at;
+    for (; *at + 480 <= frames; *at += 480) {
+        int loud = 0;
+        for (size_t i = *at; i < *at + 480; ++i) loud |= abs(pcm[2 * i]) > 1000;
+        if (loud != sound) break;
+    }
+    return (double)(*at - from) / PREVIEW_RATE;
+}
+
+/* ---- A damaged card: bytes bad_from to bad_to of the song can't be read ---- */
+
+static const char *volatile bad_song; /* its name, 0 none */
+static long bad_from, bad_to;
+/* FFmpeg's reads come here too: the program's own symbol goes before libc's */
+ssize_t read(int fd, void *into, size_t len) {
+    if (bad_song && fd > 2) {
+        char link[64], path[PATH_N];
+        snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+        ssize_t got = readlink(link, path, sizeof path - 1);
+        long at = lseek(fd, 0, SEEK_CUR);
+        path[got > 0 ? got : 0] = 0;
+        if (strstr(path, bad_song) && at < bad_to && at + (long)len > bad_from) {
+            if (at >= bad_from) return errno = EIO, -1;
+            len = (size_t)(bad_from - at);
+        }
+    }
+    return syscall(SYS_read, fd, into, len);
+}
+
+/* The song's tone lasts from 3 s to 9 s, and the part from FROM to TO of the file, in its middle, can't be read:
+ * from 4 s on, the tone before it and the tone after it, before the 3 s of silence it starts again with. */
+static int damaged(const char *out, const char *song, double from, double to, double want) {
+    static short pcm[2 * PREVIEW_RATE * 60];
+    struct stat st;
+    chain_t chain = { .n = 0, .g = 1 };
+    if (stat(song, &st)) return printf("FAIL damaged %s: not there\n", song), 1;
+    unlink(out), preview_chain(&chain);
+    bad_from = (long)(from * (double)st.st_size), bad_to = (long)(to * (double)st.st_size), bad_song = song;
+    if (!preview_start(song, (place_t){ 0, 0, 4 })) return printf("FAIL damaged %s: didn't start: %s\n", song, preview_error()), 1;
+    sleep(1);
+    preview_stop(), bad_song = 0;
+    FILE *file = fopen(out, "rb");
+    size_t frames = file ? fread(pcm, 4, PREVIEW_RATE * 60, file) : 0, at = OUT_LEAD * OUT_PERIOD;
+    if (file) fclose(file);
+    double tone = 0, quiet = 0;
+    while (quiet < 1 && at + 480 <= frames) {
+        double some = stretch(pcm, frames, &at, 1);
+        tone += some, quiet = stretch(pcm, frames, &at, 0);
+    }
+    int ok = quiet >= 1 && tone > want && tone < 5;
+    printf("%s damaged %s: %.2f s of tone before it starts again (want over %.1f)%s\n", ok ? "ok  " : "FAIL", song, tone, want, preview_error());
+    return !ok;
+}
+
+/* a clip comes from random places of a song with a bad part in them: some decode, and those that
+ * don't are told from a song that can't be played at all */
+static int damaged_clip(const char *song) {
+    struct stat st;
+    volatile sig_atomic_t stop = 0;
+    unsigned seed = 1;
+    char why[96];
+    int got[3] = { 0 };
+    if (stat(song, &st)) return printf("FAIL damaged %s: not there\n", song), 1;
+    bad_from = st.st_size * 30 / 100, bad_to = st.st_size * 34 / 100, bad_song = song;
+    for (int i = 0; i < 12; ++i) {
+        excerpt_t ex;
+        ++got[1 + excerpt_load(song, 0, 0, &seed, &ex, &stop, why, sizeof why)];
+        excerpt_free(&ex);
+    }
+    bad_song = 0;
+    int ok = got[0] && got[2] && !got[1];
+    printf("%s damaged %s: of 12 clips %d decoded, %d were at the damage\n", ok ? "ok  " : "FAIL", song, got[2], got[0]);
+    return !ok;
+}
+
 /* ---- A slow card: the song is a pipe, which gives it as late as each check needs ---- */
 
 #define SLOW_S 2 /* a 1 kHz tone at -12 dBFS from its first sample on, as WAV */
@@ -368,17 +450,6 @@ static int slow_checks(const char *out) {
     return bad | !ok;
 }
 
-/* the seconds of sound, or of silence, from frame *at on; *at moved past them */
-static double stretch(const short *pcm, size_t frames, size_t *at, int sound) {
-    size_t from = *at;
-    for (; *at + 480 <= frames; *at += 480) {
-        int loud = 0;
-        for (size_t i = *at; i < *at + 480; ++i) loud |= abs(pcm[2 * i]) > 1000;
-        if (loud != sound) break;
-    }
-    return (double)(*at - from) / PREVIEW_RATE;
-}
-
 static int loops(const char *out, const char *song) {
     /* the tone lasts from 3 s to 9 s, or to end_s: first what is left of it, then silence, then all of it */
     static const struct { place_t at; double left, silent, tone; } CASE[] = {
@@ -416,6 +487,13 @@ int main(int argc, char **argv) {
         snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
         taken = 1, gain_level = -1;
         return loops(argv[1], argv[2]);
+    }
+    if (argc == 4 && !strcmp(argv[3], "clip")) return paths_init("build"), damaged_clip(argv[2]);
+    if (argc == 7 && !strcmp(argv[3], "damaged")) {
+        paths_init("build");
+        snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]);
+        taken = 1, gain_level = -1;
+        return damaged(argv[1], argv[2], atof(argv[4]), atof(argv[5]), atof(argv[6]));
     }
     if (argc == 3 && !strcmp(argv[2], "slow")) {
         paths_init("build");

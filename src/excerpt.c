@@ -135,10 +135,10 @@ int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, e
         }
     }
     if (*stop) snprintf(why, wn, "stopped");
-    else if (e->frames < want) snprintf(why, wn, "ended after %.1f s", (double)e->frames / AB_RATE);
+    else if (e->frames < want) ok = -1, snprintf(why, wn, "ended after %.1f s", (double)e->frames / AB_RATE);
     else ok = 1;
 done:
-    if (!ok) excerpt_free(e);
+    if (ok < 1) excerpt_free(e);
     av_frame_free(&fr), av_packet_free(&pkt), swr_free(&swr), avcodec_free_context(&dc);
     avformat_close_input(&ic), av_dict_free(&opts);
     return ok;

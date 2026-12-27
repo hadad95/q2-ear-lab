@@ -71,6 +71,7 @@
   - When Q2 Pod's output changes during a run, as when Bluetooth connects or drops, Ear Lab goes on over the new one. Return leaves a run that is still waiting for its output.
   - **Calibrate** keeps its answers when the sound is lost, and when you leave it halfway: *Go on with the last test* is there the next time, until the Q2 restarts. Its Return menu sets the volume with **<** and **>**.
   - On Bluetooth, **Calibrate** lights *Reference* and *Test* when you hear them, not up to a few tenths of a second before.
+  - A part of a song that the card can't read is passed over in MP3 and WavPack too: Sliders' song started again there. With *Last song played*, a training run takes its clip from another part of the song.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

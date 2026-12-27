@@ -89,6 +89,19 @@ static int given_up(void *arg) {
     return !streaming;
 }
 
+/* On from byte at: past a place the card can't read, when a time can't be sought there. MP3 and WavPack find one by
+ * reading up to it. MP3's next frame is found by itself, WavPack's block is looked for. */
+static void seek_byte(AVFormatContext *ic, int64_t at, int wavpack) {
+    if (av_seek_frame(ic, -1, at, AVSEEK_FLAG_BYTE) < 0 || !wavpack) return;
+    unsigned last = 0;
+    for (int i = 0; i < 1 << 20 && !avio_feof(ic->pb) && streaming; ++i) {
+        last = last << 8 | (unsigned)avio_r8(ic->pb);
+        if (last != MKBETAG('w', 'v', 'p', 'k')) continue;
+        avio_seek(ic->pb, -4, SEEK_CUR);
+        return;
+    }
+}
+
 static void *decode_thread(void *arg) {
     (void)arg;
     flush_denormals();
@@ -103,9 +116,12 @@ static void *decode_thread(void *arg) {
     char url[PATH_N + 8];
     int si = -1, err = 0, empty = 0; /* empty: passes in a row that gave no sound */
     int unread = 0, damaged = 0;     /* reads failed since the last sound; damaged: said in the log */
+    int64_t bad = 0;                 /* the byte the first of them failed at */
+    int jumped = 0;                  /* sought by bytes: the times FFmpeg gives count from there */
     double end = song_at.end_s, from = song_at.at_s; /* from: this pass's start */
     if (from < song_at.start_s || (end > 0 && from >= end)) from = song_at.start_s;
     snprintf(url, sizeof url, "file:%s", song);
+again:
     av_dict_set(&opts, "protocol_whitelist", "file", 0); /* a playlist on the card opens nothing */
     if (!pkt || !fr || !(ic = avformat_alloc_context())) {
         error = "Out of memory";
@@ -127,6 +143,8 @@ static void *decode_thread(void *arg) {
     LOG("preview: %s, %s, %d Hz, %d ch, from %.1f s to %s", song, codec->name, dc->sample_rate,
         dc->channels, from, end > 0 ? "the cue's end" : "the end");
     double tb = av_q2d(st->time_base), next = from; /* next: where the frame after this one starts */
+    /* a second of the file, in bytes */
+    int64_t second = ic->duration > AV_TIME_BASE ? avio_size(ic->pb) / (ic->duration / AV_TIME_BASE) : 40000;
     int64_t in_layout = 0; /* what swr was made for: a song can change layout, format or rate */
     int in_fmt = -1, in_rate = 0;
     for (int seek = 1, ended = 0; streaming;) {
@@ -136,14 +154,22 @@ static void *decode_thread(void *arg) {
                 break;
             }
             from = song_at.start_s, seek = 1, ended = 0;
+            if (jumped) { /* its index of times is no good any more */
+                jumped = 0, swr_free(&swr), avcodec_free_context(&dc), avformat_close_input(&ic);
+                goto again;
+            }
         }
         if (seek) {
-            av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+            if (!jumped) jumped = unread > 1;
+            if (!jumped) jumped = av_seek_frame(ic, -1, (int64_t)(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD) < 0 && unread;
+            if (jumped)
+                seek_byte(ic, bad + unread * second, codec->id == AV_CODEC_ID_WAVPACK);
             avcodec_flush_buffers(dc);
             seek = 0, next = from;
         }
         int got = av_read_frame(ic, pkt);
         if (got < 0) { /* the end; or a place the card can't read, passed over a second further each time */
+            if (!unread) bad = avio_tell(ic->pb);
             if (got == AVERROR_EOF || ++unread > UNREAD_MAX) ended = 1, unread = 0;
             else from = (from > next ? from : next) + 1, seek = 1;
             if (seek && !damaged++) LOG("preview: a part of %s can't be read (%d)", song, got);
@@ -158,7 +184,7 @@ static void *decode_thread(void *arg) {
         while (streaming && got >= 0 && avcodec_receive_frame(dc, fr) >= 0) {
             int64_t ts = fr->best_effort_timestamp;
             /* only the first of a packet's frames has a time in some formats, as APE */
-            double at = ts == AV_NOPTS_VALUE ? next : (double)ts * tb;
+            double at = ts == AV_NOPTS_VALUE || jumped ? next : (double)ts * tb;
             double len = (double)fr->nb_samples / fr->sample_rate;
             next = at + len;
             if (at + len < from) continue; /* before the start, past the seek's key frame */

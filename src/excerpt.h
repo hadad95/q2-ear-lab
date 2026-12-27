@@ -18,8 +18,9 @@ typedef struct {
 
 /* path's excerpt into e: from a random place within the song's middle half (its centre when the
  * song is shorter), EXCERPT_S long. from_s and to_s: a CUE track's part of the file, taken as the
- * song (0 and 0: the whole file; to_s 0: to its end). 1 when decoded; else 0 with why (for the log). Gives up when
- * *stop is set. */
+ * song (0 and 0: the whole file; to_s 0: to its end). 1 when decoded; else 0 with why (for the log), or -1
+ * when it is that place that doesn't decode to its end, such as a part of the card that can't be read: another may.
+ * Gives up when *stop is set. */
 int excerpt_load(const char *path, double from_s, double to_s, unsigned *seed, excerpt_t *e, volatile sig_atomic_t *stop, char *why, size_t n);
 void excerpt_free(excerpt_t *e);
 
