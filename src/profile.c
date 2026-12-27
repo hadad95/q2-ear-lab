@@ -1,7 +1,7 @@
 /* Adapted from q2-attune v1.2.1 (src/store.c). */
 /* Tuning's state on the card. Profiles, one per IEM, each a folder app_dir/profiles/<name>/
- * (its name is the profile's, so the card reads plainly in a reader) holding Tuning's slider values
- * in tuning.txt ("key=value" a line, dB), the calibration in calib.txt (its matches and strength;
+ * (its name is the profile's, so the card reads plainly in a reader) holding Tuning's sliders
+ * in sliders.txt ("key=step" a line), the calibration in calib.txt (its matches and strength;
  * the filters are fitted again when it is read) and the one before it in calib.txt.1;
  * app_dir/profile.txt names the one in use. The preset of the one in use is exported to the card's EQ
  * folder as "Ear Lab - <name>.txt", where Q2 Pod's EQ page imports from. The preview song,
@@ -212,7 +212,7 @@ int profile_rename(const char *old, const char *name_in, char *made, size_t n) {
 }
 
 int profile_delete(const char *name) {
-    static const char *const FILES[] = { TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
+    static const char *const FILES[] = { SLIDERS_FILE, TUNING_FILE, CALIB_FILE, CALIB_FILE ".1" };
     prof_t l[PROFILES_MAX], cur;
     char path[PATH_N], keep[PROFILE_NAME + 8];
     int n = profile_list(l, PROFILES_MAX);
@@ -240,7 +240,7 @@ int profile_delete(const char *name) {
 
 void tuning_load(double v[SLIDERS]) {
     char path[PATH_N];
-    file_path(TUNING_FILE, path, sizeof path);
+    file_path(SLIDERS_FILE, path, sizeof path);
     char *s = file_get(path, 0);
     memset(v, 0, sizeof(double) * SLIDERS);
     for (char *line = s, *next; line && *line; line = next) {
@@ -250,7 +250,7 @@ void tuning_load(double v[SLIDERS]) {
         if (!eq) continue;
         *eq = 0;
         for (int i = 0; i < SLIDERS; ++i)
-            if (!strcmp(line, SLIDER[i].key)) v[i] = slider_clamp(i, strtod(eq + 1, 0));
+            if (!strcmp(line, SLIDER[i].key)) v[i] = slider_clamp(strtod(eq + 1, 0));
     }
     free(s);
 }
@@ -260,10 +260,18 @@ int tuning_save(const double v[SLIDERS]) {
     size_t n = 0;
     for (int i = 0; i < SLIDERS; ++i)
         n += (size_t)snprintf(text + n, sizeof text - n, "%s=%g\n", SLIDER[i].key, v[i]);
-    file_path(TUNING_FILE, path, sizeof path);
+    file_path(SLIDERS_FILE, path, sizeof path);
     int ok = file_put(path, text, n, 1);
     if (!ok) LOG("profile: can't write %s", path);
     return ok;
+}
+
+int tuning_new(void) {
+    char path[PATH_N], *s;
+    file_path(SLIDERS_FILE, path, sizeof path);
+    int is = (s = file_get(path, 0)) && !strncmp(s, SLIDERS_NEW "\n", sizeof SLIDERS_NEW);
+    free(s);
+    return is;
 }
 
 int tuning_flat(const double v[SLIDERS]) {

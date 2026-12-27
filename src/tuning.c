@@ -1,6 +1,6 @@
 /* Adapted from q2-attune v1.2.1 (src/tuning.c). */
 /* Tuning: the full-screen slider editor Q2 Pod runs for the page's Sliders row ($Q2_URI "tuning").
- * The wheel moves between rows; Centre takes a slider, the wheel then steps it 0.5 dB, and Centre
+ * The wheel moves between rows; Centre takes a slider, the wheel then steps it, and Centre
  * or Return lets it go. Return on a row leaves. While it runs it has the sound and plays the
  * preview song chosen on the page, from its start and round again, through the sliders' filters
  * (preview.c); Pod's music is paused first, and stays paused where it was after Tuning. Nothing
@@ -72,8 +72,10 @@ static void draw_row(int r, int y) {
         list_row(y, sel, taken, "Calibration", val, &b);
     } else if (k >= 0) {
         const slider_t *s = &SLIDER[k];
-        bar_t b = { s->min, s->max, 0, vs.v[k] };
-        db_text(vs.v[k], val, sizeof val);
+        bar_t b = { -SLIDER_END, SLIDER_END, 0, vs.v[k] };
+        if (!s->band[1].fc || !vs.v[k]) db_text(vs.v[k] * s->band[0].step, val, sizeof val);
+        else /* Temperature's four filters add up to a tilt: 0.1 dB a step at each end of the range */
+            snprintf(val, sizeof val, "%s %.1f", vs.v[k] < 0 ? s->low : s->high, fabs(vs.v[k]) * 0.1);
         list_row(y, sel, taken, s->name, val, &b);
     } else {
         static const char *const NAME[] = { "EQ preview", "Apply to Pod's EQ", "Save to EQ folder",
@@ -152,7 +154,7 @@ static void press(void) {
         break;
     case A_RESET:
         memset(vs.v, 0, sizeof vs.v), vs.changed = 1, chain_update(), let_go();
-        toast("All sliders at 0 dB");
+        toast("All sliders at 0");
         break;
     }
     vs.dirty = 1;
@@ -170,7 +172,7 @@ static void input(const event_t *e) {
             v = v < 0 ? 0 : v > 100 ? 100 : v;
             if (v != cal.strength) cal.strength = v, vs.cal_changed = 1, chain_update(), vs.dirty = 1;
         } else if (vs.taken && k >= 0) {
-            double v = slider_clamp(k, vs.v[k] + n * SLIDER_STEP);
+            double v = slider_clamp(vs.v[k] + n);
             if (v != vs.v[k]) vs.v[k] = v, vs.changed = 1, chain_update(), vs.dirty = 1;
         } else
             select_row(vs.sel + n);
@@ -259,6 +261,7 @@ int tuning_main(int argc, char **argv) {
     memset(&vs, 0, sizeof vs);
     vs.vol.level = vs.vol.start = -1;
     tuning_load(vs.v);
+    vs.changed = tuning_new(); /* seen now: saved without its mark */
     calib_load(&cal);
     vs.base = cal.have, vs.rows = vs.base + SLIDERS + ACTIONS;
     int found = song_find();

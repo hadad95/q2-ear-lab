@@ -13,7 +13,7 @@ typedef struct {
     double fc, gain, q;    /* Hz, dB, Q */
 } band_t;
 
-#define BANDS_MAX 20 /* a calibration's filters and every slider's (Q2 Pod takes 30); a trial's change is one or two */
+#define BANDS_MAX 24 /* a calibration's 8 filters and the sliders' 13 (Q2 Pod takes 30); a trial's change is one or two */
 typedef struct {
     int n;
     band_t b[BANDS_MAX];
@@ -40,25 +40,28 @@ double preset_auto_preamp(const preset_t *p, double rate);
  * filter. Its length, or 0 when it doesn't fit in n. */
 size_t preset_text(const preset_t *p, char *out, size_t n);
 
-/* ---- Tuning's sliders: starting values, to be tuned by ear, in this one table ------------ */
+/* ---- Tuning's sliders, in steps: a step is always the same dB ------------------------------ */
 
-#define SLIDERS 8
+#define SLIDERS 10
+#define SLIDER_BANDS 4
+#define SLIDER_END 40 /* each goes from -40 to 40 */
 typedef struct {
-    const char *key;   /* in the card's tuning file */
-    const char *name;  /* on screen */
-    double min, max;   /* dB, the slider's ends */
-    int type;          /* the band it moves (Tilt: the HSC; its LSC takes the opposite gain) */
-    double fc, q;
+    int type;           /* F_ */
+    double fc, q, step; /* step: the dB one step adds */
+} slider_band_t;
+typedef struct {
+    const char *key;       /* in a profile's sliders.txt */
+    const char *name;      /* on screen, */
+    const char *low, *high; /* and what each end does */
+    slider_band_t band[SLIDER_BANDS]; /* the filters it moves; fc 0 past the last */
 } slider_t;
 extern const slider_t SLIDER[SLIDERS];
-enum { S_TILT }; /* the one slider that moves two bands */
-#define SLIDER_STEP 0.5
 
-/* Tuning's bands appended to p. A slider at 0 dB adds none, unless keep: the preview's
- * chain keeps every band in its place, so a slider crossing 0 dB keeps its band's memory. */
+/* Tuning's bands appended to p. A slider at 0 adds none, unless keep: the preview's
+ * chain keeps every band in its place, so a slider crossing 0 keeps its band's memory. */
 void tuning_bands(const double v[SLIDERS], preset_t *p, int keep);
-/* v clamped to slider i's range and its 0.5 dB steps. */
-double slider_clamp(int i, double v);
+/* v as a slider's whole step, -SLIDER_END to SLIDER_END. */
+double slider_clamp(double v);
 
 /* ---- The chain: float, stereo, a block at a time ------------------------------------------ */
 

@@ -12,7 +12,7 @@ LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.
 # what the host checks build too; then what needs the Q2's screen, ALSA or FFmpeg
 SRC = src/common.c src/log.c src/store.c src/serve.c src/dsp.c src/loud.c src/ab.c src/handover.c src/theme.c \
       src/stair.c src/bands.c src/modes.c src/words.c src/fix.c src/results.c src/rest.c src/material.c src/history.c src/help.c \
-      src/pcmwrite.c src/calib.c src/eq.c src/profile.c src/import.c
+      src/pcmwrite.c src/calib.c src/eq.c src/profile.c src/import.c src/old_sliders.c
 Q2_SRC = src/main.c $(SRC) src/run.c src/listen.c src/train.c src/fixit.c src/tuning.c src/calibrate.c src/chart.c src/helpview.c src/ui.c src/screen.c src/output.c src/sound.c src/preview.c src/excerpt.c src/source.c
 FFMPEG ?= $(HOME)/.cache/q2/ffmpeg-4.2
 DIST = dist/.ear-lab
@@ -76,7 +76,7 @@ check-q2-tones: build/q2/q2_preview
 	@mkdir -p build/previews
 	$(QEMU) build/q2/q2_preview build/previews/tones.raw tones
 $(PREVIEWS:%=check-q2-%): check-q2-%: build/q2/q2_preview build/previews/%
-	@for v in "" "presence=4 body=-2 tilt=1.5" "air=-4 sibilance=-6 warmth=3"; do \
+	@for v in "" "vocals=40 texture=-20 temp=-15" "air=-40 sib_high=-30 thickness=25"; do \
 	    $(QEMU) build/q2/q2_preview build/previews/$*.raw build/previews/$* 3 -12 $$v || exit 1; \
 	done
 build/q2/q2_decoders: build/q2/q2_decoders.o build/q2/crt-q2.o

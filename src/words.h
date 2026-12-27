@@ -1,7 +1,7 @@
 /* Ear Lab's word table (PLAN.md, mode 4: Name the change): each word a change and its filter.
- * It starts from Attune's sliders (q2-attune src/dsp.c, SLIDER), both ends of each, with Attune's
- * filter for each, so a word both apps use means the same change; then adds words Attune has no
- * slider for: boxy, nasal, and sibilant (a boost). Every filter is a starting value, to be checked
+ * They are Ear Lab's own, not Tuning's sliders, which have other filters: the words started from the
+ * eight sliders Attune had, and keep those filters so that scores stay comparable. Boxy, nasal and
+ * sibilant (a boost) were added. Every filter is a starting value, to be checked
  * by ear. */
 #ifndef WORDS_H
 #define WORDS_H

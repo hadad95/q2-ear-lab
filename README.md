@@ -1,6 +1,6 @@
 # Ear Lab
 
-Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music. **Tuning** then puts that to use: a listening test and eight sliders that set the Q2's EQ to your ears and the IEMs you're wearing.
+Critical listening training for the Shanling Q2, as a Q2 Pod card app. It trains you to hear and name changes in frequency response, the skill behind reading a graph and hearing it, played with your own music. **Tuning** then puts that to use: a listening test and ten sliders that set the Q2's EQ to your ears and the IEMs you're wearing.
 
 It is built on published listener-training research, mainly Harman's (see [Research basis](#research-basis)). It is a training tool, not a game and not a hearing test. Results are reported the way the research reports them: a threshold in dB, at a stated frequency resolution, at 70.7% correct.
 
@@ -17,7 +17,7 @@ It is built on published listener-training research, mainly Harman's (see [Resea
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, its name in a scroll box, matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
-    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders, with Tilt at -3 dB and Body at +3 dB: the curve, and the sliders from Tilt to Edge"></td>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders, with Temperature towards Cool and Bass texture at +3 dB: the curve, and the sliders from Temperature to Overtones"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 10 kHz against 1 kHz, 21% done, with the Quieter, Same and Louder answers"></td>
@@ -50,6 +50,8 @@ Ear Lab replaces [Attune](https://github.com/hadad95/q2-attune). Its sliders, Ca
 1. Install or update Ear Lab, and **open it once**. It copies Attune's profiles, calibrations and preview song, and leaves Attune's own files as they are.
 2. Check that your profiles are in **Tuning → Profile**.
 3. Only then remove Attune: that deletes its folder, with its profiles.
+
+Ear Lab's sliders are not Attune's, so **they start at 0**. Your old sound, calibration included, is saved exactly as `/mnt/mmc/EQ/Ear Lab old - <profile>.txt`, which Pod's EQ page can import. Your calibrations carry over as they are, and Pod's EQ keeps playing what it did until you choose **Apply**.
 
 The copy is made only while Ear Lab has no profiles of its own, so changes you make in Attune afterwards don't reach Ear Lab.
 
@@ -105,7 +107,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Calibrate** | The listening test for the profile in use, with the date and strength of its calibration. |
 | **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
 | **Preview song** | The song the sliders play on: browse the card, or use the song playing now. |
-| **Sliders** | Eight sliders named for what you hear: see [Sliders](#sliders). |
+| **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
 | **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
@@ -134,23 +136,27 @@ How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there b
 
 The **Sliders** row pauses your music and plays your preview song, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
 
-The wheel moves between sliders. Centre takes one, the wheel steps it by 0.5 dB, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
+The wheel moves between sliders. Centre takes one, the wheel steps it, and Centre or Return lets go. Play/Pause pauses the preview, and `<` and `>` set the volume.
 
 **EQ preview** switches your EQ off to compare. Both sides play at the same level, so you hear only what the EQ does. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
 
-| Slider | Filter | Range |
-|---|---|---|
-| Calibration | Your calibration's strength | 0–100%, shown when you have one |
-| Dark ↔ Bright | Low and high shelves at 1 kHz, opposite gains | ±3 dB |
-| Rumble | Low shelf, 60 Hz | ±6 dB |
-| Body | Peak, 120 Hz | ±6 dB |
-| Clarity ↔ Warmth | Peak, 300 Hz | ±4 dB |
-| Presence | Peak, 2 kHz | ±4 dB |
-| Edge | Peak, 4 kHz | ±4 dB |
-| Sibilance | Peak, 7 kHz | 0 to −9 dB |
-| Air | High shelf, 10 kHz | ±4 dB |
+Each slider goes from −40 to +40 in single steps, and a step is always the same change in dB.
 
-Where a word in **Name the change** has a slider, both use the same filter, so what you learn to hear there is what the slider does. Boxy and nasal have no slider, and Sibilance only turns down.
+| Slider | − end | + end | Filter | At ±40 |
+|---|---|---|---|---|
+| Calibration | | | Your calibration's strength, shown when you have one | 0–100% |
+| Temperature | Cool | Warm | Four high shelves, 33 Hz to 11.3 kHz: a tilt of the whole range | about ±4 dB at each end |
+| Bass extension | Light | Deep | Low shelf, 70 Hz | ±10 dB |
+| Bass texture | Tight | Punchy | Peak, 100 Hz | ±8 dB |
+| Note thickness | Lean | Full | Peak, 200 Hz | ±4.8 dB |
+| Vocals | Back | Forward | Peak, 650 Hz | ±5 dB |
+| Overtones | Smooth | Vivid | Peak, 3 kHz | ±4 dB |
+| Sibilance (low) | Soft | Crisp | Peak, 5.8 kHz | ±4 dB |
+| Sibilance (high) | Soft | Crisp | Peak, 9.2 kHz | ±4 dB |
+| Definition | Relaxed | Sharp | Wide peak, 7.5 kHz: tone only, not attack | ±4 dB |
+| Air | Closed | Open | High shelf, 10 kHz | ±10 dB |
+
+Training's **Name the change** has filters of its own, so a word there, such as warmer, isn't quite what a slider with the same word does.
 
 ## Files on the card
 
@@ -161,7 +167,8 @@ In `/mnt/mmc/.q2/apps/ear-lab/`, or `/mnt/mmc/.ear-lab/` before Q2 Pod 2.0.6:
 | `history.csv` | One row per trial (run, time, mode, level, band, gain, Q, answer, correct, material), RFC 4180 CSV, for analysing on a computer. Results are read back from it. |
 | `seen.txt` | Which help pages have been shown, so each shows by itself only once |
 | `material.txt` | The material chosen on the Sound source row |
-| `profiles/<name>/tuning.txt` | A profile's sliders; its folder is named after it |
+| `profiles/<name>/sliders.txt` | A profile's sliders, in steps; its folder is named after it |
+| `profiles/<name>/tuning.txt` | Its sliders in Attune, if it came from there. Kept, but no longer used. |
 | `profiles/<name>/calib.txt` | Its calibration: date, strength, each band's result and any band not heard. `calib.txt.1` is the one before it. |
 | `profile.txt` | Which profile is in use |
 | `preview.txt` | The path of your preview song (shared by all profiles) |
@@ -208,7 +215,9 @@ make check-q2   # the Q2 build under qemu-mipsel, against Q2 Pod's own libraries
 ## Credits
 
 - Tuning, and much of the audio, screen and hand-over code, come from [q2-attune](https://github.com/hadad95/q2-attune); each file says where it came from.
-- Calibrate is inspired by AudioDore's SoundEQ Dore, and Tuning by HiBy's MSEB. Their sliders, filters, test procedure and screens are not copied, and Ear Lab is not affiliated with either.
+- Tuning is based on HiBy's MSEB. The sliders' filter values were read from the GPLv3 players Compás and SonixOS; they haven't been checked against HiBy's own.
+- Calibrate is inspired by AudioDore's SoundEQ Dore; its test procedure and screens are Ear Lab's own.
+- Ear Lab is not affiliated with HiBy or AudioDore.
 - Text is drawn with [stb_truetype](https://github.com/nothings/stb) (public domain) and the Q2's own font.
 
 ## License

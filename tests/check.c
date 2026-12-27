@@ -338,15 +338,30 @@ static void check_sliders(void) {
     CHECK(p.n == 0 && preset_text(&p, text, sizeof text) && pod_accepts(text) &&
           strstr(text, ": OFF "));
     p.n = 0, tuning_bands(v, &p, 1);
-    CHECK(p.n == SLIDERS + 1); /* Tilt's two bands */
+    CHECK(p.n == SLIDERS + 3); /* Temperature's four */
 
-    v[S_TILT] = 2.5;
-    p.n = 0, tuning_bands(v, &p, 0);
-    CHECK(p.n == 2 && p.b[0].type == F_LSC && p.b[0].gain == -2.5 && p.b[1].type == F_HSC &&
-          p.b[1].gain == 2.5 && p.b[0].fc == 1000 && p.b[0].q == 0.5);
-    /* the tilt pivots: 0 dB at 1 kHz, the ends opposite */
-    CHECK(NEAR(preset_db(&p, 1000, 48000), 0, 1e-9) && preset_db(&p, 30, 48000) < -2 &&
-          preset_db(&p, 15000, 48000) > 2);
+    /* each slider's filters and dB a step (HiBy's MSEB, by TUNING's table): +40, -40; 0 adds none */
+    static const struct { const char *key; int type; double fc, q, step; } WANT[SLIDERS] = {
+        { "temp", F_HSC, 33, 0.4425, -0.06 },        { "extension", F_LSC, 70, 0.7289, 0.25 },
+        { "texture", F_PK, 100, 0.8571, 0.2 },       { "thickness", F_PK, 200, 0.6667, 0.12 },
+        { "vocals", F_PK, 650, 0.4041, 0.125 },      { "overtones", F_PK, 3000, 1.414, 0.1 },
+        { "sib_low", F_PK, 5800, 0.9991, 0.1 },      { "sib_high", F_PK, 9200, 0.9991, 0.1 },
+        { "impulse", F_PK, 7500, 0.4041, 0.1 },      { "air", F_HSC, 10000, 0.7289, 0.25 },
+    };
+    static const double TEMP_FC[] = { 33, 231, 1617, 11319 };
+    for (int i = 0; i < SLIDERS; ++i)
+        for (int end = -40; end <= 40; end += 80) {
+            double one[SLIDERS] = { 0 };
+            one[i] = end, p.n = 0, tuning_bands(one, &p, 0);
+            CHECK(!strcmp(SLIDER[i].key, WANT[i].key) && p.n == (i ? 1 : 4));
+            for (int k = 0; k < p.n; ++k)
+                CHECK(p.b[k].type == WANT[i].type && p.b[k].fc == (i ? WANT[i].fc : TEMP_FC[k]) && p.b[k].q == WANT[i].q &&
+                      NEAR(p.b[k].gain, end * WANT[i].step, 1e-12));
+        }
+    /* Temperature: + is warmer, about 4 dB more bass and 4 dB less treble than at 600 Hz */
+    v[0] = 40, p.n = 0, tuning_bands(v, &p, 0);
+    CHECK(NEAR(preset_db(&p, 20, 48000) - preset_db(&p, 600, 48000), 4.0, 0.1) &&
+          NEAR(preset_db(&p, 16000, 48000) - preset_db(&p, 600, 48000), -4.2, 0.1));
     /* a sweep, its coefficients worked out once, gives each point's response exactly */
     {
         double f[40], db[40];
@@ -357,16 +372,15 @@ static void check_sliders(void) {
         CHECK(same);
     }
 
-    for (int i = 0; i < SLIDERS; ++i) lo[i] = SLIDER[i].min, hi[i] = SLIDER[i].max;
+    for (int i = 0; i < SLIDERS; ++i) lo[i] = -SLIDER_END, hi[i] = SLIDER_END;
     p.n = 0, tuning_bands(hi, &p, 0);
-    CHECK(p.n <= BANDS_MAX && preset_text(&p, text, sizeof text) && pod_accepts(text));
+    CHECK(p.n == 13 && preset_text(&p, text, sizeof text) && pod_accepts(text));
     p.n = 0, tuning_bands(lo, &p, 0);
     CHECK(preset_text(&p, text, sizeof text) && pod_accepts(text));
-    CHECK(strstr(text, "Filter 1: ON LSC Fc 1000 Hz Gain 3 dB Q 0.5\n"));
-
-    /* steps of 0.5 dB, inside each slider's range; Sibilance cuts only */
-    CHECK(slider_clamp(1, 1.26) == 1.5 && slider_clamp(1, -1.24) == -1 && slider_clamp(0, 9) == 3);
-    CHECK(slider_clamp(6, 2) == 0 && slider_clamp(6, -10) == -9 && slider_clamp(6, -7) == -7 && slider_clamp(2, 7) == 6 && !signbit(slider_clamp(2, -0.1)));
+    CHECK(strstr(text, "Filter 5: ON LSC Fc 70 Hz Gain -10 dB Q 0.7289\n"));
+    /* whole steps, -40 to 40 */
+    CHECK(slider_clamp(1.6) == 2 && slider_clamp(99) == 40 && slider_clamp(-99) == -40 && slider_clamp(NAN) == 0 &&
+          !signbit(slider_clamp(-0.1)));
 }
 
 /* A sine through the preview's chain: its level after the transient is the preset's response
@@ -382,7 +396,7 @@ static double chain_level(const chain_t *c, double f) {
 }
 
 static void check_chain(void) {
-    double v[SLIDERS] = { 2, -3, 1.5, -2, 3, 1, -4, 2.5 };
+    double v[SLIDERS] = { 20, -12, 15, -10, 30, 10, -40, 25, -8, 16 };
     preset_t kept = { 0 }, plain = { 0 };
     chain_t c;
     tuning_bands(v, &kept, 1), tuning_bands(v, &plain, 0);
@@ -400,7 +414,7 @@ static void check_chain(void) {
     double w[SLIDERS] = { 0 };
     preset_t a = { 0 }, b = { 0 };
     chain_t ca, cb;
-    tuning_bands(w, &a, 1), w[2] = 4, tuning_bands(w, &b, 1);
+    tuning_bands(w, &a, 1), w[2] = 20, tuning_bands(w, &b, 1);
     chain_make(&a, 48000, preset_auto_preamp(&a, 48000), &ca), chain_make(&b, 48000, preset_auto_preamp(&b, 48000), &cb);
     static float lr[2 * 4096];
     chain_mem_t m = { 0 };
@@ -741,13 +755,13 @@ static void check_fit(void) {
     preset_t none = { 0 }, kept = { 0 };
     calib_bands(&c, 0, &none, 0), calib_bands(&c, 0, &kept, 1);
     CHECK(none.n == 0 && kept.n == c.nf && preset_db(&kept, 3175, 48000) == 0);
-    /* with every slider at an end, the preset stays within 20 bands and Pod takes it */
+    /* with every slider at an end, the preset stays within BANDS_MAX and Pod takes it */
     double v[SLIDERS];
-    for (int i = 0; i < SLIDERS; ++i) v[i] = SLIDER[i].min;
+    for (int i = 0; i < SLIDERS; ++i) v[i] = -SLIDER_END;
     c.strength = 70;
     preset_t all = { 0 };
     calib_bands(&c, c.strength, &all, 0), tuning_bands(v, &all, 0);
-    CHECK(all.n <= BANDS_MAX && all.n == c.nf + SLIDERS + 1);
+    CHECK(all.n <= BANDS_MAX && all.n == c.nf + SLIDERS + 3);
     CHECK(preset_text(&all, text, sizeof text) && pod_accepts(text));
     /* the preview's chain (keep) and Apply's text give the same response */
     preset_t k2 = { 0 };
@@ -1655,30 +1669,6 @@ static void check_help(void) {
     CHECK(strstr(reply, "info\t\tListening level\t"));
 }
 
-/* A word shared with a Tuning slider is that slider's filter, so what training teaches is what the
- * slider does; boxy and nasal have none, and sibilant is Sibilance's band turned up, which it can't. */
-static void check_words_sliders(void) {
-    static const struct { int word, slider; } PAIR[] = {
-        { W_BRIGHTER, 0 }, { W_DARKER, 0 },         { W_MORE_RUMBLE, 1 },   { W_LESS_RUMBLE, 1 },  { W_FULLER, 2 },
-        { W_THINNER, 2 },  { W_WARMER, 3 },         { W_CLEARER, 3 },       { W_MORE_PRESENCE, 4 }, { W_LESS_PRESENCE, 4 },
-        { W_EDGIER, 5 },   { W_SMOOTHER, 5 },       { W_LESS_SIBILANT, 6 }, { W_MORE_AIR, 7 },     { W_LESS_AIR, 7 },
-    };
-    static const char *const KEY[SLIDERS] = { "tilt", "rumble", "body", "warmth", "presence", "edge", "sibilance", "air" };
-    for (int i = 0; i < SLIDERS; ++i) CHECK_QUIET(!strcmp(SLIDER[i].key, KEY[i]));
-    for (size_t i = 0; i < sizeof PAIR / sizeof *PAIR; ++i) {
-        double v[SLIDERS] = { 0 };
-        preset_t word, slider = { 0 };
-        int s = PAIR[i].slider;
-        /* a tilt's level is its whole swing, the slider's each shelf's: half */
-        v[s] = WORD[PAIR[i].word].sign * (s == S_TILT ? 1.0 : 2.0);
-        word_change(PAIR[i].word, 2, &word), tuning_bands(v, &slider, 0);
-        CHECK_QUIET(word.n == slider.n);
-        for (double f = 20; f < 20000; f *= 1.3)
-            CHECK_QUIET(NEAR(preset_db(&word, f, 48000), preset_db(&slider, f, 48000), 1e-9));
-    }
-    CHECK(WORDS == sizeof PAIR / sizeof *PAIR + 3);
-}
-
 /* ---- Tuning (q2-attune v1.2.1's checks): Pod's EQ, the profiles, the page, power cuts --------
  * Pod's side is played by writing its files. On a card of their own, tcard. */
 
@@ -1780,7 +1770,7 @@ static void check_answers(void) {
 
 static void check_store(void) {
     char app[PATH_N], path[PATH_N + 32], *s;
-    double v[SLIDERS] = { 1.5, 0, -2, 0, 0, 0, -6, 4 }, w[SLIDERS];
+    double v[SLIDERS] = { 15, 0, -2, 0, 0, 0, -40, 4 }, w[SLIDERS];
     snprintf(path, sizeof path, "%s/tcard", dir);
     use_app(app, sizeof app, path, ".ear-lab");
     tuning_load(w);
@@ -1788,13 +1778,13 @@ static void check_store(void) {
     CHECK(tuning_save(v));
     tuning_load(w);
     CHECK(!memcmp(v, w, sizeof v) && !tuning_flat(w));
-    snprintf(path, sizeof path, "%s/profiles/Default/tuning.txt", app); /* the Default profile's */
-    CHECK(file_put(path, "air=99\nbody=-1.3\njunk\ntilt=\n=4\n", 31, 0));
+    snprintf(path, sizeof path, "%s/profiles/Default/sliders.txt", app); /* the Default profile's */
+    CHECK(file_put(path, "air=99\ntexture=-1.6\nnew=1\ntemp=\n=4\n", 36, 0));
     tuning_load(w);
-    CHECK(w[SLIDERS - 1] == 4 && w[2] == -1.5 && w[0] == 0);
+    CHECK(w[SLIDERS - 1] == 40 && w[2] == -2 && w[0] == 0 && !tuning_new());
     CHECK(profile_export(0, v));
     snprintf(path, sizeof path, "%s/tcard/EQ/Ear Lab - Default.txt", dir);
-    CHECK((s = file_get(path, 0)) && pod_accepts(s) && strstr(s, "Gain -6 dB Q 3"));
+    CHECK((s = file_get(path, 0)) && pod_accepts(s) && strstr(s, "PK Fc 5800 Hz Gain -4 dB Q 0.9991"));
     free(s);
     paths_init(dir);
 }
@@ -1849,20 +1839,20 @@ static void check_page_tuning(void) {
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ));
     free(b);
     /* an Apply's answer: the whole PEQ in the log */
-    CHECK((lg = file_get(logp, 0)) && strstr(lg, " set ok, mode peq, 2 bands on") && strstr(lg, "LSC Fc 60 Hz"));
+    CHECK((lg = file_get(logp, 0)) && strstr(lg, " set ok, mode peq, 2 bands on") && strstr(lg, "LSC Fc 70 Hz"));
     free(lg);
     CHECK(serve_eq.state == EQ_OK && peq_bands_on(serve_eq.text) == 2 &&
-          strstr(serve_eq.text, "LSC Fc 60 Hz Gain 2 dB"));
+          strstr(serve_eq.text, "LSC Fc 70 Hz Gain 0.5 dB"));
     /* again: Pod's PEQ is Ear Lab's own now, so the user's stays kept */
     v[1] = 3, tuning_save(v);
     ask("Q2SPOT/1\n6\tapply\n");
     CHECK(strstr(reply, "Q2SPOT/1\n6\tok\tApplied Default to Pod's EQ\t\n") == reply);
-    CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ) && strstr(serve_eq.text, "Gain 3 dB"));
+    CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ) && strstr(serve_eq.text, "Gain 0.75 dB"));
     free(b);
     /* a PEQ changed since on Pod's EQ page: kept in its place */
     CHECK(file_put(want_applied, "Filter 1: ON PK Fc 9 Hz Gain 1 dB Q 1\n", 38, 0));
     ask("Q2SPOT/1\n7\tapply\n");
-    CHECK(strstr(reply, "EQ/before_ear_lab.txt") && (b = file_get(bak, 0)) && strstr(b, "Gain 3 dB"));
+    CHECK(strstr(reply, "EQ/before_ear_lab.txt") && (b = file_get(bak, 0)) && strstr(b, "Gain 0.75 dB"));
     free(b);
     /* one that can't be kept: Pod's EQ left alone */
     CHECK(file_put(want_applied, "x", 1, 0));
@@ -1873,7 +1863,7 @@ static void check_page_tuning(void) {
     CHECK(serve_eq.state == EQ_ERROR);
     CHECK(eq_send(&serve_eq, "get"));
     for (int i = 0; i < 100 && eq_poll(&serve_eq) == EQ_WAITING; ++i) usleep(50000);
-    CHECK(serve_eq.state == EQ_OK && strstr(serve_eq.text, "Gain 3 dB")); /* still the one before */
+    CHECK(serve_eq.state == EQ_OK && strstr(serve_eq.text, "Gain 0.75 dB")); /* still the one before */
     rmdir(bak);
     kill(pid, SIGTERM), waitpid(pid, 0, 0);
 
@@ -2144,7 +2134,7 @@ static void check_profiles(void) {
     double v[SLIDERS], flat[SLIDERS] = { 0 };
     prof_t p, l[PROFILES_MAX];
     CHECK(profile_active(&p) && !strcmp(p.name, "Default") && !strcmp(export_name(), "Ear Lab - Default.txt"));
-    snprintf(path, sizeof path, "%s/profiles/Default/tuning.txt", app);
+    snprintf(path, sizeof path, "%s/profiles/Default/sliders.txt", app);
     CHECK(file_put(path, "air=2\n", 6, 0) && (tuning_load(v), v[SLIDERS - 1] == 2));
     /* names: FAT's forbidden characters, %, spaces, a leading dot, length, a character never cut */
     CHECK(profile_clean_name("  Blessing 3 / KZ:ZS10?  ", name, sizeof name) && !strcmp(name, "Blessing 3 - KZ-ZS10-"));
@@ -2965,8 +2955,8 @@ static void check_import(void) {
 
 /* EQ preview off: flat, at the gain the EQ has, whatever makes it; and when the volume goes back */
 static void check_fair_preview(void) {
-    double boost[SLIDERS] = { 0, 0, 6 }, cut[SLIDERS] = { 0 }, both[SLIDERS] = { 1.5, 0, -2, 0, 3 };
-    cut[6] = -9;
+    double boost[SLIDERS] = { 0, 24 }, cut[SLIDERS] = { 0 }, both[SLIDERS] = { 15, 0, -20, 0, 30 };
+    cut[6] = -40;
     calib_t none = { 0 }, cal;
     make_cal(&cal, NEW_M, 100);
     const struct { const calib_t *c; const double *v; } CASE[] = { { &none, boost }, { &none, cut }, { &cal, cut }, { &cal, both } };
@@ -2991,6 +2981,126 @@ static void check_fair_preview(void) {
     CHECK(volume_too_high(40, 50, 0) && !volume_too_high(40, 50, 1)); /* turned up: back, unless applied */
     CHECK(!volume_too_high(40, 30, 0) && !volume_too_high(40, 40, 0)); /* never raised */
     CHECK(!volume_too_high(-1, 50, 0) && !volume_too_high(40, -1, 0)); /* unknown */
+}
+
+/* ---- Attune's sliders put away (old_sliders.c) ---------------------------------------------- */
+
+/* what the version before gave for these (its profile_text, recorded on 2026-12-27) */
+#define OLD_T1 "tilt=1.5\nrumble=-6\nbody=3\nwarmth=-4\npresence=2.5\nedge=-0.5\nsibilance=-9\nair=4\n"
+#define OLD_K1 "date=2026-12-13 01:00\nstrength=70\nmatch2000=-3\nmatch2520=-5\nmatch3175=-6\nmatch4000=-1\n" \
+               "match5040=2\nmatch6350=4\nmatch8000=5\nmatch10079=-2\nmatch12699=-4\n"
+static const char OLD_E1[] =
+    "Filter 1: ON PK Fc 2520 Hz Gain -3.08 dB Q 1.4\nFilter 2: ON PK Fc 12699 Hz Gain -2.1 dB Q 4\n"
+    "Filter 3: ON PK Fc 6350 Hz Gain 1.47 dB Q 2\nFilter 4: ON PK Fc 3175 Hz Gain -1.12 dB Q 4\n"
+    "Filter 5: ON PK Fc 11314 Hz Gain -0.91 dB Q 4\nFilter 6: ON PK Fc 1682 Hz Gain -0.63 dB Q 2.8\n"
+    "Filter 7: ON PK Fc 8000 Hz Gain 0.63 dB Q 4\nFilter 8: ON PK Fc 5040 Hz Gain 0.49 dB Q 4\n"
+    "Filter 9: ON LSC Fc 1000 Hz Gain -1.5 dB Q 0.5\nFilter 10: ON HSC Fc 1000 Hz Gain 1.5 dB Q 0.5\n"
+    "Filter 11: ON LSC Fc 60 Hz Gain -6 dB Q 0.7\nFilter 12: ON PK Fc 120 Hz Gain 3 dB Q 1\n"
+    "Filter 13: ON PK Fc 300 Hz Gain -4 dB Q 1\nFilter 14: ON PK Fc 2000 Hz Gain 2.5 dB Q 1\n"
+    "Filter 15: ON PK Fc 4000 Hz Gain -0.5 dB Q 1.4\nFilter 16: ON PK Fc 7000 Hz Gain -9 dB Q 3\n"
+    "Filter 17: ON HSC Fc 10000 Hz Gain 4 dB Q 0.7\n";
+#define OLD_T2 "tilt=-3\nsibilance=-4.5\n"
+static const char OLD_E2[] = "Filter 1: ON LSC Fc 1000 Hz Gain 3 dB Q 0.5\nFilter 2: ON HSC Fc 1000 Hz Gain -3 dB Q 0.5\n"
+                             "Filter 3: ON PK Fc 7000 Hz Gain -4.5 dB Q 3\n";
+
+/* a card with four profiles: one set and calibrated, one named as another's old copy might be, one at
+ * 0, and one that never had sliders */
+static void old_card(char *app, size_t n) {
+    char cmd[3 * PATH_N];
+    fresh_app(app, n);
+    snprintf(card_dir, sizeof card_dir, "%.200s/recover", dir);
+    snprintf(cmd, sizeof cmd, "cd '%s' && mkdir -p profiles/Aria 'profiles/Aria (old)' profiles/Flat profiles/New", app);
+    CHECK(!system(cmd));
+    put_in(app, "profile.txt", "Aria\n");
+    put_in(app, "profiles/Aria/tuning.txt", OLD_T1), put_in(app, "profiles/Aria/calib.txt", OLD_K1);
+    put_in(app, "profiles/Aria (old)/tuning.txt", OLD_T2);
+    put_in(app, "profiles/Flat/tuning.txt", "tilt=0\nair=0\n");
+}
+
+static int all_kept(const char *app) {
+    double v[SLIDERS];
+    int ok = holds(card_dir, "EQ/Ear Lab old - Aria.txt", OLD_E1) && holds(card_dir, "EQ/Ear Lab old - Aria (old).txt", OLD_E2) &&
+             !there(card_dir, "EQ/Ear Lab old - Flat.txt") && !there(card_dir, "EQ/Ear Lab old - New.txt") &&
+             holds(app, "profiles/Aria/tuning.txt", OLD_T1) && holds(app, "profiles/Aria/calib.txt", OLD_K1) &&
+             there(app, "profiles/Aria/sliders.txt") && there(app, "profiles/Flat/sliders.txt") && !there(app, "profiles/New/sliders.txt");
+    return ok && (tuning_load(v), tuning_flat(v)) && tuning_new();
+}
+
+static int op_old(void *arg) { return old_sliders_save(); }
+
+static void check_old_sliders(void) {
+    char app[PATH_N], from[PATH_N], card_was[256], eq[PATH_N + 8], cmd[4 * PATH_N];
+    double v[SLIDERS];
+    snprintf(card_was, sizeof card_was, "%s", card_dir);
+    old_card(app, sizeof app);
+    CHECK(!tuning_new() && (tuning_load(v), tuning_flat(v))); /* before: 0, no mark */
+    CHECK(old_sliders_save() == 1 && all_kept(app));
+    /* once only: the user's new values and a changed copy stay */
+    put_in(card_dir, "EQ/Ear Lab old - Aria.txt", "mine\n");
+    v[1] = 7;
+    CHECK(tuning_save(v) && !tuning_new() && old_sliders_save() == 1);
+    CHECK(holds(card_dir, "EQ/Ear Lab old - Aria.txt", "mine\n") && (tuning_load(v), v[1] == 7));
+    /* renamed and deleted like any other, the folder left empty */
+    char made[64];
+    CHECK(profile_rename("Aria", "Aria 2", made, sizeof made) == 1 && !tuning_new() && (tuning_load(v), v[1] == 7));
+    CHECK(profile_delete("Aria 2") && !there(app, "profiles/Aria 2"));
+
+    /* the page says it until Sliders has been opened (which saves), and only for a profile that had any */
+    old_card(app, sizeof app);
+    put("q2-addon.caps", "playlist eq screen audio2 volume dim\n");
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders, starting at 0\tYour old sound is in the EQ folder\t") && all_kept(app));
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders, starting at 0\t"));
+    CHECK(profile_use("Flat") && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders"));
+    CHECK(profile_use("New") && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders"));
+    CHECK(profile_use("Aria") && (tuning_load(v), tuning_save(v)) && !strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders"));
+
+    /* the EQ folder can't be written: nothing marked done, the page says so, and it is done later */
+    old_card(app, sizeof app);
+    snprintf(eq, sizeof eq, "%s/EQ", card_dir);
+    CHECK(!mkdir(eq, 0555));
+    if (access(eq, W_OK)) {
+        CHECK(!old_sliders_save() && !there(app, "profiles/Aria/sliders.txt") && there(app, "profiles/Flat/sliders.txt"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "Old sliders not backed up yet\tCouldn't write to the card\t"));
+    }
+    CHECK(!chmod(eq, 0755) && old_sliders_save() == 1 && all_kept(app));
+    /* a damaged file: what can be read of it */
+    old_card(app, sizeof app);
+    put_in(app, "profiles/Aria (old)/tuning.txt", "junk\ntilt=-99\n=3\nsibilance=-4.6\nbody");
+    CHECK(old_sliders_save() == 1 && all_kept(app));
+
+    /* the power cut at each rename: the next start does the rest */
+    int cuts = 0, done = 0;
+    for (int cut = 1; cut < 12 && !done; ++cut) {
+        old_card(app, sizeof app);
+        int code = in_child(cut, op_old, 0);
+        if (code == CUT_EXIT) {
+            ++cuts;
+            CHECK(old_sliders_save() == 1);
+        } else {
+            CHECK(code == 0);
+            done = 1;
+        }
+        CHECK(all_kept(app));
+    }
+    CHECK(done && cuts == 5); /* two copies and three sliders.txt */
+
+    /* straight from Attune: in .q2/apps, in the card's root, and in both, when the first is the live one */
+    for (int i = 0; i < 3; ++i) {
+        attune_card(app, sizeof app, from, sizeof from, i ? ".attune" : ".q2/apps/attune", 2);
+        if (i == 2) {
+            snprintf(cmd, sizeof cmd, "mkdir -p '%s/.q2/apps' && cp -r '%s' '%s/.q2/apps/attune'", card_dir, from, card_dir);
+            CHECK(!system(cmd));
+            put_in(from, "profiles/My IEMs/tuning.txt", "body=-6\n"); /* the root's: left behind by Q2 Pod */
+        }
+        CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "New sliders, starting at 0\t") && all_brought(app));
+        char *kept = 0, file[PATH_N + 64];
+        snprintf(file, sizeof file, "%s/EQ/Ear Lab old - My IEMs.txt", card_dir);
+        CHECK((kept = file_get(file, 0)) && strstr(kept, "PK Fc 120 Hz Gain 3 dB Q 1\n") && pod_accepts(kept));
+        free(kept);
+    }
+    reset_eq();
+    snprintf(card_dir, sizeof card_dir, "%s", card_was);
+    paths_init(dir);
 }
 
 int main(void) {
@@ -3036,7 +3146,6 @@ int main(void) {
     check_choice_step();
     check_fix_ctl();
     check_theme();
-    check_words_sliders();
     check_fair_preview();
     check_tune_page();
     check_answers();
@@ -3051,6 +3160,7 @@ int main(void) {
     check_eq_keep();
     check_recover();
     check_import();
+    check_old_sliders();
     check_unclean();
     check_player_pause();
     if (!fails) {

@@ -422,6 +422,7 @@ static const char *eq_line(rep_t *r, char *out, size_t n) {
  * page it is on. */
 static void tune(rep_t *r) {
     char eq[160];
+    int kept = 1;
     if (!has_cap("eq")) {
         row(r, "info", "", "Needs a newer Q2 Pod", "Update to Q2 Pod 2.0.0 or later", "");
         return;
@@ -431,6 +432,7 @@ static void tune(rep_t *r) {
         row(r, "list", "tune", "Try again", "Copies them from Attune, which keeps its own", "");
         return;
     }
+    if (!run_held()) kept = old_sliders_save(); /* an import that came through only now */
     double v[SLIDERS];
     char sub[64], cal_sub[96];
     calib_t cal;
@@ -452,6 +454,8 @@ static void tune(rep_t *r) {
     if (cal.have) row(r, "action", "uncal", "Reset calibration", "Stop using this calibration", "");
     row(r, "list", "song", "Preview song", preview_song(song, sizeof song) ? name : "None: plays the song that's on", "");
     row(r, "screen", "tuning", "Sliders", set ? sub : "Flat", "");
+    if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
+    else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
     row(r, "action", "apply", "Apply", cal.have ? "Send calibration and sliders to Pod's EQ" : "Send your sliders to Pod's EQ", "");
     row(r, "action", "save", "Save to EQ folder", export_name(), "");
     row(r, "list", "howto", "How it works", "Calibrate, and the sliders", "tuning");
@@ -633,7 +637,8 @@ static void about(rep_t *r) {
     row(r, "info", "", "Controls in a run", "Play/Pause: A or B \xc2\xb7 < and >: volume \xc2\xb7 Return: menu", "");
     for (size_t i = 0; i < sizeof SRC / sizeof *SRC; ++i) row(r, "info", "", SRC[i][0], SRC[i][1], "");
     row(r, "info", "", "Calibrate is inspired by", "AudioDore's SoundEQ Dore", "");
-    row(r, "info", "", "Tuning is inspired by", "HiBy's MSEB", "");
+    row(r, "info", "", "Tuning is based on", "HiBy's MSEB", "");
+    row(r, "info", "", "Slider values from", "Comp\xc3\xa1s and SonixOS (GPLv3)", "");
     row(r, "info", "", "Not affiliated with", "Harman, AudioDore or HiBy. Scores are Ear Lab's own", "");
     row(r, "info", "", "License", "GPL-3.0", "");
 }
@@ -773,7 +778,7 @@ int serve_main(void) {
     LOG("serve: Ear Lab %s, uid %d, caps: %s", VERSION, (int)getuid(),
         caps ? caps[strcspn(caps, "\n")] = 0, caps : "(no caps file: Q2 Pod too old)");
     free(caps);
-    if (!run_held()) attune_import(), store_recover(); /* not while a Calibrate or Tuning run is up and may be saving */
+    if (!run_held()) attune_import(), store_recover(), old_sliders_save(); /* not while a Calibrate or Tuning run is up and may be saving */
 
     for (long long last = mono_ms(); !quit;) {
         struct pollfd p = { listener, POLLIN, 0 };

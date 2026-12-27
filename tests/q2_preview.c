@@ -4,7 +4,7 @@
  * song: the level of its 1 kHz tone where the preview starts (a seek into the song) must be the
  * tone's own plus the sliders' response and Auto preamp there, as Q2 Pod's EQ plays it, and
  * its pitch 1 kHz, and its heap stays under 8 MB while it plays (a leaking decoder grows past that).
- *   q2_preview OUT.raw SONG START_S TONE_DB [SLIDER=DB ...]
+ *   q2_preview OUT.raw SONG START_S TONE_DB [SLIDER=STEP ...]
  * And Calibrate's signals through the same output: the reference at REF_DBFS, the gaps silent,
  * the test band at its level.
  *   q2_preview OUT.raw tones */
@@ -62,11 +62,11 @@ int main(int argc, char **argv) {
         taken = 1, gain_level = -1;
         return tones(argv[1]);
     }
-    if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=dB ...]\n"), 2;
+    if (argc < 5) return fprintf(stderr, "usage: q2_preview OUT.raw SONG START_S TONE_DB [key=step ...]\n"), 2;
     for (int a = 5; a < argc; ++a)
         for (int i = 0; i < SLIDERS; ++i)
             if (!strncmp(argv[a], SLIDER[i].key, strlen(SLIDER[i].key)) && argv[a][strlen(SLIDER[i].key)] == '=')
-                v[i] = slider_clamp(i, atof(argv[a] + strlen(SLIDER[i].key) + 1));
+                v[i] = slider_clamp(atof(argv[a] + strlen(SLIDER[i].key) + 1));
     paths_init("build"); /* the log: build/ear-lab.log */
     unlink(argv[1]);
     snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", argv[1]); /* as Q2 Pod's answer */

@@ -8,16 +8,20 @@
 
 #define PI 3.14159265358979323846
 
-/* Tilt: + is brighter (its HSC up, its LSC down). */
+/* HiBy's MSEB, as Compás (src/audio/effects/mseb.c) and SonixOS (eq.c), both GPLv3, have it: the
+ * filters and the dB a step are theirs, the names and end words Ear Lab's own. */
 const slider_t SLIDER[SLIDERS] = {
-    { "tilt", "Tilt (Dark \xe2\x86\x94 Bright)", -3, 3, F_HSC, 1000, 0.5 },
-    { "rumble", "Rumble", -6, 6, F_LSC, 60, 0.7 },
-    { "body", "Body", -6, 6, F_PK, 120, 1.0 },
-    { "warmth", "Clarity \xe2\x86\x94 Warmth", -4, 4, F_PK, 300, 1.0 }, /* + warmer: a boost */
-    { "presence", "Presence", -4, 4, F_PK, 2000, 1.0 },
-    { "edge", "Edge", -4, 4, F_PK, 4000, 1.4 },
-    { "sibilance", "Sibilance", -9, 0, F_PK, 7000, 3.0 },
-    { "air", "Air", -4, 4, F_HSC, 10000, 0.7 },
+    { "temp", "Temperature", "Cool", "Warm",
+      { { F_HSC, 33, 0.4425, -0.06 }, { F_HSC, 231, 0.4425, -0.06 }, { F_HSC, 1617, 0.4425, -0.06 }, { F_HSC, 11319, 0.4425, -0.06 } } },
+    { "extension", "Bass extension", "Light", "Deep", { { F_LSC, 70, 0.7289, 0.25 } } },
+    { "texture", "Bass texture", "Tight", "Punchy", { { F_PK, 100, 0.8571, 0.20 } } },
+    { "thickness", "Note thickness", "Lean", "Full", { { F_PK, 200, 0.6667, 0.12 } } },
+    { "vocals", "Vocals", "Back", "Forward", { { F_PK, 650, 0.4041, 0.125 } } },
+    { "overtones", "Overtones", "Smooth", "Vivid", { { F_PK, 3000, 1.414, 0.10 } } },
+    { "sib_low", "Sibilance (low)", "Soft", "Crisp", { { F_PK, 5800, 0.9991, 0.10 } } },
+    { "sib_high", "Sibilance (high)", "Soft", "Crisp", { { F_PK, 9200, 0.9991, 0.10 } } },
+    { "impulse", "Definition", "Relaxed", "Sharp", { { F_PK, 7500, 0.4041, 0.10 } } },
+    { "air", "Air", "Closed", "Open", { { F_HSC, 10000, 0.7289, 0.25 } } },
 };
 
 coeff_t band_coeff(const band_t *b, double rate) {
@@ -106,10 +110,10 @@ size_t preset_text(const preset_t *p, char *out, size_t n) {
     return at < n ? at : 0;
 }
 
-double slider_clamp(int i, double v) {
-    v = round(v / SLIDER_STEP) * SLIDER_STEP;
-    if (v < SLIDER[i].min) v = SLIDER[i].min;
-    if (v > SLIDER[i].max) v = SLIDER[i].max;
+double slider_clamp(double v) {
+    v = v == v ? round(v) : 0;
+    if (v < -SLIDER_END) v = -SLIDER_END;
+    if (v > SLIDER_END) v = SLIDER_END;
     return v + 0.0; /* no -0 */
 }
 
@@ -118,11 +122,9 @@ static void add(preset_t *p, int keep, int type, double fc, double gain, double 
 }
 
 void tuning_bands(const double v[SLIDERS], preset_t *p, int keep) {
-    for (int i = 0; i < SLIDERS; ++i) {
-        const slider_t *s = &SLIDER[i];
-        if (i == S_TILT) add(p, keep, F_LSC, s->fc, -v[i], s->q);
-        add(p, keep, s->type, s->fc, v[i], s->q);
-    }
+    for (int i = 0; i < SLIDERS; ++i)
+        for (const slider_band_t *b = SLIDER[i].band; b < SLIDER[i].band + SLIDER_BANDS && b->fc; ++b)
+            add(p, keep, b->type, b->fc, v[i] * b->step, b->q);
 }
 
 /* ---- The chain ------------------------------------------------------------------------------ */

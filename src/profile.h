@@ -8,7 +8,9 @@
 #include <stddef.h>
 
 /* in a profile's folder; a save's next calibration and the one before it have .next and .1 after */
-#define TUNING_FILE "tuning.txt"
+#define SLIDERS_FILE "sliders.txt" /* "key=step" a line */
+#define SLIDERS_NEW "new=1"        /* a line there till Sliders is opened, after old ones were kept */
+#define TUNING_FILE "tuning.txt"   /* the sliders before those, in dB: old_sliders.c */
 #define CALIB_FILE "calib.txt"
 /* in app_dir: the profile in use, the preview song, and the EQs Ear Lab's Applies left, newest first */
 #define ACTIVE_FILE "profile.txt"
@@ -44,6 +46,11 @@ int attune_import(void);
 void tuning_load(double v[SLIDERS]);            /* all 0 when there is no file */
 int tuning_save(const double v[SLIDERS]);       /* 1 when written */
 int tuning_flat(const double v[SLIDERS]);       /* 1 when every slider is at 0 */
+int tuning_new(void); /* 1 while the profile in use has new sliders its user hasn't opened, its old sound kept */
+/* old_sliders.c: for each profile still on Attune's eight sliders, its sound as it was, the calibration
+ * included, to the card's EQ/Ear Lab old - <name>.txt, and the new sliders at 0. Its tuning.txt stays. 0 when
+ * the card couldn't take one: that profile is left for the next call. */
+int old_sliders_save(void);
 /* The song Tuning previews, chosen on the page: its path, 1 when one is chosen. */
 int preview_song(char *out, size_t n);
 int preview_song_set(const char *path);
