@@ -70,7 +70,8 @@ int calib_load_of(const char *name, calib_t *c);
 /* Written. fresh: a new session's, dated now, the one before moved to calib.txt.1; so is one not
  * on the card yet (c->saved 0), which keeps the one in use as calib.txt.1. c->saved is 1 once written. */
 int calib_save(calib_t *c, int fresh);
-/* calib.txt.1 back as calib.txt, or none. A calibration never saved (c->saved 0) touches no file. */
+/* calib.txt.1 back as calib.txt, or none. A calibration never saved (c->saved 0) touches no file. 0 when
+ * the card refuses, the files as they were. */
 int calib_discard(const calib_t *c);
 int calib_reset(void);                         /* none from now: calib.txt moved to calib.txt.1 */
 /* What the sliders' screen plays: the preset above through the chain, or with bypass (EQ preview off)

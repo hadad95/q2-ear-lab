@@ -262,6 +262,7 @@ static void draw_result(void) {
     static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
     static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
     const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
+    if (cs.discarded) return footer("Return: leave");
     para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.on_pod == cs.res.strength ? ON : SAVED, 2, 15, HINT);
     footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
 }
@@ -303,6 +304,16 @@ static void leave_result(void) {
     }
 }
 
+/* The one before back in use. Pod's EQ isn't touched: when it has, or may have, the one discarded, that is
+ * said first, and any key then leaves. */
+static void discard(void) {
+    if (!calib_discard(&cs.res)) return toast(write_error());
+    cs.discarded = 1;
+    if (cs.on_pod >= 0 || cs.apply.state == EQ_WAITING || cs.apply.state == EQ_TIMEOUT)
+        toast("Discarded, but still on Pod's EQ\nUse Apply in Tuning to change that");
+    else run_quit = 1;
+}
+
 /* Apply: the calibration at its strength, then the profile's Tuning sliders, as the page's
  * Apply sends; Q2 Pod's answer comes in the run's loop. */
 static void apply(void) {
@@ -314,7 +325,7 @@ static void apply(void) {
     if (!profile_text(&cs.res, v, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
     else {
         LOG("calibrate: applying at %d%%", cs.res.strength);
-        cs.sent = cs.res.strength, cs.on_pod = -1; /* not known till the answer */
+        cs.sent = cs.res.strength;
     }
 }
 
@@ -369,7 +380,7 @@ static void centre(void) {
         else if (cs.sel == R_DONE)
             leave_result();
         else
-            calib_discard(&cs.res), cs.discarded = 1, run_quit = 1;
+            discard();
         break;
     }
     cs.dirty = 1;
@@ -402,6 +413,8 @@ static void wheel(int n) {
 static void input(const event_t *e) {
     if (vol_event(&cs.vol, e)) {
         cs.dirty = 1;
+    } else if (cs.discarded) {
+        if (e->kind == 'k' && e->act == 'u') run_quit = 1;
     } else if (e->kind == 'w') {
         int n = wheel_steps(e->a);
         if (n) wheel(n);
@@ -428,6 +441,7 @@ static void applied(void) {
     char t[160];
     prof_t prof;
     int st = eq_poll(&cs.apply);
+    if (cs.discarded) return; /* its own message is up, the last one */
     if (st == EQ_OK) {
         profile_active(&prof);
         if (*cs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
@@ -437,7 +451,7 @@ static void applied(void) {
         snprintf(t, sizeof t, "Pod's EQ: %s", cs.apply.why);
         toast(t);
     } else if (st == EQ_TIMEOUT)
-        toast("Q2 Pod didn't answer");
+        cs.on_pod = -1, toast("Q2 Pod didn't answer"); /* it may have it all the same */
     if (st != EQ_WAITING) cs.dirty = 1;
 }
 
@@ -471,7 +485,7 @@ int calibrate_main(int argc, char **argv) {
         if (cs.apply.state == EQ_WAITING) applied();
         if (cs.sounding) out_watch("calibrate");
         if (cs.sounding && playing()) break_tick();
-        if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = 0, cs.dirty = 1;
+        if (cs.toast[0] && mono_ms() > cs.toast_until) cs.toast[0] = 0, cs.dirty = 1, run_quit |= cs.discarded;
         if (cs.sounding && *preview_error()) {
             snprintf(cs.note, sizeof cs.note, "%s", preview_error());
             sound_end(), cs.st = ST_FAIL, cs.dirty = 1;

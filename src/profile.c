@@ -557,8 +557,8 @@ int calib_discard(const calib_t *c) {
     }
     file_path(CALIB_FILE, path, sizeof path);
     snprintf(old, sizeof old, "%s.1", path);
-    int ok = (c->replaced && !rename(old, path)) || !unlink(path);
-    LOG("profile: calibration discarded, %s", access(path, 0) ? "none kept" : "the one before back");
+    int ok = c->replaced && !access(old, F_OK) ? !rename(old, path) : !unlink(path) || errno == ENOENT;
+    LOG("profile: calibration %s", !ok ? "not discarded: can't write" : access(path, F_OK) ? "discarded, none kept" : "discarded, the one before back");
     return ok;
 }
 

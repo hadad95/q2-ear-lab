@@ -2875,6 +2875,9 @@ static void check_recover_cases(void) {
     CHECK(!calib_save(&fresh, 1) && !rename_fails && !fresh.saved && !fresh.replaced);
     CHECK(calib_load(&now) && now.strength == OLD_STRENGTH && access(path2, F_OK) != 0);
     CHECK(calib_save(&fresh, 0) && calib_load(&now) && now.strength == NEW_STRENGTH);
+    /* a Discard that the card refuses leaves both as they are, for another try */
+    rename_fails = 1;
+    CHECK(!calib_discard(&fresh) && !rename_fails && calib_load(&now) && now.strength == NEW_STRENGTH);
     CHECK(calib_discard(&fresh) && calib_load(&now) && now.strength == OLD_STRENGTH);
 
     /* nothing to recover: the calibration, its one before and profile.txt are unchanged */
