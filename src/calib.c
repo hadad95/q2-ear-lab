@@ -202,15 +202,18 @@ unsigned session_unheard(const session_t *session) {
         if (session->c[pair].lost) lost |= 1u << CAL_CMP[pair].test;
         if (!isnan(session->c[pair].match)) judged |= 1u << CAL_CMP[pair].test;
     }
-    unsigned unheard = lost | (~judged & ((1u << CAL_BANDS) - 1)), linked = 0;
-    /* a band whose every comparison is with one of those has nothing left to say how loud it is either:
-     * 12.5 kHz, compared with 10 kHz alone */
-    for (int pair = 0; pair < CAL_CMPS; ++pair) {
-        int against = CAL_CMP[pair].against;
-        unsigned both = 1u << CAL_CMP[pair].test | (against < 0 ? 0 : 1u << against);
-        if (!isnan(session->c[pair].match) && !(both & unheard)) linked |= both;
-    }
-    return unheard | (~linked & ((1u << CAL_BANDS) - 1));
+    unsigned unheard = lost | (~judged & ((1u << CAL_BANDS) - 1));
+    /* a band nothing links to 1 kHz any more, not directly nor through others, has nothing left to say how loud
+     * it is either: 12.5 kHz, compared with 10 kHz alone, or neighbours known only against each other */
+    const unsigned ref = 1u << CAL_BANDS;
+    unsigned linked = ref;
+    for (int round = 0; round < CAL_BANDS; ++round) /* each at least one step further along */
+        for (int pair = 0; pair < CAL_CMPS; ++pair) {
+            int against = CAL_CMP[pair].against;
+            unsigned both = 1u << CAL_CMP[pair].test | (against < 0 ? ref : 1u << against);
+            if (!isnan(session->c[pair].match) && !(both & unheard) && both & linked) linked |= both;
+        }
+    return unheard | (~linked & (ref - 1));
 }
 
 void session_solve(const double *diffs, unsigned unheard, double match[CAL_BANDS]) {

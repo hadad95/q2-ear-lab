@@ -41,6 +41,7 @@ static struct {
     int discarded, warned; /* discarded: Discard took it, never saved again; warned: Done or Return said
                             * it isn't saved, the next press tries again and leaves */
     session_t session;
+    int rest;              /* the break reminder is up, before the next comparison */
     int left_off;          /* session is one left halfway, to go on with */
     int heard;             /* the pair has played to its end since the band was set */
     int kind;              /* what was asked last (T_), and when */
@@ -97,7 +98,7 @@ static int tones_begin(int sound) {
 static void sound_lost(void) {
     snprintf(cs.note, sizeof cs.note, "%s", preview_error());
     LOG("calibrate: %s", cs.note);
-    preview_stop(), cs.sounding = 0, cs.dirty = 1;
+    preview_stop(), cs.sounding = 0, cs.rest = 0, cs.dirty = 1;
     if (cs.st == ST_TEST || cs.st == ST_MENU) cs.st = ST_MENU, cs.sel = M_RESUME, cs.auto_at = 0, cs.kind = 0, cs.heard = 0;
     else cs.st = ST_FAIL;
 }
@@ -310,7 +311,8 @@ static void draw(void) {
     default: header("Calibrate", 0, 0), note_draw(150, cs.note), footer("Return: leave");
     }
     vol_draw(&cs.vol);
-    if (cs.toast[0]) popup(cs.toast);
+    if (cs.rest) break_draw();
+    else if (cs.toast[0]) popup(cs.toast);
     screen_show();
     cs.dirty = 0;
 }
@@ -460,6 +462,12 @@ static void input(const event_t *event) {
         cs.dirty = 1;
         return;
     }
+    if (cs.rest) { /* Centre goes on, Return leaves: the answers are kept to go on with */
+        if (event->kind != 'k' || event->act != 'u') return;
+        if (event->a == KEY_CENTRE) cs.rest = 0, cs.dirty = 1, play(T_PAIR);
+        if (event->a == KEY_RETURN) run_quit = 1;
+        return;
+    }
     if (event->kind == 'w' || (event->kind == 'k' && event->act == 'u' && event->a != KEY_RETURN && event->a != KEY_CENTRE))
         cs.leaving = 0;
     if (cs.discarded) {
@@ -515,7 +523,10 @@ int calibrate_main(int argc, char **argv) {
         event_t event;
         if (cs.auto_at && mono_ms() >= cs.auto_at) {
             cs.auto_at = 0;
-            if (cs.st == ST_TEST && !playing()) play(T_PAIR);
+            if (cs.st == ST_TEST && !playing() && !cs.rest) {
+                if (cs.sounding && break_due()) cs.rest = cs.dirty = 1;
+                else play(T_PAIR);
+            }
         }
         if (cs.st == ST_TEST && cs.kind == T_PAIR && !cs.heard && !playing()) cs.heard = 1, cs.dirty = 1;
         int next, at = phase(&next), box = mono_ms() < cs.vol.until;

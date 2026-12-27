@@ -80,6 +80,10 @@
   - An Apply that Q2 Pod hadn't answered when you left Sliders or Calibrate is now shown under Tuning, till one is confirmed.
   - Apply says so when it turned Pod's Simple (3EQ) off, and Tuning says when some of Attune's files couldn't be read.
   - Songs and folders with very long paths can be picked, the one playing now included.
+  - The curve changes its scale, and says so, when the sliders go past ±12 dB. It was cut flat there.
+  - The break reminder comes in Sliders and Calibrate too. Leaving Calibrate at it keeps your answers.
+  - **Play the song that's on instead**, under Preview song, stops using the one you chose.
+  - Temperature's value is the tilt it really makes. Calibrate leaves bands alone that nothing links to 1 kHz any more.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

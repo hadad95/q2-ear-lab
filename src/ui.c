@@ -8,7 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CURVE_DB 12.0 /* the curve's top and bottom */
+#define CURVE_DB 12.0 /* the curve's top and bottom, or as many times that as it takes (curve) */
+static double top_db = CURVE_DB;
 
 void centred(int y, const char *s, int px, pix rgb, int w) {
     char fit[300];
@@ -84,20 +85,34 @@ void volume_box(int level) {
 
 static int db_y(double db) {
     if (fabs(db) < 1e-3) db = 0; /* 0 dB is half a pixel: a rounding error would flip a flat line between two rows */
-    if (db > CURVE_DB) db = CURVE_DB;
-    if (db < -CURVE_DB) db = -CURVE_DB;
-    return CURVE_Y + (int)lround((CURVE_DB - db) / (2 * CURVE_DB) * (CURVE_H - 1));
+    db = fmax(-top_db, fmin(top_db, db));
+    return CURVE_Y + (int)lround((top_db - db) / (2 * top_db) * (CURVE_H - 1));
 }
 
 #define CX0 34
 #define CX1 (VIEW_W - 34)
 static int f_x(double f) { return CX0 + (int)lround(log10(f / 20) / 3 * (CX1 - CX0 - 1)); }
 
+static void curve_points(const preset_t *p, double *hz, double *db) {
+    for (int x = 0; x < CX1 - CX0; ++x) hz[x] = 20 * pow(1000, (double)x / (CX1 - CX0 - 1));
+    preset_response(p, 48000, hz, db, CX1 - CX0);
+}
+
 void curve(const preset_t *p, int grey, const double *f, const double *db, int n) {
     static const double F[] = { 100, 1000, 10000 };
     static const char *const L[] = { "100", "1k", "10k" };
     const int w = CX1 - CX0;
-    for (int d = -12; d <= 12; d += 6) fill(CX0, db_y(d), w, 1, d ? GRID : AXIS);
+    double fx[CX1 - CX0], rx[CX1 - CX0], peak = 0;
+    curve_points(p, fx, rx);
+    for (int i = 0; i < w; ++i) peak = fmax(peak, fabs(rx[i]));
+    for (int i = 0; i < n; ++i) peak = fmax(peak, fabs(db[i]));
+    top_db = CURVE_DB * fmax(1, ceil(peak / CURVE_DB - 0.01));
+    for (int k = -2; k <= 2; ++k) fill(CX0, db_y(k * top_db / 2), w, 1, k ? GRID : AXIS);
+    if (top_db > CURVE_DB) { /* another scale than usual is said */
+        char scale[24];
+        snprintf(scale, sizeof scale, "\xc2\xb1%.0f dB", top_db);
+        text_at(CX0 + 3, CURVE_Y + CURVE_H - 16, scale, 14, DIM);
+    }
     for (int i = 0; i < 3; ++i) {
         int x = f_x(F[i]);
         fill(x, CURVE_Y, 1, CURVE_H, GRID);
@@ -108,12 +123,10 @@ void curve(const preset_t *p, int grey, const double *f, const double *db, int n
 }
 
 void curve_over(const preset_t *p, int grey) {
-    const int w = CX1 - CX0;
     pix line = grey ? DIM : ACCENT;
     int zero = db_y(0), prev = -1;
     double fx[CX1 - CX0], rx[CX1 - CX0];
-    for (int x = CX0; x < CX1; ++x) fx[x - CX0] = 20 * pow(1000, (double)(x - CX0) / (w - 1));
-    preset_response(p, 48000, fx, rx, w);
+    curve_points(p, fx, rx);
     for (int x = CX0; x < CX1; ++x) {
         int y = db_y(rx[x - CX0]);
         if (!grey) /* a faint fill from the line to 0 dB */

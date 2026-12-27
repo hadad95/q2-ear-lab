@@ -65,6 +65,7 @@ int place_read(const char *text, place_t *at);
  * place in the album's file too, else "" and 0s; both may be 0 when they aren't wanted. */
 int preview_song(char *out, size_t room, char *title, size_t tn, place_t *at);
 int preview_song_set(const char *path, const char *title, const place_t *at);
+int preview_song_clear(void); /* none chosen any more */
 /* The active profile's calib.txt: 1 when there is a whole one, its filters fitted (calib_fit). */
 int calib_load(calib_t *cal);
 /* 1 when its sliders or its calibration are on the card but can't be read, which tuning_load and calib_load give as

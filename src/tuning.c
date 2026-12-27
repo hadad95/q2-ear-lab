@@ -36,6 +36,7 @@ static struct {
     int unmark;  /* new sliders, seen now (tuning_new): saved without their mark, nothing lost when they can't be */
     int warned;  /* Return said that something isn't saved: the next one leaves */
     int rate; /* the song's, 0 not known yet: Pod's EQ runs at it */
+    int rest;   /* the break reminder is up, the preview paused for it */
     int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
     char song[300], note[128], toast[200];
@@ -91,8 +92,15 @@ static void draw_row(int row, int y) {
         const slider_t *slider = &SLIDER[which];
         bar_t bar = { -SLIDER_END, SLIDER_END, 0, vs.values[which] };
         if (!slider->band[1].fc || !vs.values[which]) db_text(vs.values[which] * slider->band[0].step, val, sizeof val);
-        else /* Temperature's four filters add up to a tilt: 0.1 dB a step at each end of the range */
-            snprintf(val, sizeof val, "%s %.1f", vs.values[which] < 0 ? slider->low : slider->high, fabs(vs.values[which]) * 0.1);
+        else { /* Temperature's four filters add up to a tilt: what each end of the range moves from the middle */
+            static const double ENDS[] = { 20, 20000 };
+            static const calib_t none;
+            double alone[SLIDERS] = { 0 }, db[2];
+            preset_t tilt = { 0 };
+            alone[which] = vs.values[which], profile_bands(&none, alone, &tilt, 0);
+            preset_response(&tilt, PREVIEW_RATE, ENDS, db, 2);
+            snprintf(val, sizeof val, "%s %.1f dB", vs.values[which] < 0 ? slider->low : slider->high, fabs(db[0] - db[1]) / 2);
+        }
         list_row(y, sel, taken, slider->name, val, &bar);
     } else {
         static const char *const NAME[] = { "EQ preview", "Apply to Pod's EQ", "Save to EQ folder",
@@ -118,7 +126,8 @@ static void draw(void) {
            : slider_of(vs.sel) != -1 ? "Centre: adjust \xc2\xb7 Return: leave"
                                       : "Centre: choose \xc2\xb7 Return: leave");
     vol_draw(&vs.vol);
-    if (vs.toast[0]) popup(vs.toast);
+    if (vs.rest) break_draw();
+    else if (vs.toast[0]) popup(vs.toast);
     screen_show();
     vs.dirty = 0;
 }
@@ -197,6 +206,13 @@ static void press(void) {
 static void input(const event_t *event) {
     if (vol_event(&vs.vol, event)) {
         vs.dirty = 1;
+        return;
+    }
+    if (vs.rest) { /* Centre goes on, Return leaves */
+        if (event->kind != 'k' || event->act != 'u' || (event->a != KEY_CENTRE && event->a != KEY_RETURN)) return;
+        vs.rest = 0, vs.dirty = 1;
+        if (event->a == KEY_RETURN) leave();
+        if (!run_quit) preview_pause(vs.paused);
         return;
     }
     if (event->kind == 'w' || (event->kind == 'k' && event->act == 'u' && event->a != KEY_RETURN)) vs.leaving = 0;
@@ -333,7 +349,11 @@ int tuning_main(int argc, char **argv) {
         if (vs.apply.state == EQ_WAITING) applied();
         if (vs.previewing && out_watch("tuning")) vs.dirty = 1;
         if (vs.previewing && preview_rate() != vs.rate) vs.rate = preview_rate(), chain_update();
-        if (vs.previewing && !vs.paused) break_tick();
+        if (vs.previewing && !vs.paused && !vs.rest) {
+            break_tick();
+            /* not over a slider being set, nor an Apply's outcome */
+            if (!vs.taken && vs.apply.state != EQ_WAITING && !vs.toast[0] && break_due()) vs.rest = 1, preview_pause(1), vs.dirty = 1;
+        }
         if (vs.previewing && *preview_error()) { /* the output or the song failed on its own thread */
             snprintf(vs.note, sizeof vs.note, "No preview: %s", preview_error());
             LOG("tuning: %s", vs.note);

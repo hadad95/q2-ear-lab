@@ -415,6 +415,15 @@ int preview_song_set(const char *song, const char *title, const place_t *at) {
     return ok;
 }
 
+int preview_song_clear(void) {
+    char path[PATH_N];
+    snprintf(path, sizeof path, "%s/" PREVIEW_FILE, app_dir);
+    int ok = !unlink(path) || errno == ENOENT;
+    if (ok) folder_sync(path);
+    LOG("profile: no preview song%s", ok ? "" : ": not removed");
+    return ok;
+}
+
 /* ---- Pod's PEQ before Ear Lab's ------------------------------------------------------------- */
 
 #define APPLIED_MAX (256 * 1024)     /* applied.txt's size: older entries are dropped past it */

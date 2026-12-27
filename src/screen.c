@@ -111,10 +111,22 @@ static int num(const char **s, int *h) {
 }
 
 static int ignored[4]; /* keys, 0 none */
+static long long down_at[4]; /* when each was last said to be down */
+#define NEW_PRESS_MS 1000 /* a held key's repeats come 258 ms after it, then every 50 ms (q2-pod docs/internals.md) */
 
 void screen_ignore(int key) {
     for (int i = 0; i < 4; ++i)
-        if (!ignored[i] || ignored[i] == key) { ignored[i] = key; return; }
+        if (!ignored[i] || ignored[i] == key) { ignored[i] = key, down_at[i] = mono_ms(); return; }
+}
+
+/* key said to be down: a new press when its repeats had stopped, the release to leave out having got lost */
+static void pressed(int key) {
+    long long now = mono_ms();
+    for (int i = 0; i < 4; ++i)
+        if (key && ignored[i] == key) {
+            if (now - down_at[i] > NEW_PRESS_MS) ignored[i] = 0;
+            down_at[i] = now;
+        }
 }
 
 /* 1 when key's release is one to leave out, this once */
@@ -144,6 +156,7 @@ static int event_read(int ms, event_t *e) {
         while (*r == ' ') ++r;
         e->act = *r ? *r++ : 0;
         e->a = num(&r, 0), e->b = num(&r, 0);
+        if (e->kind == 'k' && e->act == 'd') pressed(e->a);
         if (e->kind == 'k' && e->act == 'u' && was_ignored(e->a)) e->kind = 0;
         break;
     case 'w': e->a = num(&r, 0); break;

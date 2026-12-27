@@ -713,6 +713,11 @@ static void song_level(rep_t *r, int args, char **args_in) {
         snprintf(ctx, sizeof ctx, cue ? "%s\n%.3f %.3f\n%s" : "%s", path, at.start_s, at.end_s, title);
         row(r, "action", "pick", "Use the song playing now", *title ? title : name, ctx);
     }
+    if (!dir && !from && preview_song(path, sizeof path, title, sizeof title, 0)) {
+        char name[256];
+        song_name(path, name, sizeof name);
+        row(r, "action", "unpick", "Play the song that's on instead", *title ? title : name, "");
+    }
     songs(r, dir ? dir : card_dir, from < 0 ? 0 : from);
 }
 
@@ -773,6 +778,10 @@ static void op_matdir(rep_t *r, int args, char **a) { matdir(r, a[0]); }
 
 static void op_song(rep_t *r, int args, char **args_in) { song_level(r, args, args_in); }
 static void op_pick(rep_t *r, int args, char **args_in) { pick(r, args_in[0]); }
+static void op_unpick(rep_t *r, int args, char **args_in) {
+    if (preview_song_clear()) say(r, "", "Sliders plays the song that's on", 60);
+    else fail(r, "error", write_error());
+}
 static void op_tune(rep_t *r, int args, char **args_in) { tune(r); }
 static void op_uncal(rep_t *r, int args, char **args_in) {
     int done = calib_reset();
@@ -803,7 +812,7 @@ static const struct {
     { "mat", 1, 1, 1, op_mat },           { "folders", 0, 2, 1, folders },
     { "matdir", 1, 1, 1, op_matdir },     { "tune", 0, 1, 1, op_tune },
     { "song", 0, 2, 2, op_song },         { "pick", 1, 1, 2, op_pick },
-    { "fresh", 0, 0, 1, op_fresh },
+    { "fresh", 0, 0, 1, op_fresh },       { "unpick", 0, 0, 2, op_unpick },
     { "uncal", 0, 0, 2, op_uncal },       { "profiles", 0, 1, 2, op_profiles },
     { "use", 1, 1, 2, op_use },           { "pnew", 0, 1, 2, pnew },
     { "pren", 2, 2, 2, op_pren },         { "pdel", 1, 1, 2, op_pdel },

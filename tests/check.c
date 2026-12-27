@@ -735,6 +735,16 @@ static void check_session(void) {
         CHECK(done && u == (1u << 7 | 1u << 8) && got[7] == 0 && got[8] == 0);
         for (int i = 0; i < 7; ++i) CHECK_QUIET(fabs(got[i] - M[i]) <= 1.5);
     }
+    /* everything compared with 1 kHz not heard (2, 4, 8 and 10 kHz): what is left is known only against each
+     * other, and a correction from that would be a guess */
+    {
+        const unsigned lost = 1u << 0 | 1u << 3 | 1u << 6 | 1u << 7;
+        int k = 0, done = 0;
+        session_init(&s, 77);
+        while (!done && k++ < 600)
+            done = session_answer(&s, lost >> CAL_CMP[s.cur].test & 1 ? ANS_QUIETER : listener(&s, M, -1, 0));
+        CHECK(done && session_unheard(&s) == (1u << CAL_BANDS) - 1);
+    }
     /* the fit leaves it at 0 and its neighbours unpulled; saved and read back */
     {
         calib_t a = { .have = 1, .strength = 100, .unheard = 1u << 8 }, b = { .have = 1, .strength = 100 };
@@ -2261,6 +2271,14 @@ static void check_preview_song(const char *folder) {
         CHECK(strstr(ask("Q2SPOT/1\n22\ttune\n"), "list\tsong\tPreview song\t50%25 Seven\t"));
         CHECK(strstr(ask("Q2SPOT/1\n23\tsong\n"), "action\tpick\tz\t\t"));
     }
+    /* back to the song that's on: offered while one is chosen, at the top only */
+    CHECK(strstr(ask("Q2SPOT/1\n40\tsong\n"), "action\tunpick\tPlay the song that's on instead\t"));
+    snprintf(want, sizeof want, "Q2SPOT/1\n41\tsong\t%s/B Folder\n", card);
+    CHECK(!strstr(ask(want), "unpick"));
+    CHECK(strstr(ask("Q2SPOT/1\n42\tunpick\n"), "\n42\tok\tSliders plays the song that's on\t") && !preview_song(song, sizeof song, 0, 0, 0));
+    CHECK(!strstr(ask("Q2SPOT/1\n43\tsong\n"), "unpick") && strstr(ask("Q2SPOT/1\n44\tunpick\n"), "\n44\tok\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n45\ttune\n"), "Preview song\tNone: plays the song that's on\t"));
+    reset_eq();
     /* what is too long for Q2 Pod to send back with the row (398 bytes, escaped) comes back whole all the same:
      * a title, and folders deep in others, their songs and the song playing among them */
     {

@@ -267,6 +267,20 @@ static int follows(const char *out) {
     int ms = (int)(mono_ms() - from);
     ok = ok && ms < 1500 && screen_wait(0, &event) && event.kind == 'v' && event.a == 41;
     printf("%s output that doesn't open: Return leaves in %d ms\n", ok ? "ok  " : "FAIL", ms), bad |= !ok;
+
+    /* a key's release to be left out is, through its repeats; one that got lost doesn't cost the next press */
+    static const struct { int wait; const char *msg; int heard; } KEYS[] = {
+        { 0, "k d 218", 0 }, { 300, "k d 218", 0 }, { 50, "k u 218", 0 }, { 0, "k d 218", 0 }, { 0, "k u 218", 1 },
+        { -1, "k d 218", 0 }, { 1200, "k d 218", 0 }, { 100, "k u 218", 1 } };
+    screen_ignore(218), ok = 1;
+    for (size_t i = 0; i < sizeof KEYS / sizeof *KEYS; ++i) {
+        if (KEYS[i].wait < 0) screen_ignore(218);
+        else usleep((unsigned)KEYS[i].wait * 1000);
+        ok &= sendto(sock, KEYS[i].msg, 7, 0, (struct sockaddr *)&addr, sizeof addr) == 7;
+        int heard = screen_wait(100, &event) && event.act == 'u';
+        ok &= heard == KEYS[i].heard;
+    }
+    printf("%s a key's release left out, and a lost one\n", ok ? "ok  " : "FAIL"), bad |= !ok;
     close(sock), unlink(addr.sun_path), unlink(other);
     pod_on = 0, run_quit = 0, pthread_join(thread, 0);
     snprintf(device, sizeof device, "file:FILE=%s,FORMAT=raw", out), gain_level = -1;
