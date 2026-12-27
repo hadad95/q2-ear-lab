@@ -1,7 +1,7 @@
 /* Adapted from q2-attune v1.2.1 (src/tuning.c). */
 /* Tuning: the full-screen slider editor Q2 Pod runs for the page's Sliders row ($Q2_URI "tuning").
- * The sliders are cards in two columns under the curve, and Apply a wide one after them; the wheel moves between
- * them. Centre opens a slider's own page, where the wheel steps it, and Centre or Return goes back. Return on the
+ * The sliders are cards in two columns under the curve, with Apply and Reset all sliders wide ones after them; the
+ * wheel moves between them. Centre opens a slider's own page, where the wheel steps it, and Centre or Return goes back. Return on the
  * cards leaves. Holding Play/Pause opens the options over either. While it runs it has the sound and plays the
  * preview song chosen on the page, from its start and round again, through the sliders' filters
  * (preview.c); Pod's music is paused first, and stays paused where it was after Tuning. Nothing
@@ -29,8 +29,8 @@
 #define HOLD_MS 500  /* Play/Pause down this long opens the options */
 #define REPEAT_MS 400 /* a held key is said to be down again within 258 ms, then every 50 (screen.c): later is a new press */
 
-/* the cards: [Calibration], the sliders, then Apply; and the options. Without Calibration's or Apply's, A_RESET_ONE is
- * the slider's in question */
+/* the cards: [Calibration], the sliders, then Apply and Reset all sliders; and the options. A_RESET_ONE is the slider's
+ * in question */
 enum { A_APPLY, A_COMPARE, A_RESET_ONE, A_RESET, A_SAVE, ACTIONS };
 
 static calib_t cal;
@@ -38,7 +38,7 @@ static calib_t cal;
 static struct {
     double values[SLIDERS];
     int sel, top, taken, bypass, dirty, changed, cal_changed; /* top: the first row of cards shown; taken: sel's own page */
-    int base, cards; /* base: 1 when the Calibration card comes first */
+    int base, cards; /* base: 1 when the Calibration card comes first; cards: Apply's, Reset all's comes after it */
     int options, option; /* they are up, and the one chosen */
     struct { long long since, last; int done; } hold; /* Play/Pause down: since when, said last, and acted on */
     long long hint_until;
@@ -46,6 +46,7 @@ static struct {
     int as_sent, sent_level; /* the same for the Apply still out, and the volume when it went */
     int leaving; /* Return with an Apply out: its answer first, which then leaves or says what went wrong */
     int unmark;  /* new sliders, seen now (tuning_new): saved without their mark, nothing lost when they can't be */
+    int resetting; /* Reset all's question is up: Centre again is a yes, anything else a no */
     int warned;  /* Return said that something isn't saved: the next one leaves */
     int rate; /* the song's, 0 not known yet: Pod's EQ runs at it */
     int rest;   /* the break reminder is up, the preview paused for it */
@@ -60,6 +61,7 @@ static struct {
 } vs;
 
 static void toast(const char *msg) {
+    vs.resetting = 0; /* its question makes way */
     snprintf(vs.toast, sizeof vs.toast, "%s", msg);
     vs.toast_until = mono_ms() + TOAST_MS + 50 * (strlen(msg) > 40 ? (long long)strlen(msg) - 40 : 0), vs.dirty = 1;
 }
@@ -86,7 +88,7 @@ static void apply_taken(void) {
     vs.vol.start = vs.sent_level;
 }
 
-/* a card's slider, -1 none (Apply); the Calibration card is -2 */
+/* a card's slider, -1 none (Apply, Reset all); the Calibration card is -2 */
 static int slider_of(int which) {
     if (vs.base && which == 0) return -2;
     which -= vs.base;
@@ -159,20 +161,20 @@ static void draw_graph(int h, int which) {
     text_mid(EDGE + 12, CARDS_TOP + 13, LEFT, line, 15, TEXT);
 }
 
-/* the row of cards that card is in: two a row, and Apply in one of its own */
-static int row_of(int which) { return which < vs.cards ? which / 2 : (vs.cards + 1) / 2; }
+/* the row of cards that card is in: two a row, then Apply and Reset all in one each */
+static int row_of(int which) { return which < vs.cards ? which / 2 : (vs.cards + 1) / 2 + which - vs.cards; }
 
 static void draw_cards(void) {
     char val[32];
     page_title("Tuning sliders", 0);
     draw_graph(GRAPH_H, -1);
-    for (int i = 0; i <= vs.cards; ++i) {
+    for (int i = 0; i <= vs.cards + 1; ++i) {
         int row = row_of(i) - vs.top, y = CARDS_Y + row * (CARD_H + CARD_GAP), which = slider_of(i);
         if (row < 0 || row >= ROWS) continue;
         if (which == -1) {
             card(EDGE, y, WIDE, CARD_H, 14, i == vs.sel);
             text_mid(VIEW_W / 2, y + CARD_H / 2, MIDDLE,
-                     vs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : "Apply to Pod's EQ", 18 | BOLD, TEXT);
+                     i > vs.cards ? "Reset all sliders" : vs.apply.state == EQ_WAITING ? "Applying\xe2\x80\xa6" : "Apply to Pod's EQ", 18 | BOLD, TEXT);
             continue;
         }
         int x = EDGE + i % 2 * (CARD_W + CARD_GAP);
@@ -183,7 +185,7 @@ static void draw_cards(void) {
         value_bar(x + 13, y + CARD_H - 14, CARD_W - 26, 4, 0, &bar);
     }
     /* where in the list, short of the corners */
-    float y = CARDS_Y + 6, h = 132, rows = (float)(row_of(vs.cards) + 1);
+    float y = CARDS_Y + 6, h = 132, rows = (float)(row_of(vs.cards + 1) + 1);
     round_rect(VIEW_W - 15, y, 3, h, 1.5f, theme.track);
     round_rect(VIEW_W - 15, y + h * (float)vs.top / rows, 3, h * ROWS / rows, 1.5f, DIM);
 }
@@ -227,14 +229,19 @@ static void draw(void) {
 /* ---- Input -------------------------------------------------------------------------------------- */
 
 static void select_card(int which) {
-    vs.sel = which < 0 ? 0 : which > vs.cards ? vs.cards : which;
+    vs.sel = which < 0 ? 0 : which > vs.cards + 1 ? vs.cards + 1 : which;
     int row = row_of(vs.sel);
     if (row < vs.top) vs.top = row;
     if (row >= vs.top + ROWS) vs.top = row - ROWS + 1;
     vs.dirty = 1;
 }
 
-static void options_open(int open) { vs.options = open, vs.option = 0, vs.hint_until = 0, vs.dirty = 1; }
+/* The question gone, unanswered */
+static void reset_not(void) {
+    if (vs.resetting) vs.resetting = 0, vs.toast[0] = 0, vs.dirty = 1;
+}
+
+static void options_open(int open) { reset_not(), vs.options = open, vs.option = 0, vs.hint_until = 0, vs.dirty = 1; }
 
 static const char *unsaved_msg(void) {
     return card_full() ? "Not saved: the card is full" : "Not saved: couldn't write to the card";
@@ -266,7 +273,17 @@ static void leave(void) {
         run_quit = 1;
 }
 
+/* 1 when Reset all is to be asked first, and now is; with every slider at 0 there is nothing to ask */
+static int reset_asks(void) {
+    int set = 0;
+    for (int i = 0; i < SLIDERS; ++i) set |= vs.values[i] != 0;
+    if (vs.resetting || !set) return 0;
+    toast("Press again to reset all sliders"), vs.resetting = 1;
+    return 1;
+}
+
 static void act(int action) {
+    if (action == A_RESET && reset_asks()) return;
     char text[4096];
     vs.options = vs.options && action == A_COMPARE, vs.dirty = 1; /* to compare is to switch it again */
     switch (action) {
@@ -290,7 +307,7 @@ static void act(int action) {
         vs.values[slider_of(vs.sel)] = 0, vs.changed = 1, sound_changed(), save_changes();
         break;
     case A_RESET:
-        memset(vs.values, 0, sizeof vs.values), vs.changed = 1, sound_changed();
+        if (vs.resetting) memset(vs.values, 0, sizeof vs.values), vs.changed = 1, sound_changed();
         toast("All sliders at 0"), let_go(); /* its own toast, when it can't save, is the one shown */
         break;
     }
@@ -298,7 +315,7 @@ static void act(int action) {
 
 static void press(void) {
     if (vs.options) act(action_of(vs.option));
-    else if (slider_of(vs.sel) == -1) act(A_APPLY);
+    else if (slider_of(vs.sel) == -1) act(vs.sel > vs.cards ? A_RESET : A_APPLY);
     else if (vs.taken) let_go();
     else vs.taken = vs.dirty = 1;
 }
@@ -333,6 +350,7 @@ static void input(const event_t *event) {
     if (event->kind == 'w') {
         int steps = wheel_steps(event->a);
         if (!steps) return;
+        reset_not();
         int which = slider_of(vs.sel);
         if (vs.options) {
             int option = vs.option + steps, last = options_count() - 1;
@@ -349,6 +367,7 @@ static void input(const event_t *event) {
         } else
             select_card(vs.sel + steps);
     } else if (event->kind == 'k' && event->act == 'u') { /* on the release, as Q2 Pod asks */
+        if (vs.resetting && event->a != KEY_CENTRE) return reset_not();
         switch (event->a) {
         case KEY_CENTRE: press(); break;
         case KEY_RETURN:
@@ -498,7 +517,7 @@ int tuning_main(int argc, char **argv) {
             preview_stop(), vs.previewing = 0, vs.dirty = 1;
         }
         if (vs.hint_until && mono_ms() > vs.hint_until) vs.hint_until = 0, vs.dirty = 1;
-        if (vs.toast[0] && mono_ms() > vs.toast_until) vs.toast[0] = 0, vs.dirty = 1;
+        if (vs.toast[0] && mono_ms() > vs.toast_until) vs.toast[0] = vs.resetting = 0, vs.dirty = 1;
         if (mono_ms() - last > IDLE_MS) LOG("tuning: idle, leaving"), run_quit = 1;
     }
     save_changes();

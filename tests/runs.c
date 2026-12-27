@@ -592,6 +592,132 @@ static void check_discard_asks(void) {
     finish();
 }
 
+/* Tuning's Reset all sliders, the card after Apply: Centre again is a yes only while its question is up */
+static double slider_kept(int which) { /* what the card holds */
+    double values[SLIDERS];
+    tuning_load(values);
+    return values[which];
+}
+static void sliders_set(void) {
+    double values[SLIDERS] = { 0 };
+    values[0] = 5, values[SLIDERS - 1] = -7;
+    CHECK(tuning_save(values));
+}
+static void play_held(void) {
+    later(450), send(key('d', KEY_PLAY));
+    for (int i = 0; i < 8; ++i) later(100), send(key('d', KEY_PLAY));
+    press(KEY_PLAY);
+}
+static void check_reset_all(void) {
+    enum { TO_APPLY = SLIDERS, TO_RESET = SLIDERS + 1, OPTION_RESET = 2 }; /* no slider's own among the options there */
+    char folder[PATH_N];
+    prof_t profile;
+    profile_active(&profile);
+    snprintf(folder, sizeof folder, "%s/profiles/%s", app_dir, profile.name);
+#define QUESTION "Press again to reset all sliders"
+#define KEPT (slider_kept(0) == 5 && slider_kept(SLIDERS - 1) == -7)
+#define ZEROED (!slider_kept(0) && !slider_kept(SLIDERS - 1))
+    calib_reset(); /* a check before leaves one */
+    calib_t cal;
+    CHECK(!calib_load(&cal));
+    sliders_set();
+    start(tuning_main, "");
+    CHECK(!shown("Reset all sliders"));
+    wheel(TO_APPLY);
+    CHECK(shown("Apply to Pod's EQ"));
+    wheel(1);
+    CHECK(shown("Apply to Pod's EQ") && shown("Reset all sliders") && !shown("Press again"));
+    wheel(5), wheel(-1), wheel(1); /* it is the last */
+    press(KEY_CENTRE);
+    CHECK(shown(QUESTION) && KEPT);
+    static const int NO[] = { KEY_RETURN, KEY_PLAY, KEY_PREV, KEY_NEXT };
+    for (int i = 0; i < 4; ++i) { /* each a no, and nothing more */
+        press(NO[i]);
+        CHECK(!ended && !shown("Press again") && !shown("Paused") && shown("Reset all sliders") && KEPT);
+        press(KEY_CENTRE);
+        CHECK(shown(QUESTION) && KEPT);
+    }
+    wheel(-1), wheel(1);
+    CHECK(!shown("Press again"));
+    press(KEY_CENTRE), later(10000); /* no answer */
+    CHECK(!shown("Press again"));
+    press(KEY_CENTRE), send((event_t){ .kind = 'v', .a = 40, .b = -1 }), send(key('d', KEY_CENTRE)); /* neither is an answer */
+    CHECK(shown(QUESTION) && KEPT);
+    play_held(); /* the options instead */
+    CHECK(shown("Options") && !shown("Press again"));
+    press(KEY_RETURN), press(KEY_CENTRE);
+    CHECK(shown(QUESTION) && KEPT);
+    press(KEY_CENTRE);
+    CHECK(!ended && shown("All sliders at 0") && ZEROED);
+    later(10000), press(KEY_CENTRE); /* nothing to reset: nothing to ask */
+    CHECK(!shown("Press again") && shown("All sliders at 0"));
+    finish();
+
+    /* from the options it asks too, over them */
+    sliders_set();
+    start(tuning_main, "");
+    wheel(TO_APPLY), play_held(), wheel(OPTION_RESET), press(KEY_CENTRE);
+    CHECK(shown("Options") && shown(QUESTION) && KEPT);
+    wheel(1), press(KEY_RETURN);
+    CHECK(!shown("Press again") && !shown("Options") && KEPT);
+    play_held(), wheel(OPTION_RESET), press(KEY_CENTRE);
+    CHECK(shown(QUESTION));
+    play_held(); /* closes them, and is a no */
+    CHECK(!shown("Press again") && !shown("Options") && KEPT);
+    play_held(), wheel(OPTION_RESET), press(KEY_CENTRE), press(KEY_CENTRE);
+    CHECK(!shown("Options") && shown("All sliders at 0") && ZEROED);
+    finish();
+
+    /* and on a slider's own page, which the yes closes */
+    sliders_set();
+    start(tuning_main, "");
+    press(KEY_CENTRE), play_held(), wheel(OPTION_RESET + 1), press(KEY_CENTRE);
+    CHECK(shown(QUESTION) && KEPT);
+    press(KEY_CENTRE);
+    CHECK(shown("Tuning sliders ") && !shown("Temperature 1/10") && ZEROED);
+    finish();
+
+    /* Q2 Pod's answer to an Apply takes the question's place: Centre then is no yes */
+    sliders_set();
+    start(tuning_main, "");
+    wheel(TO_APPLY), press(KEY_CENTRE);
+    CHECK(shown("Applying"));
+    later(2900), wheel(1), press(KEY_CENTRE);
+    CHECK(shown(QUESTION));
+    later(200);
+    CHECK(!shown("Press again") && shown("didn't answer"));
+    press(KEY_CENTRE);
+    CHECK(shown(QUESTION) && KEPT);
+    finish(); /* closed at the question: a no */
+    CHECK(KEPT);
+
+    /* a card that refuses: said, and leaving says it again */
+    start(tuning_main, "");
+    wheel(TO_RESET), press(KEY_CENTRE);
+    CHECK(!chmod(folder, 0555));
+    press(KEY_CENTRE);
+    CHECK(shown("Not saved") && !shown("Press again") && KEPT);
+    later(10000), press(KEY_RETURN);
+    CHECK(!ended && shown("Press again to leave without it"));
+    CHECK(!chmod(folder, 0755));
+    press(KEY_RETURN);
+    CHECK(ended && ZEROED);
+    finish();
+
+    /* with a calibration, one card more; its Strength isn't a slider and stays */
+    cal = (calib_t){ .have = 1, .strength = 70, .match = { 0, -2, -4 } };
+    CHECK(calib_save(&cal, 1));
+    sliders_set();
+    start(tuning_main, "");
+    CHECK(shown("Calibration") && shown("70%"));
+    wheel(1 + TO_RESET);
+    CHECK(shown("Apply to Pod's EQ") && shown("Reset all sliders"));
+    press(KEY_CENTRE), press(KEY_CENTRE);
+    CHECK(shown("All sliders at 0") && ZEROED && calib_load(&cal) && cal.strength == 70);
+    finish();
+    CHECK(calib_reset() == 1);
+}
+
 /* An Apply's message, at its longest, is all in the box */
 static void check_popup(void) {
     eq_t applied = { .state = EQ_OK, .was_3eq = 1 };
@@ -626,6 +752,7 @@ int main(void) {
     check_pressed_meanwhile();
     check_score_of_what_is_set();
     check_discard_asks();
+    check_reset_all();
     check_popup();
     snprintf(command, sizeof command, "rm -rf '%s'", dir);
     if (system(command)) fprintf(stderr, "%s is left\n", dir);

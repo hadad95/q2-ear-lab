@@ -139,7 +139,7 @@ How it works: 9 bands from 2 to 12.5 kHz, compared in 12 pairs. It stops there b
 
 The **Tuning sliders** row pauses your music and plays the song chosen in **Sound source**, looping, through Ear Lab's own filters with your calibration. With none chosen, it plays the song you were listening to, from where you were. When you leave, your music waits, paused where it was.
 
-The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** after the last. Centre opens the slider on a page of its own: the wheel steps it, a thin line on the curve shows the sound without it, and Centre or Return goes back. Play/Pause pauses the preview, and `<` and `>` set the volume.
+The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** and **Reset all sliders** after the last. The reset asks for a second press, and leaves Calibration's Strength as it is. Centre opens the slider on a page of its own: the wheel steps it, a thin line on the curve shows the sound without it, and Centre or Return goes back. Play/Pause pauses the preview, and `<` and `>` set the volume.
 
 **Hold Play/Pause for the options:** Apply to Pod's EQ, EQ preview, a reset for the slider you're on, Reset all sliders, and Save to EQ folder. Return, or holding Play/Pause again, closes them.
 
