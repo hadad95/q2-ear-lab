@@ -26,6 +26,7 @@
   - Fixed from Attune: when the preview stops by itself, such as when Bluetooth drops, Sliders says why at once instead of still showing the song.
   - Fixed from Attune: keys pressed while Sliders or Calibrate opens are ignored, instead of changing a slider or closing it afterwards.
   - **Starting…** shows while a run waits for the sound, which can take a few seconds on Bluetooth or USB.
+  - Fixed from Attune: with a preview song that's no longer on the card, Play/Pause in Sliders says so, not that you never chose one.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.

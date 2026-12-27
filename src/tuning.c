@@ -32,7 +32,7 @@ static struct {
     int base, rows; /* base: 1 when the Calibration row comes first */
     int applied; /* an Apply went through in this run */
     int warned;  /* Return said that something isn't saved: the next one leaves */
-    int previewing, paused, no_song; /* no_song: none to play (it is chosen on the page) */
+    int previewing, paused, no_song; /* no_song: none chosen, nor playing before */
     vol_t vol;
     char song[300], note[128], toast[128];
     long long toast_until;
@@ -200,7 +200,7 @@ static void input(const event_t *e) {
             break;
         case KEY_PLAY:
             if (vs.previewing) vs.paused = !vs.paused, preview_pause(vs.paused), vs.dirty = 1;
-            else if (vs.no_song) toast("No preview song yet\nGo back, then choose one in Preview song");
+            else toast(vs.no_song ? "No preview song yet\nGo back, then choose one in Preview song" : vs.note);
             break;
         case KEY_PREV:
         case KEY_NEXT:
@@ -226,6 +226,7 @@ static int song_find(void) {
         /* none chosen: the song that was playing, from where it was, within its track */
         if (!has_cap("player") || !playing_song(song.path, sizeof song.path, song.title, sizeof song.title, &song.at)) {
             snprintf(vs.note, sizeof vs.note, "No preview song: choose one in Preview song");
+            vs.no_song = 1;
             return 0;
         }
         song.current = 1;
@@ -280,7 +281,6 @@ int tuning_main(int argc, char **argv) {
     calib_load(&cal);
     vs.base = cal.have, vs.rows = vs.base + SLIDERS + ACTIONS;
     int found = song_find();
-    vs.no_song = !found;
     /* the sound is held even without a song to play: Play/Pause and < > then come to Tuning rather than
      * to Pod's player, which would start the music unfiltered; Pod's music waits, paused */
     if (!run_begin("tuning", argc, argv, &sound)) return 1;
