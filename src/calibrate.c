@@ -48,7 +48,7 @@ static struct {
     calib_t res, prev;
     int have_prev;
     eq_t apply;            /* the result's Apply to Pod's EQ */
-    int applied;           /* on Pod's EQ, at the strength shown */
+    int sent, on_pod;      /* the strengths in the Apply out, and in the one Pod took last; -1 none */
     char note[160], toast[128];
     long long toast_until;
 } cs;
@@ -261,7 +261,7 @@ static void draw_result(void) {
     static const char *const SAVED[] = { "Saved, but not on Pod's EQ yet.", "Apply puts it there, with your sliders." };
     static const char *const ON[] = { "On Pod's EQ now,", "with your sliders." };
     const char *const UNSAVED[] = { unsaved_msg(), "Done tries again." };
-    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.applied ? ON : SAVED, 2, 15, HINT);
+    para(ROW_Y + RESULT * ROW_H + 8, !cs.res.saved || (cs.strength_changed && !cs.taken) ? UNSAVED : cs.on_pod == cs.res.strength ? ON : SAVED, 2, 15, HINT);
     footer(cs.taken ? "Wheel: adjust \xc2\xb7 Centre: done" : "Centre: choose \xc2\xb7 Return: done");
 }
 
@@ -311,7 +311,10 @@ static void apply(void) {
     strength_save();
     tuning_load(v);
     if (!profile_text(&cs.res, v, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
-    else LOG("calibrate: applying at %d%%", cs.res.strength);
+    else {
+        LOG("calibrate: applying at %d%%", cs.res.strength);
+        cs.sent = cs.res.strength, cs.on_pod = -1; /* not known till the answer */
+    }
 }
 
 static void answer(int ans) {
@@ -389,7 +392,7 @@ static void wheel(int n) {
     if (cs.st == ST_RESULT && cs.taken) {
         int v = cs.res.strength + n * STRENGTH_STEP;
         v = v < 0 ? 0 : v > 100 ? 100 : v;
-        if (v != cs.res.strength) cs.res.strength = v, cs.strength_changed = 1, cs.applied = 0;
+        if (v != cs.res.strength) cs.res.strength = v, cs.strength_changed = 1;
     } else if (rows)
         cs.sel = cs.sel + n < 0 ? 0 : cs.sel + n >= rows ? rows - 1 : cs.sel + n;
     cs.dirty = 1;
@@ -428,7 +431,7 @@ static void applied(void) {
         profile_active(&prof);
         if (*cs.apply.backed_up) snprintf(t, sizeof t, "Applied %s\nOld EQ saved: EQ/%s", prof.name, cs.apply.backed_up);
         else snprintf(t, sizeof t, "Applied %s to Pod's EQ", prof.name);
-        cs.applied = 1, toast(t);
+        cs.on_pod = cs.sent, toast(t); /* the Strength may have moved on since */
     } else if (st == EQ_ERROR) {
         snprintf(t, sizeof t, "Pod's EQ: %s", cs.apply.why);
         toast(t);
@@ -440,7 +443,7 @@ static void applied(void) {
 int calibrate_main(int argc, char **argv) {
     int sound;
     memset(&cs, 0, sizeof cs);
-    cs.vol.level = cs.vol.start = -1, tones.band = -1;
+    cs.vol.level = cs.vol.start = -1, cs.on_pod = -1, tones.band = -1;
     if (!run_begin("calibrate", argc, argv, &sound)) return 1;
     cs.st = tones_begin(sound) ? ST_INTRO : ST_FAIL;
     if (cs.st == ST_FAIL) LOG("calibrate: %s", cs.note);
