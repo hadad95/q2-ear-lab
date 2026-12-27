@@ -51,35 +51,34 @@ float *tone_burst(double fc) {
     return b;
 }
 
+/* the next sample of what plays */
+static float tone_next(tones_t *t, float ref) {
+    int at = t->at, test = at - (BURST + GAP);
+    float s = 0;
+    if (t->playing == T_NONE) return 0;
+    if (at < BURST) {
+        const float *r = t->vs > 0 && t->vs <= CAL_BANDS ? t->test[t->vs - 1] : t->ref;
+        s = r ? r[at] * ref : 0;
+    } else if (t->playing == T_PAIR && test >= 0 && test < BURST && t->cur >= 0 && t->cur < CAL_BANDS && t->test[t->cur])
+        s = t->test[t->cur][test] * t->g;
+    if (++t->at >= (t->playing == T_REF ? BURST : PAIR_LEN)) t->playing = T_NONE, t->at = 0;
+    return s > PEAK_MAX ? PEAK_MAX : s < -PEAK_MAX ? -PEAK_MAX : s;
+}
+
 void tones_fill(tones_t *t, float *lr, int frames) {
     const float ref = (float)pow(10, REF_DBFS / 20);
-    if (t->quiet) {
-        t->seen = t->req, t->playing = T_NONE;
-        memset(lr, 0, sizeof(float) * 2 * (size_t)frames);
-        return;
-    }
-    if (t->req != t->seen) { /* an ask: from the start */
+    int quiet = t->quiet, ask = t->req != t->seen, i = 0;
+    /* what still plays fades out first: cut off, it would tick */
+    if ((quiet || ask) && t->playing != T_NONE)
+        for (int n = frames < CUT ? frames : CUT; i < n; ++i)
+            lr[2 * i] = lr[2 * i + 1] = tone_next(t, ref) * (float)(n - 1 - i) / (float)n;
+    if (quiet) t->seen = t->req, t->playing = T_NONE;
+    else if (ask) { /* from the start */
         t->seen = t->req, t->playing = t->kind, t->at = 0, t->cur = t->band;
         t->vs = t->kind == T_PAIR ? t->against : 0;
         t->g = ref * powf(10, t->level / 20);
     }
-    for (int i = 0; i < frames; ++i) {
-        int at = t->at, test = at - (BURST + GAP);
-        float s = 0;
-        if (t->playing == T_NONE)
-            s = 0;
-        else if (at < BURST) {
-            const float *r = t->vs > 0 && t->vs <= CAL_BANDS ? t->test[t->vs - 1] : t->ref;
-            s = r ? r[at] * ref : 0;
-        }
-        else if (t->playing == T_PAIR && test >= 0 && test < BURST && t->cur >= 0 && t->cur < CAL_BANDS &&
-                 t->test[t->cur])
-            s = t->test[t->cur][test] * t->g;
-        s = s > PEAK_MAX ? PEAK_MAX : s < -PEAK_MAX ? -PEAK_MAX : s;
-        lr[2 * i] = lr[2 * i + 1] = s;
-        if (t->playing != T_NONE && ++t->at >= (t->playing == T_REF ? BURST : PAIR_LEN))
-            t->playing = T_NONE, t->at = 0;
-    }
+    for (; i < frames; ++i) lr[2 * i] = lr[2 * i + 1] = tone_next(t, ref);
 }
 
 int tones_phase(int kind, long long ms, int *next) {

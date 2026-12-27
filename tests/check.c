@@ -501,12 +501,33 @@ static void check_signals(void) {
     tones_fill(&t, lr, BURST);
     CHECK(NEAR(lr[2 * 5000], c[5000] * pow(10, REF_DBFS / 20), 1e-6));
     t.test[2] = 0, t.against = 0;
-    /* quiet drops the ask at once */
-    ++t.req;
+    /* quiet drops the ask, and a new ask the one before, faded out: no step in the sound, wherever in
+     * the burst it is, and in the quietest and loudest test too; then silence, or the new one's start */
+    double steady = 0, step = 0;
+    t.kind = T_REF, ++t.req;
+    tones_fill(&t, lr, BURST);
+    for (int i = 1; i < BURST; ++i) steady = fmax(steady, fabs(lr[2 * i] - lr[2 * i - 2]));
+    for (int cut = 0; cut < 200; ++cut) {
+        int at = 5000 + 7 * cut, again = cut & 1;
+        t.kind = T_REF, ++t.req;
+        tones_fill(&t, lr, at);
+        double last = lr[2 * at - 2];
+        if (again) ++t.req;
+        else t.quiet = 1;
+        tones_fill(&t, lr, 1024);
+        step = fmax(step, fabs(lr[0] - last));
+        for (int i = 1; i < 1024; ++i) step = fmax(step, fabs(lr[2 * i] - lr[2 * i - 2]));
+        if (again) CHECK_QUIET(t.playing == T_REF && t.at == 1024 - CUT && NEAR(lr[2 * (CUT + RAMP / 2)], a[RAMP / 2] * pow(10, REF_DBFS / 20), 1e-6));
+        else CHECK_QUIET(t.playing == T_NONE && lr[2 * CUT] == 0 && lr[2 * 1023] == 0);
+        tones_fill(&t, lr, BURST);
+        t.quiet = 0;
+    }
+    CHECK(step < 1.1 * steady);
+    t.kind = T_PAIR, ++t.req;
     tones_fill(&t, lr, 1000);
     t.quiet = 1;
-    tones_fill(&t, lr, 100);
-    CHECK(lr[0] == 0 && lr[198] == 0 && t.playing == T_NONE);
+    tones_fill(&t, lr, 100); /* a block shorter than the fade: faded over the block */
+    CHECK(fabs(lr[198]) < 0.02 && t.playing == T_NONE);
     t.quiet = 0;
     tones_fill(&t, lr, 100);
     CHECK(lr[0] == 0 && t.playing == T_NONE); /* nothing asked since */

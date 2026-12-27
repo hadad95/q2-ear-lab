@@ -18,6 +18,7 @@ extern const char *const CAL_NAME[CAL_BANDS];  /* their nominal names, "2 kHz", 
 #define TONE_RATE 48000
 #define BURST (TONE_RATE / 2)           /* 500 ms */
 #define RAMP (TONE_RATE / 100)          /* 10 ms raised-cosine ramps, inside the burst */
+#define CUT (TONE_RATE / 200)           /* 5 ms: a sound cut short fades out over this */
 #define GAP (TONE_RATE * 150 / 1000)    /* 150 ms */
 #define CYCLE (2 * (BURST + GAP))       /* reference, gap, test, gap */
 #define REF_DBFS -18.0                  /* the reference's RMS: loud enough to judge easily (the
@@ -38,7 +39,8 @@ float *tone_burst(double fc);
 /* The sound Calibrate plays, on demand, filled a block at a time on the output thread: silence
  * until the UI asks (req raised, the rest set first), then the 1 kHz reference alone (T_REF), or
  * a comparison (T_PAIR): what it is against (the 1 kHz reference, or a band, at the reference's
- * level), a gap, and the test band at its level; then silence again. A new ask starts over. */
+ * level), a gap, and the test band at its level; then silence again. A new ask starts over, what still
+ * plays faded out over CUT first. */
 enum { T_NONE, T_REF, T_PAIR };
 typedef struct {
     float *ref, *test[CAL_BANDS];
@@ -47,7 +49,7 @@ typedef struct {
     volatile float level;     /* its level, dB from the reference */
     volatile int kind;        /* T_REF or T_PAIR, for the next ask */
     volatile unsigned req;    /* raised by one for each ask */
-    volatile int quiet;       /* silence now, the ask dropped */
+    volatile int quiet;       /* silence, faded to, the ask dropped */
     unsigned seen;            /* the output thread's: the ask it is on */
     int playing, at, cur, vs; /* what it plays (T_), the frame it is at, the band, against */
     float g;
