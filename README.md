@@ -108,7 +108,7 @@ The result is one PEQ preset for each profile. Nothing changes Pod's EQ until yo
 | **Reset calibration** | Stops using your calibration (it's kept as the one before). Shown only when you have one. |
 | **Preview song** | The song the sliders play on: browse the card, or use the song playing now. |
 | **Sliders** | Ten sliders named for what you hear: see [Sliders](#sliders). |
-| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. |
+| **Apply** | Sends your calibration and sliders to Pod's EQ. The EQ it replaces, if it isn't Ear Lab's, is saved first as `/mnt/mmc/EQ/before_ear_lab.txt`, which Pod's EQ page can import to undo it. If that file already holds another EQ, it's kept, and the new copy is `before_ear_lab 2.txt`, and so on. Pod sets an imported EQ's preamp to Auto: if you had picked one yourself, pick it again, as Auto can play louder. The file's `Preamp:` line has the value. |
 | **Save to EQ folder** | Writes the preset to `/mnt/mmc/EQ/Ear Lab - <profile>.txt`, for Pod's EQ page to import. |
 | **How it works** | A page or two on Calibrate and on the sliders. |
 
