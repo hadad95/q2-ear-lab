@@ -212,7 +212,6 @@ static void draw_intro(void) {
     char text[PROFILE_NAME + 16], fit[PROFILE_NAME + 24], done[24];
     int rows = INTRO - !cs.left_off, top = 297 - rows * 49;
     page_title("Calibrate", 0);
-    card(EDGE, CARDS_TOP, WIDE, top - 6 - CARDS_TOP, 14, 0);
     snprintf(text, sizeof text, "For %s", cs.profile.name);
     int y = cs.left_off ? 48 : 58, gap = cs.left_off ? 1 : 10;
     text_mid(32, y, LEFT, text_fit(text, 17 | BOLD, WIDE - 32, fit, sizeof fit), 17 | BOLD, TEXT);
@@ -229,13 +228,12 @@ static void draw_test(void) {
     char text[64];
     const cmp_t *pair = &CAL_CMP[cs.session.cur];
     page_title("Calibrate", done_text(text, sizeof text));
-    card(EDGE, CARDS_TOP, WIDE, 142, 14, 0);
     text_mid(VIEW_W / 2, 58, MIDDLE, CAL_NAME[pair->test], 31 | BOLD, TEXT);
     snprintf(text, sizeof text, "against %s", pair->against < 0 ? "1 kHz" : CAL_NAME[pair->against]);
     text_mid(VIEW_W / 2, 84, MIDDLE, text, 15, TEXT);
     for (int i = 0; i < 2; ++i) {
         int on = in_phase(i ? P_TEST : P_REF), x = VIEW_W / 2 + (i ? 7 : -7 - SOUND_W);
-        round_rect((float)x, 101, SOUND_W, 38, 19, on ? ACCENT : theme.track);
+        if (on) round_rect((float)x, 101, SOUND_W, 38, 19, ACCENT);
         text_mid(x + SOUND_W / 2, 120, MIDDLE, i ? "Test" : "Reference", 17 | BOLD, on ? ON_ACCENT : TEXT);
     }
     progress_bar(159);
@@ -250,7 +248,6 @@ static void draw_menu(void) {
     static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
     char done[24], fit[sizeof cs.note + 4];
     page_title("Calibrate", 0);
-    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
     text_mid(44, 55, LEFT, cs.sounding ? "Paused" : "No sound", 18 | BOLD, TEXT);
     text_mid(VIEW_W - 44, 55, RIGHT, done_text(done, sizeof done), 15, TEXT);
     progress_bar(82);

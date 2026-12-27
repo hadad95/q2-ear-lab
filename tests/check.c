@@ -1123,10 +1123,13 @@ static void check_stair(void) {
     /* a listener who always hears it runs into the floor; one who never does, the cap */
     stair_init(&st, &r);
     while (!st.done) stair_answer(&st, 1);
-    CHECK(st.done == STAIR_FLOOR && st.level == 3);
+    CHECK(st.done == STAIR_FLOOR && st.level == 3 && stair_threshold(&st) == 3); /* all right: the best score, not none */
     stair_init(&st, &r);
     while (!st.done) stair_answer(&st, 0);
-    CHECK(st.done == STAIR_CAP && st.level == 12 && stair_threshold(&st) < 0);
+    CHECK(st.done == STAIR_CAP && st.level == 12 && stair_threshold(&st) == 12);
+    stair_init(&st, &r); /* two mistakes on the way down don't keep the score above where it ended */
+    for (int i = 0; !st.done; ++i) stair_answer(&st, i != 2 && i != 5);
+    CHECK(st.done == STAIR_FLOOR && st.reversals >= 2 && stair_threshold(&st) == 3);
 
     /* Levitt: 2-down/1-up converges on the 70.7% point. Simulated listeners whose point is known,
      * at the modes' own rules: the mean threshold within half a small step of it */

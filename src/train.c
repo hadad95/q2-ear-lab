@@ -49,13 +49,12 @@ static struct {
 
 /* ---- The material ------------------------------------------------------------------------------- */
 
-static void draw(void);
-/* s shown now, while loading; and again once the run's state changes, so a note given just
- * before the state moves to nothing isn't drawn over by the screen it replaces */
-static void note(const char *s) {
-    snprintf(ts.note, sizeof ts.note, "%s", s);
-    draw();
-    ts.dirty = 1;
+static void note(const char *what) { load_page(ts.m->title, what); }
+
+/* why there is nothing to play, for draw */
+static void nothing(const char *why) {
+    snprintf(ts.note, sizeof ts.note, "%s", why);
+    ts.state = T_NOTHING, ts.dirty = 1;
 }
 
 /* The output failed, and again when Pod was asked for it: the run waits in its menu, to go on from there */
@@ -81,7 +80,7 @@ static int next_excerpt(void) {
     int need = ts.m->kind == MODE_PEAKDIP ? 1 : 2;
     if (ts.playing) play_stop(), ts.playing = 0;
     for (int tries = 0; tries < EXCERPT_TRIES && !run_quit; ++tries) {
-        if (!source_next(&ts.src, &run_quit, note, why, sizeof why)) return note(why), 0;
+        if (!source_next(&ts.src, &run_quit, note, why, sizeof why)) return nothing(why), 0;
         char skipped[200] = "";
         ts.nrev = 0;
         for (int i = 0; i < ts.m->n; ++i) {
@@ -106,7 +105,7 @@ static int next_excerpt(void) {
         }
         LOG("train: skipped %s: only %d of the %d bands can be asked about", ts.src.ex.path, ts.nrev, ts.m->n);
     }
-    if (!run_quit) note("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) nothing("No excerpt has enough in these bands: try other music, or pink noise");
     return 0;
 }
 
@@ -150,7 +149,7 @@ static void new_trial(void) {
     if (ts.playing) play_side(0), play_config(&ts.cfg);
     else if (play_start(ts.src.ex.lr, ts.src.loop, &ts.cfg)) ts.playing = 1;
     else if (ts.st.trials + ts.catches) sound_lost(*play_error() ? play_error() : "The output didn't open");
-    else note(*play_error() ? play_error() : "The output didn't open"), ts.state = T_NOTHING; /* nothing to go on with */
+    else nothing(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
     if (ts.playing && break_due()) ts.rest = 1, play_pause(1);
     ts.dirty = 1;
 }
@@ -193,32 +192,21 @@ static void run_start(void) {
 
 /* ---- Drawing ------------------------------------------------------------------------------------ */
 
-static void pill(int x, int on, const char *s) {
-    int w = 90, h = 24, y = 126;
-    fill(x, y, w, h, on ? ACCENT : SEL);
-    text_at(x + (w - text_w(s, 15)) / 2, y + 4, s, 15, on ? ON_ACCENT : HINT);
+/* A question's page and its feedback's are one: the graph, flat until the answer, then A and B, and under
+ * them the answers or, once one is given, what it was. */
+enum { GRAPH_H = 92, SIDES_Y = 131, PART_Y = 172, PART_H = 107, HINT_LINE = 290 };
+
+/* The answers, No change under them on its own; the wheel's is outlined. Words in opposite pairs are two
+ * pairs a row, each the boost, an arrow and the cut. */
+static void choice_card(int i, int x, int y, int w, int h) {
+    int px = (h > 45 ? 20 : h > 26 ? 16 : 15) | BOLD;
+    char fit[40];
+    card(x, y, w, h, h < 36 ? 9 : 14, i == ts.sel);
+    text_mid(x + w / 2, y + h / 2, MIDDLE, text_fit(i == ts.nchoice ? CATCH_LABEL : ts.choice[i], px, w - 8, fit, sizeof fit), px, TEXT);
 }
 
-/* choice i's chip (No change when i is ts.nchoice), lit as chosen or as the answer */
-static void chip(int i, int x, int y, int w, int h, int px) {
-    int truth = ts.nochange                  ? i == ts.nchoice
-                : i == ts.nchoice            ? 0
-                : ts.m->kind == MODE_PEAKDIP ? (i == 0) == (ts.sign > 0)
-                                             : i == ts.truth;
-    pix bg = BOX, ink = TEXT;
-    if (ts.state == T_QUESTION && i == ts.sel) bg = ACCENT, ink = ON_ACCENT;
-    if (ts.state == T_FEEDBACK && truth) bg = ACCENT, ink = ON_ACCENT;
-    if (ts.state == T_FEEDBACK && i == ts.chosen && !ts.right) fill(x - 2, y - 2, w + 4, h + 4, TEXT), ink = TEXT;
-    fill(x, y, w, h, bg);
-    char fit[32];
-    text_fit(i == ts.nchoice ? CATCH_LABEL : ts.choice[i], px, w - 2, fit, sizeof fit);
-    text_at(x + (w - text_w(fit, px)) / 2, y + (h - px) / 2 - 1, fit, px, ink);
-}
-
-/* The choices from y, in one row of chips; the words in rows of three (or two, for four); No
- * change under them, on its own. The y under them. */
-static int paired(void) { /* the words come in opposite pairs, one after the other */
-    if (ts.m->kind != MODE_WORD || ts.nchoice % 2) return 0;
+static int paired(void) {
+    if (ts.m->kind != MODE_WORD || ts.nchoice % 4) return 0;
     for (int i = 0; i < ts.nchoice; i += 2) {
         const word_t *a = &WORD[ts.m->word[i]], *b = &WORD[ts.m->word[i + 1]];
         if (a->type != b->type || a->fc != b->fc || a->sign != -b->sign) return 0;
@@ -226,52 +214,33 @@ static int paired(void) { /* the words come in opposite pairs, one after the oth
     return 1;
 }
 
-static int pairs(int y) { /* two pairs a row, each the boost, an arrow, the cut, apart from the other pair */
-    int n = ts.nchoice, x0 = 22, x1 = VIEW_W - 22, between = 14, arrow_w = 16, h = 30, gap = 6;
-    int group = (x1 - x0 - between) / 2, w = (group - arrow_w) / 2;
-    const char *ar = "\xe2\x86\x94";
-    for (int i = 0; i < n; i += 2) {
-        int g = i / 2 % 2, gx = x0 + g * (group + between), row = y + i / 4 * (h + gap);
-        chip(i, gx, row, w, h, 15);
-        chip(i + 1, gx + group - w, row, w, h, 15);
-        text_at(gx + group / 2 - text_w(ar, 15) / 2, row + (h - 15) / 2 - 1, ar, 15, DIM);
+static void choices(void) {
+    int n = ts.nchoice, pairs = n > 4 && paired(), cols = n <= 2 ? n : n == 4 ? 2 : pairs ? 4 : 3;
+    int rows = (n + cols - 1) / cols + 1, gap = rows > 3 ? 3 : 6, h = (PART_H - gap * (rows - 1)) / rows;
+    int arrow = pairs ? 20 : gap, w = pairs ? (WIDE - 2 * arrow - gap) / 4 : (WIDE - gap * (cols - 1)) / cols;
+    for (int i = 0; i < n; ++i) {
+        int col = i % cols, x = EDGE + col * w + (pairs ? (col + 1) / 2 * arrow + col / 2 * gap : col * gap), y = PART_Y + i / cols * (h + gap);
+        choice_card(i, x, y, w, h);
+        if (pairs && col % 2) text_mid(x - arrow / 2, y + h / 2, MIDDLE, "\xe2\x86\x94", 15, TEXT);
     }
-    y += (n + 3) / 4 * (h + gap);
-    chip(n, (VIEW_W - 150) / 2, y, 150, 24, 15);
-    return y + 24 + 4;
-}
-
-static int chips(int y) {
-    if (paired()) return pairs(y);
-    int n = ts.nchoice, cols = ts.m->kind != MODE_WORD ? n : n == 4 ? 2 : 3;
-    int x0 = 22, x1 = VIEW_W - 22, gap = 4, w = (x1 - x0 - gap * (cols - 1)) / cols, h = cols < n ? 24 : 30;
-    for (int i = 0; i < n; ++i) chip(i, x0 + i % cols * (w + gap), y + i / cols * (h + gap), w, h, cols > 7 ? 13 : 15);
-    y += (n + cols - 1) / cols * (h + gap);
-    chip(n, (VIEW_W - 150) / 2, y, 150, 24, 15);
-    return y + 24 + gap;
+    choice_card(n, EDGE, PART_Y + (rows - 1) * (h + gap), WIDE, h);
 }
 
 static void freq_text(int i, char *out, size_t n);
 
-/* a triangle w wide, pointing up (or down), its top at y */
-/* The bands as a scroll box from y, for Find the peak and the dip: the wheel's stop in a box with
- * up and down arrows, wrapping round from the last stop (No change) to the first band. On the
- * feedback the box stays on the answer given, lit if right, outlined if not; the line under it
- * names the true one. The y under it. */
-static int dial(int y) {
-    int at = ts.state == T_QUESTION ? ts.sel : ts.chosen, cx = VIEW_W / 2;
-    int bw = 180, bh = 44, bx = cx - bw / 2, aw = 14, ax = bx + bw - 18; /* the arrows' centre */
-    char name[40], fit[40];
-    if (at == ts.nchoice) snprintf(name, sizeof name, "%s", CATCH_LABEL);
-    else freq_text(at, name, sizeof name);
-    pix bg = ACCENT, ink = ON_ACCENT;
-    if (ts.state == T_FEEDBACK && !ts.right) fill(bx - 2, y - 2, bw + 4, bh + 4, TEXT), bg = BOX, ink = TEXT;
-    fill(bx, y, bw, bh, bg);
-    int tw = ts.state == T_QUESTION ? bw - 36 : bw; /* the text's room, left of the arrows while they show */
-    text_fit(name, 22, tw - 8, fit, sizeof fit);
-    text_at(bx + (tw - text_w(fit, 22)) / 2, y + (bh - 22) / 2 - 1, fit, 22, ink);
-    if (ts.state == T_QUESTION) spin_arrows(ax, y + bh / 2, aw, ink);
-    return y + bh + 8;
+/* Find the peak's and the dip's: the band the wheel is on, and where it is among them; it wraps round
+ * through No change */
+static void band_card(void) {
+    char name[40];
+    bar_t bar = { 0, ts.nchoice - 1, 0, 0 };
+    int none = ts.sel == ts.nchoice;
+    if (none) snprintf(name, sizeof name, "%s", CATCH_LABEL);
+    else freq_text(ts.sel, name, sizeof name), bar.zero = bar.v = ts.sel;
+    card(EDGE, PART_Y, WIDE, PART_H, 18, 1);
+    text_mid(VIEW_W / 2, PART_Y + 31, MIDDLE, name, 31 | BOLD, TEXT);
+    spin_arrows(VIEW_W - 42, PART_Y + 31, 18, TEXT);
+    value_bar(44, PART_Y + 63, VIEW_W - 88, 6, none ? 0 : 10, &bar);
+    text_mid(VIEW_W / 2, PART_Y + 89, MIDDLE, ts.m->level, 15, TEXT);
 }
 
 /* band i as words: "2 kHz", "125 Hz", "Mid (1000 Hz)" */
@@ -280,7 +249,11 @@ static void freq_text(int i, char *out, size_t n) {
     size_t len = strlen(l);
     if (len && l[len - 1] == 'k') snprintf(out, n, "%.*s kHz", (int)len - 1, l);
     else if (isdigit((unsigned char)l[0])) snprintf(out, n, "%s Hz", l);
-    else snprintf(out, n, "%s (%.0f Hz)", l, ts.m->fc[i]);
+    else {
+        char hz[24];
+        hz_text(ts.m->fc[i], hz, sizeof hz);
+        snprintf(out, n, "%s (%s)", l, hz);
+    }
 }
 
 /* the trial's change as words: "a peak at 2 kHz, +9.0 dB"; a word's, "warmer: a peak at 300 Hz, +6.0 dB" */
@@ -300,86 +273,101 @@ static void change_text(char *out, size_t n) {
     snprintf(out, n, "%s at %s, %s", ts.sign > 0 ? "a peak" : "a dip", f, g);
 }
 
+/* The answer given, as the choices name it */
+static void answer_text(char *out, size_t n) {
+    if (ts.chosen == ts.nchoice) snprintf(out, n, "%s", CATCH_LABEL);
+    else if (ts.m->kind == MODE_BAND) freq_text(ts.chosen, out, n);
+    else snprintf(out, n, "%s", ts.choice[ts.chosen]);
+}
+
+static void draw_trial(void) {
+    char line[320], what[96], given[48];
+    int asking = ts.state == T_QUESTION;
+    /* a shelf has no peak to mark, nor has no change */
+    int marked = !asking && ts.m->kind != MODE_WORD && !ts.nochange;
+    snprintf(line, sizeof line, "Progress %d of %d", ts.st.reversals, STAIR_REV_END);
+    int room = WIDE - 32 - text_w(line, 14) - 12;
+    page_title(ts.m->title, 0);
+    card(EDGE, CARDS_TOP, WIDE, GRAPH_H, 14, 0);
+    text_mid(VIEW_W - 32, 48, RIGHT, line, 14, TEXT);
+    snprintf(line, sizeof line, "Trial %d \xc2\xb7 %s", ts.st.trials + ts.catches + asking, ts.song_name);
+    text_mid(32, 48, LEFT, text_fit(line, 14, room, what, sizeof what), 14, TEXT);
+    graph(EDGE + 12, 58, WIDE - 24, 62, asking ? &(preset_t){ .n = 0 } : &ts.change, 0, AB_RATE, asking, &ts.fc, &ts.gain, marked);
+    side_cards(SIDES_Y, 36, ts.b);
+    if (asking) {
+        if (ts.m->kind == MODE_BAND) band_card();
+        else choices();
+    } else {
+        change_text(what, sizeof what);
+        text_mid(VIEW_W / 2, PART_Y + 24, MIDDLE, ts.right ? "Right" : "Not quite", 26 | BOLD, TEXT);
+        if (ts.nochange) snprintf(line, sizeof line, "No change: B was the same as A");
+        else if (ts.right) snprintf(line, sizeof line, "%c%s", toupper((unsigned char)what[0]), what + 1);
+        else snprintf(line, sizeof line, "It was %s", what);
+        text_mid(VIEW_W / 2, PART_Y + 55, MIDDLE, text_fit(line, 16, WIDE, what, sizeof what), 16, TEXT);
+        if (!ts.right) {
+            answer_text(given, sizeof given);
+            snprintf(line, sizeof line, "You said: %s", given);
+            text_mid(VIEW_W / 2, PART_Y + 79, MIDDLE, line, 16, TEXT);
+        }
+    }
+    text_mid(VIEW_W / 2, HINT_LINE, MIDDLE,
+             *ts.unsaved ? text_fit(ts.unsaved, 14, 300, line, sizeof line)
+             : asking    ? "Centre: answer \xc2\xb7 Play/Pause: A or B"
+                         : "Centre: next \xc2\xb7 Play/Pause: A or B", 14, TEXT);
+}
+
 static void draw_result(void) {
-    char line[320], th[24];
+    char line[320], th[24], played[320];
     double t = stair_threshold(&ts.st);
-    snprintf(line, sizeof line, "%s \xc2\xb7 %s", ts.m->title, ts.m->level);
-    header("Result", line, 1);
+    int done = ts.st.done, words = ts.m->kind == MODE_WORD, y = 150;
+    page_title(ts.m->title, 0);
+    text_mid(VIEW_W / 2, 50, MIDDLE, ts.m->level, 15, TEXT);
     if (t < 0) {
-        centred(92, "No threshold", 28, TEXT, 320);
-        centred(136, "Too few answers to tell", 15, HINT, 320);
+        text_mid(VIEW_W / 2, 82, MIDDLE, "No threshold", 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 114, MIDDLE, "Too few answers to tell", 15, TEXT);
     } else {
         db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
         if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
-        if (ts.m->kind == MODE_WORD) snprintf(th, sizeof th, "%.1f dB", round(t * 10) / 10); /* boosts and cuts */
-        const char *head = ts.st.done == STAIR_FLOOR ? "%s or less" : ts.st.done == STAIR_CAP ? "Over %s" : "%s";
-        snprintf(line, sizeof line, head, th);
-        centred(86, line, 34, TEXT, 320);
-        const char *say = ts.st.done == STAIR_FLOOR ? "You heard even the smallest change, %s"
-                          : ts.st.done == STAIR_CAP ? "Changes of %s were still too small to hear"
-                                                    : "You heard changes down to %s";
-        snprintf(line, sizeof line, say, th);
-        centred(136, line, 15, HINT, 330);
+        if (words) snprintf(th, sizeof th, "%.1f dB", round(t * 10) / 10); /* boosts and cuts */
+        snprintf(line, sizeof line, done == STAIR_FLOOR ? "%s or less" : done == STAIR_CAP ? "Over %s" : "%s", th);
+        text_mid(VIEW_W / 2, 82, MIDDLE, line, 31 | BOLD, TEXT);
+        snprintf(line, sizeof line, done == STAIR_FLOOR ? "You heard even the smallest change, %s"
+                                    : done == STAIR_CAP ? "Changes of %s were still too small to hear"
+                                                        : "You heard changes down to %s", th);
+        text_mid(VIEW_W / 2, 114, MIDDLE, line, 15, TEXT);
     }
+    int n = snprintf(line, sizeof line, "%d trial%s", ts.st.trials, ts.st.trials == 1 ? "" : "s");
     if (ts.st.trials_late)
-        snprintf(line, sizeof line, "%d trials \xc2\xb7 %d%% right once it settled", ts.st.trials,
-                 (int)lround(100.0 * ts.st.right_late / ts.st.trials_late));
-    else
-        snprintf(line, sizeof line, "%d trials", ts.st.trials);
-    centred(166, line, 15, DIM, 330);
-    const char *why = ts.st.done == STAIR_FLOOR   ? ts.m->kind == MODE_WORD ? "You heard the smallest change: try more words"
-                                                                            : "You heard the smallest change: try a finer level"
-                      : ts.st.done == STAIR_CAP   ? ts.m->kind == MODE_WORD ? "Missed even the biggest change: try fewer words"
-                                                                            : "Missed even the biggest change: try pink noise or fewer bands"
-                      : ts.st.done == STAIR_LONG  ? "Stopped at the trial limit"
-                      : ts.st.done == STAIR_GOING ? "Ended early: the score is a rough one"
-                                                  : "";
-    if (*why) centred(190, why, 15, DIM, 330);
-    snprintf(line, sizeof line, "Played: %s", ts.song_name);
-    centred(214, line, 15, DIM, 330);
+        snprintf(line + n, sizeof line - (size_t)n, " \xc2\xb7 %d%% right once it settled", (int)lround(100.0 * ts.st.right_late / ts.st.trials_late));
+    const char *why = done == STAIR_FLOOR   ? words ? "You heard them all: try more words" : "You heard them all: try a finer level"
+                      : done == STAIR_CAP   ? words ? "Try fewer words" : "Try pink noise or fewer bands"
+                      : done == STAIR_LONG  ? "Stopped at the trial limit"
+                      : done == STAIR_GOING ? "Ended early: the score is a rough one"
+                                            : "";
+    text_mid(VIEW_W / 2, y, MIDDLE, line, 15, TEXT);
+    if (*why) text_mid(VIEW_W / 2, y += 19, MIDDLE, why, 15, TEXT);
     if (ts.catches) {
         snprintf(line, sizeof line, "No-change trials: spotted %d of %d", ts.spotted, ts.catches);
-        centred(238, line, 15, TEXT, 330);
+        text_mid(VIEW_W / 2, y += 19, MIDDLE, line, 15, TEXT);
         if (ts.catches >= 2 && 2 * ts.spotted < ts.catches)
-            centred(262, "When you hear no difference, answer No change", 15, HINT, 330);
+            text_mid(VIEW_W / 2, y += 19, MIDDLE, "Hear no difference? Answer No change", 15, TEXT);
     }
-    footer("Centre: run again \xc2\xb7 Return: leave");
+    snprintf(line, sizeof line, "Played: %s", ts.song_name);
+    text_mid(VIEW_W / 2, y + 19, MIDDLE, text_fit(line, 15, WIDE - 32, played, sizeof played), 15, TEXT);
+    key_card(EDGE, 244, (WIDE - 6) / 2, 48, "Run again", "Centre", TEXT);
+    key_card(EDGE + WIDE - (WIDE - 6) / 2, 244, (WIDE - 6) / 2, 48, "Leave", "Return", TEXT);
 }
 
 static void draw(void) {
-    char line[320];
     fill(0, 0, VIEW_W, VIEW_H, BG);
-    if (ts.state == T_RESULT) {
+    if (ts.menu) {
+        menu_draw(ts.m->title, !ts.playing, ts.playing ? ts.song_name : ts.note, MENU_ROW, MENU, ts.msel, &ts.vol);
+    } else if (ts.state == T_RESULT) {
         draw_result();
     } else if (ts.state == T_NOTHING) {
-        header(ts.m->title, ts.m->level, 0);
-        note_draw(150, ts.note);
-        footer("Return: leave");
-    } else if (ts.menu) {
-        menu_draw(ts.m->title, !ts.playing, ts.playing ? ts.song_name : ts.note, MENU_ROW, MENU, ts.msel, &ts.vol);
+        fail_page(ts.m->title, "Can't play", ts.note);
     } else {
-        header(ts.m->title, ts.song_name, 0); /* the song where every run shows it */
-        double f = ts.fc, db = ts.gain;
-        if (ts.state == T_FEEDBACK) /* a shelf's has no peak to mark, nor has no change */
-            curve(&ts.change, AB_RATE, 0, &f, &db, ts.m->kind != MODE_WORD && !ts.nochange);
-        else curve(&(preset_t){ .n = 0 }, AB_RATE, 1, 0, 0, 0); /* the change hidden till the answer */
-        pill(VIEW_W / 2 - 96, !ts.b, "A  Flat");
-        pill(VIEW_W / 2 + 6, ts.b, "B  EQ");
-        int below = ts.m->kind == MODE_BAND ? dial(168) : chips(ts.m->kind == MODE_WORD ? 160 : 164);
-        int status = below + 4; /* under the feedback, when there's room above the footer */
-        if (ts.state == T_FEEDBACK) {
-            char what[96];
-            change_text(what, sizeof what);
-            if (ts.nochange) snprintf(line, sizeof line, ts.right ? "Right: no change" : "It was no change: B was the same as A");
-            else snprintf(line, sizeof line, ts.right ? "Right: %s" : "It was %s", what);
-            centred(below + 4, line, 15, TEXT, 340);
-            status = below + 28 + 15 < HINT_Y - 2 ? below + 28 : -1;
-        }
-        snprintf(line, sizeof line, "Trial %d \xc2\xb7 Progress %d of %d", ts.st.trials + ts.catches + (ts.state == T_QUESTION),
-                 ts.st.reversals, STAIR_REV_END);
-        if (*ts.unsaved) snprintf(line, sizeof line, "%s", ts.unsaved);
-        if (status >= 0) centred(status, line, 15, DIM, 330);
-        footer(ts.state == T_QUESTION ? "Wheel, Centre: answer \xc2\xb7 Play/Pause: A or B" : "Centre: next \xc2\xb7 Play/Pause: A or B");
+        draw_trial();
     }
     if (ts.rest) break_draw();
     vol_draw(&ts.vol);
@@ -411,7 +399,6 @@ static void menu_pick(void) {
     case M_NEXT:
         ts.menu = 0;
         if (next_excerpt()) new_trial(); /* the trial asked again, on the new excerpt */
-        else ts.state = T_NOTHING;
         ts.dirty = 1;
         break;
     case M_END: ts.menu = 0, end_run("ended early"); break;
@@ -421,6 +408,7 @@ static void menu_pick(void) {
 static void centre(void) {
     if (ts.menu) return menu_pick();
     if (ts.state == T_QUESTION) return answer();
+    if (ts.state == T_NOTHING) run_quit = 1; /* Leave */
     if (ts.state == T_FEEDBACK) {
         if (ts.st.done) end_run("ended");
         else new_trial();
@@ -476,7 +464,7 @@ int train_main(int argc, char **argv) {
     if (!run_begin("train", argc, argv, &sound)) return 1;
     ts.nchoice = mode_choices(ts.m, ts.choice);
     LOG("train: %s, %s", ts.m->title, ts.m->level);
-    if (!sound) note("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
     else if (help_first(help_key(ts.m)) && next_excerpt()) run_start(), vol_init(&ts.vol);
     run_drain(&ts.vol);
     ts.dirty = 1;

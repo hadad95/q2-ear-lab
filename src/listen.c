@@ -54,7 +54,6 @@ static struct {
     ab_cfg_t cfg;
     ab_match_t match;
     double head; /* the run's turn-down so far: only grows, so A's level stays put */
-    int none;    /* there is nothing to play, for the reason in note */
     int rest;    /* the break reminder is up, the excerpt paused */
     char note[160];
 } ls;
@@ -67,14 +66,13 @@ static void draw(void) {
     if (ls.menu) {
         menu_draw(title, !ls.playing, ls.playing ? ls.src.name : ls.note, MENU_ROW, MENU, ls.sel, &ls.vol);
     } else if (!ls.playing) {
-        if (ls.none) fail_page(title, "Can't play", ls.note);
-        else load_page(title, ls.note);
+        fail_page(title, "Can't play", ls.note);
     } else {
         page_title(title, 0);
         card(EDGE, CARDS_TOP, WIDE, 120, 14, 0);
         text_mid(VIEW_W / 2, 49, MIDDLE, text_fit(ls.src.name, 15, WIDE - 32, line, sizeof line), 15, TEXT);
         graph(EDGE + 12, 62, WIDE - 24, 84, &TEST[ls.test].p, 0, AB_RATE, !ls.b, 0, 0, 0);
-        side_cards(160, ls.b);
+        side_cards(160, 40, ls.b);
         card(EDGE, 206, WIDE, 58, 14, 1); /* outlined: the wheel changes it */
         text_mid(32, 225, LEFT, TEST[ls.test].name, 18 | BOLD, TEXT);
         db_text(round(ls.match.a_db * 10) / 10, a, sizeof a), db_text(round(ls.match.b_db * 10) / 10, b, sizeof b);
@@ -89,17 +87,12 @@ static void draw(void) {
     ls.dirty = 0;
 }
 
-/* s shown now, while loading; and again once the run's state changes, so a note given just
- * before the state moves to nothing isn't drawn over by the screen it replaces */
-static void note(const char *s) {
-    snprintf(ls.note, sizeof ls.note, "%s", s);
-    draw();
-    ls.dirty = 1;
-}
+static void note(const char *what) { load_page(title, what); }
 
+/* why there is nothing to play, for draw */
 static void nothing(const char *why) {
-    ls.none = 1;
-    note(why);
+    snprintf(ls.note, sizeof ls.note, "%s", why);
+    ls.dirty = 1;
 }
 
 /* ---- Playing ------------------------------------------------------------------------------------ */
@@ -119,7 +112,6 @@ static void set_test(int t) {
 static int start_excerpt(void) {
     char why[160];
     if (ls.playing) play_stop(), ls.playing = 0;
-    ls.none = 0;
     if (!source_next(&ls.src, &run_quit, note, why, sizeof why)) {
         nothing(why);
         return 0;

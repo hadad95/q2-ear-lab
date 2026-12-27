@@ -43,7 +43,6 @@ void break_draw(void) {
     int half = (WIDE - 7) / 2, count = wrap("A few minutes' rest keeps your ears fair: tired ears score lower.", 15, WIDE - 48, lines, 2);
     fill(0, 0, VIEW_W, VIEW_H, BG);
     page_title("Time for a break", 0);
-    card(EDGE, CARDS_TOP, WIDE, 170, 14, 0);
     text_mid(VIEW_W / 2, 78, MIDDLE, "20 minutes", 31 | BOLD, TEXT);
     text_mid(VIEW_W / 2, 106, MIDDLE, "of listening", 17, TEXT);
     for (int i = 0; i < count; ++i) text_mid(VIEW_W / 2, 148 + i * 20, MIDDLE, lines[i], 15, TEXT);
@@ -119,7 +118,6 @@ void menu_draw(const char *title, int lost, const char *what, const char *const 
     char fit[300];
     int top = 291 - count * STEP + STEP - ROW; /* the last card ends where the glass's corners let it */
     page_title(title, 0);
-    card(EDGE, CARDS_TOP, WIDE, top - 6 - CARDS_TOP, 14, 0);
     text_mid(32, 53, LEFT, lost ? "No sound" : "Paused", 18 | BOLD, TEXT);
     if (vol->level >= 0) text_mid(VIEW_W - 32, 53, RIGHT, "< and >: volume", 15, TEXT);
     text_mid(32, 76, LEFT, text_fit(what, 15, WIDE - 32, fit, sizeof fit), 15, TEXT);

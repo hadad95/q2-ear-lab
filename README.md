@@ -8,19 +8,19 @@ It is built on published listener-training research, mainly Harman's (see [Resea
 
 <table>
   <tr>
-    <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: a scroll box at 2 kHz with up and down arrows, A and B above"></td>
-    <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: the words in opposite pairs, warmer was right, a peak at 300 Hz, its curve shown"></td>
+    <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: the graph flat until the answer, A and B, and under them 2 kHz chosen with the wheel and where it is among the 10 bands"></td>
+    <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: its curve on top, A and B, and under them Right, warmer, a peak at 300 Hz"></td>
     <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: Gain being edited at -7.5 dB, your own filter at 1.26 kHz and its curve, Frequency, Gain and Check"></td>
     <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve on a card, A and B with B playing, and under them the curve's name with up and down arrows"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, B playing, its name and how A and B are matched in loudness"></td>
-    <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +3.8 dB, You heard changes down to +3.8 dB, no-change trials spotted 4 of 4"></td>
-    <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold run by run over two weeks, falling from about 7 dB to under 4 dB"></td>
+    <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +5.3 dB, You heard changes down to +5.3 dB, 21 trials, and Run again and Leave"></td>
+    <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold over 14 runs, falling from about 8 dB to under 5 dB, and under it the runs, the last and the best"></td>
     <td><img src="assets/screenshots/tuning.png" width="375" alt="Sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 8 kHz against 6.3 kHz, 50% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
+    <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 8 kHz against 1 kHz, 45% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
   </tr>
 </table>
 
@@ -95,7 +95,7 @@ A run pauses your music and plays a 20 s excerpt from the middle half of a song,
 
 Only bands the excerpt has enough energy in are asked about; when too few are, another excerpt is taken.
 
-Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals (the screen shows them as Progress), and its score, the threshold, is the mean of the last 6: the smallest change you hear about 7 times in 10. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
+Difficulty adapts: a 2-down/1-up staircase on the gain (Levitt 1971), with smaller steps after the first two reversals. A run ends after 8 reversals (the screen shows them as Progress), and its score, the threshold, is the mean of the last 6 (or, for a run that stops at the smallest or the biggest change, that change): the smallest change you hear about 7 times in 10. After 20 minutes of listening, Ear Lab suggests a break: fatigue lowers scores.
 
 ### Tuning
 

@@ -103,7 +103,8 @@ void curve_over(const preset_t *p, int grey);
 /* "+1.5 dB", "-2.0 dB" (a real minus), "0 dB" */
 void db_text(double v, char *out, size_t n);
 
-/* The screens made of cards (tuning.c, calibrate.c) */
+/* The full screens. A graph is on top, and only what a key or the wheel acts on is on a card of its own: text on
+ * one would look like a button. */
 typedef struct {
     double lo, hi, zero, v; /* a bar from lo to hi, filled from zero to v */
 } bar_t;
@@ -116,6 +117,12 @@ void card(int x, int y, int w, int h, int r, int sel);                /* sel: li
  * without, when not 0, is another as a thin line behind it; n dots at f Hz and db. */
 void graph(int x, int y, int w, int h, const preset_t *p, const preset_t *without, double rate, int grey,
            const double *f, const double *db, int n);
+/* Over a card, from it toward the text: a scale's lines, and its middle or end one and what is thin and grey */
+#define CARD_LINE 28
+#define CARD_MID 77
+void line_over(int x, int y, int w, int h, int strength);
+/* The line through y[0..w) from x, half as thick as half says, smooth */
+void trace(int x, const float *y, int w, float half, pix rgb, int strength);
 /* A bar round cy, thick high; a knob on it of that radius, 0 none */
 void value_bar(int x, int cy, int w, int thick, int knob, const bar_t *bar);
 #define EDGE 16 /* the cards' left, which the glass's corners leave free from CARDS_TOP to 296 */
@@ -125,8 +132,8 @@ void page_title(const char *title, const char *corner); /* corner: small, on its
 void option_card(int y, int h, int sel, const char *name, const char *val); /* a wide one; val 0: none */
 void key_card(int x, int y, int w, int h, const char *name, const char *key, pix rgb); /* what a key does, and the key */
 int para(int y, const char *msg); /* msg wrapped on a wide card from line y, a line each 19: where the next would go */
-void side_cards(int y, int b); /* A and B, 40 high: the side playing filled with the accent */
-void load_page(const char *title, const char *what);                  /* a run getting its music ready */
+void side_cards(int y, int h, int b); /* A and B: the side playing filled with the accent */
+void load_page(const char *title, const char *what);                  /* a run getting its music ready, shown at once */
 void fail_page(const char *title, const char *what, const char *why); /* nothing to do but leave */
 /* The page of one value, under a graph's card 142 high: the value large, its bar, and what its ends are */
 void value_card(const char *val, const bar_t *bar, const char *low, const char *high);

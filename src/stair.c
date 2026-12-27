@@ -31,6 +31,9 @@ void stair_answer(stair_t *s, int right) {
 }
 
 double stair_threshold(const stair_t *s) {
+    /* stopped at an end: the threshold is there or past it, whatever the way there turned at */
+    if (s->done == STAIR_FLOOR) return s->r.floor;
+    if (s->done == STAIR_CAP) return s->r.cap;
     if (s->reversals < 2) return -1;
     int n = s->reversals < STAIR_REV_MEAN ? s->reversals : STAIR_REV_MEAN;
     double sum = 0;

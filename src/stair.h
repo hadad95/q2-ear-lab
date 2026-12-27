@@ -37,7 +37,7 @@ void stair_init(stair_t *s, const stair_rules_t *r);
 /* The answer to the trial at s->level: moves the level, and may end the run (s->done). */
 void stair_answer(stair_t *s, int right);
 /* The threshold, dB: the mean of the last STAIR_REV_MEAN reversals (all of them when fewer, at
- * least 2); -1 when there aren't 2. */
+ * least 2); -1 when there aren't 2. A run that ended at the floor or the cap: that. */
 double stair_threshold(const stair_t *s);
 
 #endif

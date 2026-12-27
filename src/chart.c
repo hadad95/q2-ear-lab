@@ -8,74 +8,68 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define RUNS_SHOWN 30
-#define X0 52
-#define X1 (VIEW_W - 24)
-#define Y0 70
-#define Y1 250
+#define PLOT_X (EDGE + 42)
+#define PLOT_W (WIDE - 58)
+#define PLOT_Y 66
+#define PLOT_H 112
+#define PANEL_H 156
 
 static results_t res;
 
-static int y_of(double v, double lo, double hi) { /* lo at the bottom */
-    if (v < lo) v = lo;
-    if (v > hi) v = hi;
-    return Y1 - (int)lround((v - lo) / (hi - lo) * (Y1 - Y0));
-}
-
-static void line(int x0, int y0, int x1, int y1, pix c) { /* two pixels thick */
-    int n = abs(x1 - x0) > abs(y1 - y0) ? abs(x1 - x0) : abs(y1 - y0);
-    for (int i = 0; i <= n; ++i) {
-        int x = x0 + (n ? (x1 - x0) * i / n : 0), y = y0 + (n ? (y1 - y0) * i / n : 0);
-        fill(x, y, 2, 2, c);
-    }
+static void fact(int x, const char *name, const char *value) {
+    text_mid(x, 206, MIDDLE, name, 14, TEXT);
+    text_mid(x, 227, MIDDLE, value, 16 | BOLD, TEXT);
 }
 
 static void draw(const level_sum_t *l) {
-    char t[64], v[32];
+    char text[64];
     fill(0, 0, VIEW_W, VIEW_H, BG);
     if (!l) {
-        header("Progress", "", 0);
-        centred(150, "No runs to show yet", 15, HINT, 320);
-        footer("Return: leave");
+        fail_page("Progress", "No runs to show yet", "Finish a run to see it here");
         screen_show();
         return;
     }
-    snprintf(t, sizeof t, "%s", l->m ? l->m->level : "How much you fixed");
-    header(l->m ? l->m->title : FIXIT_TITLE, t, 0);
-    /* the axis: a drill's gains from its floor (better, at the bottom) to its cap; Spot and fix 0-100% */
+    page_title(l->m ? l->m->title : FIXIT_TITLE, 0);
+    card(EDGE, CARDS_TOP, WIDE, PANEL_H, 14, 0);
+    text_mid(32, 49, LEFT, l->m ? l->m->level : "How much you fixed", 14, TEXT);
+    text_mid(VIEW_W - 32, 49, RIGHT, l->m ? "Lower is better" : "Higher is better", 14, TEXT);
+    /* a drill's gains from its floor (better, at the bottom) to its cap; Spot and fix 0-100% */
     double lo = l->m ? l->m->rules.floor : 0, hi = l->m ? l->m->rules.cap : 1, step = l->m ? 3 : 0.25;
-    for (double g = lo; g <= hi + 1e-9; g += step) {
-        int y = y_of(g, lo, hi);
-        fill(X0, y, X1 - X0, 1, g == lo ? AXIS : GRID);
-        if (l->m) snprintf(v, sizeof v, "%.0f", g);
-        else snprintf(v, sizeof v, "%.0f%%", 100 * g);
-        text_at(X0 - 6 - text_w(v, 14), y - 8, v, 14, DIM);
+    for (double grid = step * ceil(lo / step); grid <= hi + 1e-9; grid += step) {
+        int y = PLOT_Y + PLOT_H - (int)lround((grid - lo) / (hi - lo) * PLOT_H);
+        line_over(PLOT_X, y, PLOT_W, 1, CARD_LINE);
+        if (l->m) snprintf(text, sizeof text, "%.0f dB", grid);
+        else snprintf(text, sizeof text, "%.0f%%", 100 * grid);
+        text_mid(PLOT_X - 6, y, RIGHT, text, 13, TEXT);
     }
-    text_at(X0, Y0 - 20, l->m ? "dB: lower is better" : "higher is better", 14, DIM);
     int n = l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS, from = n > RUNS_SHOWN ? n - RUNS_SHOWN : 0, shown = n - from;
-    int px = -1, py = -1;
-    for (int i = from; i < n; ++i) {
-        const run_sum_t *s = &l->run[i];
-        int x = shown > 1 ? X0 + 6 + (X1 - X0 - 12) * (i - from) / (shown - 1) : (X0 + X1) / 2;
-        if (s->value < 0) { /* no threshold: a mark on the axis's easy end */
-            fill(x - 1, Y0 - 2, 3, 3, DIM);
-            continue;
-        }
-        int y = y_of(s->value, lo, hi);
-        if (px >= 0) line(px, py, x, y, ACCENT);
-        fill(x - 3, y - 3, 7, 7, s->done == STAIR_CONVERGED || !l->m ? TEXT : HINT);
-        px = x, py = y;
+    float path[PLOT_W + 1], dot_x[RUNS_SHOWN], dot_y[RUNS_SHOWN];
+    int dots = 0;
+    for (int i = from; i < n; ++i) { /* a run ended too early for a score has its place, and no dot */
+        double value = l->run[i].value;
+        if (value < 0) continue;
+        dot_x[dots] = shown > 1 ? (float)((PLOT_W - 12) * (i - from) / (shown - 1) + 6) : PLOT_W / 2;
+        dot_y[dots++] = (float)(PLOT_Y + PLOT_H - (fmin(fmax(value, lo), hi) - lo) / (hi - lo) * PLOT_H);
     }
-    const run_sum_t *b = results_best(l), *last = &l->run[n - 1];
-    char best[32], now[32];
-    results_text(l, last, now, sizeof now);
-    if (b) results_text(l, b, best, sizeof best);
-    snprintf(t, sizeof t, "%d run%s \xc2\xb7 last %s%s%s", l->runs, l->runs == 1 ? "" : "s", now, b ? " \xc2\xb7 best " : "",
-             b ? best : "");
-    centred(Y1 + 12, t, 15, HINT, 340);
-    footer("Return: leave");
+    if (dots > 1) {
+        int first = (int)dot_x[0], last = (int)dot_x[dots - 1];
+        for (int x = first, k = 0; x <= last; ++x) {
+            while (k < dots - 2 && (float)x > dot_x[k + 1]) ++k;
+            path[x] = dot_y[k] + (dot_y[k + 1] - dot_y[k]) * ((float)x - dot_x[k]) / (dot_x[k + 1] - dot_x[k]);
+        }
+        trace(PLOT_X + first, path + first, last - first + 1, 1.25f, CARD_ACCENT, 255);
+    }
+    for (int i = 0; i < dots; ++i) round_rect((float)PLOT_X + dot_x[i] - 3, dot_y[i] - 3, 7, 7, 3.5f, TEXT);
+    const run_sum_t *best = results_best(l);
+    snprintf(text, sizeof text, "%d", l->runs);
+    fact(VIEW_W / 6 + 8, "Runs", text);
+    results_text(l, &l->run[n - 1], text, sizeof text);
+    fact(VIEW_W / 2, "Last", text);
+    if (best) results_text(l, best, text, sizeof text);
+    fact(VIEW_W * 5 / 6 - 8, "Best", best ? text : "none");
+    option_card(248, 44, 1, "Leave", 0);
     screen_show();
 }
 

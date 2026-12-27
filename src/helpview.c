@@ -21,7 +21,6 @@ static void draw(const help_t *h, int i, const char *last, int leave) {
     fill(0, 0, VIEW_W, VIEW_H, BG);
     snprintf(place, sizeof place, "%d/%d", i + 1, h->n);
     page_title("How it works", h->n > 1 ? place : 0);
-    card(EDGE, CARDS_TOP, WIDE, 188, 14, 0);
     text_mid(32, 58, LEFT, h->page[i].head, 18 | BOLD, TEXT);
     int count = wrap(h->page[i].body, BODY_PX, WIDE - 32, lines, BODY_LINES);
     for (int k = 0; k < count; ++k) text_mid(32, 89 + k * BODY_LINE, LEFT, lines[k], BODY_PX, TEXT);

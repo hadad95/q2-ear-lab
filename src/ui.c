@@ -150,17 +150,13 @@ void card(int x, int y, int w, int h, int r, int sel) {
     if (sel) round_rect((float)x + 2, (float)y + 2, (float)w - 4, (float)h - 4, (float)r - 2, CARD_SEL);
 }
 
-/* over a card, from it toward the text: the scale's lines, and the middle one and what is thin and grey */
-#define CARD_LINE 28
-#define CARD_MID 77
 
-static void line_over(int x, int y, int w, int h, int strength) {
+void line_over(int x, int y, int w, int h, int strength) {
     for (int py = y; py < y + h; ++py)
         for (int px = x; px < x + w; ++px) blend_px(px, py, TEXT, strength);
 }
 
-/* the line through y[0..w), half as thick as half says, smooth */
-static void trace(int x, const float *y, int w, float half, pix rgb, int strength) {
+void trace(int x, const float *y, int w, float half, pix rgb, int strength) {
     for (int i = 0; i < w; ++i) {
         float slope = (y[i < w - 1 ? i + 1 : i] - y[i ? i - 1 : i]) / (i && i < w - 1 ? 2 : 1);
         float near = 1 / sqrtf(1 + slope * slope), reach = (half + 0.5f) / near;
@@ -251,13 +247,13 @@ int para(int y, const char *msg) {
     return y + count * 19;
 }
 
-void side_cards(int y, int b) {
-    enum { W = (WIDE - 6) / 2, H = 40, ROUND = 26, PX = 18 | BOLD };
+void side_cards(int y, int h, int b) {
+    enum { W = (WIDE - 6) / 2, ROUND = 26, PX = 18 | BOLD };
     static const char *const LETTER[] = { "A", "B" }, *const NAME[] = { "Flat", "EQ" };
     for (int i = 0; i < 2; ++i) {
-        int on = i == b, x = i ? EDGE + WIDE - W : EDGE, mid = y + H / 2;
+        int on = i == b, x = i ? EDGE + WIDE - W : EDGE, mid = y + h / 2;
         int at = x + (W - ROUND - 9 - text_w(NAME[i], PX)) / 2;
-        round_rect((float)x, (float)y, W, H, 14, on ? ACCENT : CARD);
+        round_rect((float)x, (float)y, W, (float)h, 14, on ? ACCENT : CARD);
         round_rect((float)at, (float)mid - ROUND / 2, ROUND, ROUND, ROUND / 2, on ? ON_ACCENT : theme.track);
         text_mid(at + ROUND / 2, mid, MIDDLE, LETTER[i], 16 | BOLD, on ? ACCENT : TEXT);
         text_mid(at + ROUND + 9, mid, LEFT, NAME[i], PX, on ? ON_ACCENT : TEXT);
@@ -265,15 +261,15 @@ void side_cards(int y, int b) {
 }
 
 void load_page(const char *title, const char *what) {
+    fill(0, 0, VIEW_W, VIEW_H, BG);
     page_title(title, 0);
-    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
     text_mid(32, 55, LEFT, "Getting ready", 18 | BOLD, TEXT);
     para(81, what);
+    screen_show();
 }
 
 void fail_page(const char *title, const char *what, const char *why) {
     page_title(title, 0);
-    card(EDGE, CARDS_TOP, WIDE, 98, 14, 0);
     text_mid(32, 55, LEFT, what, 18 | BOLD, TEXT);
     para(81, why);
     option_card(139, 47, 1, "Leave", 0);

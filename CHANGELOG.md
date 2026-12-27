@@ -97,6 +97,10 @@
   - The training runs' menu has the new look, on a page of its own.
   - A/B check and Hear a graph have the new look, and the volume's bar has a knob.
   - Light Mode: text on an accent stays white with accents such as Tangerine and Crimson, which are drawn slightly deeper; it was black.
+  - The training modes and their result have the new look: the graph stays on top, and shows the change after an answer.
+  - A run that stops because every answer at the smallest change is right scores that change ("1.5 dB or less"), and one that stops at the biggest scores that. With no mistakes a run had no score, and Progress drew it at the worst end. Runs already in the history are scored again the same way.
+  - Only what you can press or change is in a box on Ear Lab's own screens; text has none.
+  - Progress has the new look, with the runs, the last score and the best under the chart.
   - Fixed from Attune: Sliders and Calibrate no longer skip up to 21 ms when the output takes only part of a block, or after it recovers from an underrun.
 - **1.2.0**:
   - On Q2 Pod 2.0.6 and later, Ear Lab moves from `.ear-lab` to `.q2/apps/ear-lab` on the card, with your history and settings. On older versions it stays where it is.
