@@ -41,7 +41,7 @@ int profile_delete(const char *name);
 /* After a power cut: a profile folder left mid-rename is put back under its name, and a
  * calib.txt.next left by a save is finished or removed. Logs each. Not while a run is up (run_held), which may be saving. */
 void store_recover(void);
-/* import.c: Attune's profiles, preview song and applied EQs copied from its folder on the card, as long
+/* import.c: Attune's profiles and preview song copied from its folder on the card, as long
  * as Ear Lab has no profiles folder. To be called before anything here that makes one (profile_active).
  * 1 when there is nothing (more) to bring, 0 when the card couldn't take it: nothing is brought then,
  * and the next call tries again. */

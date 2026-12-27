@@ -3173,7 +3173,7 @@ static int all_brought(const char *app) {
     return holds(app, "profiles/Zero/tuning.txt", "air=2\n") && holds(app, "profiles/My IEMs/tuning.txt", "body=3\n") &&
            holds(app, "profiles/My IEMs/calib.txt", "strength=60\nmatch3175=-6\n") &&
            holds(app, "profiles/My IEMs/calib.txt.1", "strength=50\nmatch3175=-4\n") &&
-           holds(app, "preview.txt", "/card/a song.flac\n") && holds(app, "applied.txt", ATTUNE_PEQ) &&
+           holds(app, "preview.txt", "/card/a song.flac\n") && !there(app, "applied.txt") &&
            !there(app, "attune.log") && !there(app, ".attune-import") && profile_active(&cur) &&
            !strcmp(cur.name, "My IEMs");
 }
@@ -3224,6 +3224,12 @@ static void check_import(void) {
     CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "My IEMs") && all_brought(app));
     reset_eq();
 
+    /* the EQ Attune applied last can differ from the sliders it saved, so it is the user's at the first Apply */
+    attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
+    char saved[32];
+    CHECK(attune_import() == 1 && peq_backup(ATTUNE_PEQ, saved, sizeof saved) && !strcmp(saved, "before_ear_lab.txt"));
+    CHECK(holds(card_dir, "EQ/before_ear_lab.txt", ATTUNE_PEQ));
+
     /* the power cut at each rename, the last one the profiles folder's own */
     int cuts = 0, done = 0;
     for (int cut = 1; cut < 20 && !done; ++cut) {
@@ -3239,7 +3245,7 @@ static void check_import(void) {
         }
         CHECK(all_brought(app));
     }
-    CHECK(done && cuts == 8); /* 7 files and the folder */
+    CHECK(done && cuts == 7); /* 6 files and the folder */
     snprintf(card_dir, sizeof card_dir, "%s", card_was);
     paths_init(dir);
 }

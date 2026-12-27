@@ -21,10 +21,10 @@ void paths_init(const char *dir);
  * read or is over 1 MiB. */
 char *file_get(const char *path, size_t *n);
 /* path written whole: path.new, then renamed over it, so a reader never sees half of it.
- * sync: fsync it first, for the card. 1 when it was written. */
+ * sync: fsync it first, and its folder after, for the card. 1 when it was written. */
+int file_put(const char *path, const void *data, size_t n, int sync);
 /* path's folder on the card for good: until then a power cut can undo a rename in it */
 void folder_sync(const char *path);
-int file_put(const char *path, const void *data, size_t n, int sync);
 
 /* 1 when /tmp/q2-addon.caps lists word. Firmware without the file has no words. */
 int has_cap(const char *word);

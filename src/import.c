@@ -102,8 +102,9 @@ int attune_import(void) {
         gather_clear(gather, 0);
         int count = card_full() ? -1 : gather_profiles(from, gather);
         if (!count) continue; /* never used: nothing in it */
+        /* not its applied.txt: what Pod plays can differ from the sliders saved, so the first Apply keeps a copy */
         int ok = count > 0 && copy(from, app_dir, ACTIVE_FILE, 0) && copy(from, app_dir, PREVIEW_FILE, 0) &&
-                 copy(from, app_dir, APPLIED_FILE, 0) && card_sync() && !rename(gather, profiles);
+                 card_sync() && !rename(gather, profiles);
         if (!ok) {
             LOG("import: Attune's profiles not brought: %s", write_error());
             gather_clear(gather, 0);
