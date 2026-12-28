@@ -8,16 +8,16 @@ It is built on published listener-training research, mainly Harman's (see [Resea
 
 <table>
   <tr>
+    <td><img src="assets/screenshots/tuning.png" width="375" alt="Tuning sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
     <td><img src="assets/screenshots/find-the-peak.png" width="375" alt="Find the peak: the graph flat until the answer, A and B, and under them 2 kHz chosen with the wheel and where it is among the 10 bands"></td>
     <td><img src="assets/screenshots/name-the-change.png" width="375" alt="Name the change, answered: its curve on top, A and B, and under them Right, warmer, a peak at 300 Hz"></td>
     <td><img src="assets/screenshots/spot-and-fix.png" width="375" alt="Spot and fix the EQ change: your own filter at 1.78 kHz on the graph, A and B, Gain being edited at -7.5 dB, Frequency and Check"></td>
-    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve on a card, A and B with B playing, and under them the curve's name with up and down arrows"></td>
   </tr>
   <tr>
+    <td><img src="assets/screenshots/hear-a-graph.png" width="375" alt="Hear a graph: the V-shape curve on a card, A and B with B playing, and under them the curve's name with up and down arrows"></td>
     <td><img src="assets/screenshots/ab-check.png" width="375" alt="A/B check: a +6 dB peak at 1 kHz against flat, B playing, its name and how A and B are matched in loudness"></td>
     <td><img src="assets/screenshots/result.png" width="375" alt="A run's result: +5.3 dB, You heard changes down to +5.3 dB, 18 trials, its no-change trial spotted, and under it what Centre and Return do"></td>
     <td><img src="assets/screenshots/progress.png" width="375" alt="Progress: a level's threshold over 14 runs, falling from about 8 dB to under 5 dB, and under it the runs, the last and the best"></td>
-    <td><img src="assets/screenshots/tuning.png" width="375" alt="Tuning sliders: the curve over the first six as cards, from Temperature to Overtones, with Bass texture selected at +3 dB"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/calibrate.png" width="375" alt="Calibrate comparing 6.3 kHz against 5 kHz, 48% done: the test sound playing, and the Quieter, Same and Louder answers"></td>
