@@ -105,7 +105,7 @@ static int next_excerpt(void) {
         }
         LOG("train: skipped %s: only %d of the %d bands can be asked about", ts.src.ex.path, ts.nrev, ts.m->n);
     }
-    if (!run_quit) source_free(&ts.src), nothing("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) source_free(&ts.src), nothing("This music has too little sound in these ranges. Try other songs or pink noise");
     return 0;
 }
 
@@ -148,8 +148,8 @@ static void new_trial(void) {
     ts.sel = ts.m->kind == MODE_BAND ? ts.nchoice / 2 : 0;
     if (ts.playing) play_side(0), play_config(&ts.cfg);
     else if (play_start(ts.src.ex.lr, ts.src.loop, &ts.cfg)) ts.playing = 1;
-    else if (ts.st.trials + ts.catches) sound_lost(*play_error() ? play_error() : "The output didn't open");
-    else nothing(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
+    else if (ts.st.trials + ts.catches) sound_lost(*play_error() ? play_error() : "The sound couldn't start");
+    else nothing(*play_error() ? play_error() : "The sound couldn't start"); /* nothing to go on with */
     if (ts.playing && break_due()) ts.rest = 1, play_pause(1);
     ts.dirty = 1;
 }
@@ -324,8 +324,8 @@ static void draw_result(void) {
     page_title(ts.m->title, 0);
     text_mid(VIEW_W / 2, 70, MIDDLE, ts.m->level, 17, TEXT);
     if (t < 0) {
-        text_mid(VIEW_W / 2, 104, MIDDLE, "No threshold", 31 | BOLD, TEXT);
-        text_mid(VIEW_W / 2, 138, MIDDLE, "Too few answers to tell", 17, TEXT);
+        text_mid(VIEW_W / 2, 104, MIDDLE, "No score", 31 | BOLD, TEXT);
+        text_mid(VIEW_W / 2, 138, MIDDLE, "There weren't enough answers", 17, TEXT);
     } else {
         db_text(round(t * 10) / 10 * (ts.m->sign ? ts.m->sign : 1), th, sizeof th);
         if (ts.m->kind == MODE_PEAKDIP) snprintf(th, sizeof th, "\xc2\xb1%.1f dB", round(t * 10) / 10);
@@ -340,15 +340,16 @@ static void draw_result(void) {
     int n = snprintf(line, sizeof line, "%d trial%s", ts.st.trials, ts.st.trials == 1 ? "" : "s");
     if (ts.st.trials_late)
         snprintf(line + n, sizeof line - (size_t)n, " \xc2\xb7 %d%% right once it settled", (int)lround(100.0 * ts.st.right_late / ts.st.trials_late));
-    const char *why = done == STAIR_FLOOR   ? words ? "You heard them all: try more words" : "You heard them all: try a finer level"
+    const char *why = t < 0               ? "" /* no score to say anything of */
+                      : done == STAIR_FLOOR   ? words ? "You heard them all: try more words" : "You heard them all: try a finer level"
                       : done == STAIR_CAP   ? words ? "Try fewer words" : "Try pink noise or fewer bands"
                       : done == STAIR_LONG  ? "Stopped at the trial limit"
-                      : done == STAIR_GOING ? "Ended early: the score is a rough one"
+                      : done == STAIR_GOING ? "You ended early, so this score is rough"
                                             : "";
     text_mid(VIEW_W / 2, y, MIDDLE, line, 17, TEXT);
     if (*why) text_mid(VIEW_W / 2, y += 22, MIDDLE, why, 17, TEXT);
     if (ts.catches) {
-        snprintf(line, sizeof line, "No-change trials: spotted %d of %d", ts.spotted, ts.catches);
+        snprintf(line, sizeof line, "You spotted %d of %d no-change trials", ts.spotted, ts.catches);
         text_mid(VIEW_W / 2, y += 22, MIDDLE, line, 17, TEXT);
         if (ts.catches >= 2 && 2 * ts.spotted < ts.catches)
             text_mid(VIEW_W / 2, y += 22, MIDDLE, "Hear no difference? Answer No change", 17, TEXT);
@@ -472,7 +473,7 @@ int train_main(int argc, char **argv) {
     if (!run_begin("train", argc, argv, &sound)) return 1;
     ts.nchoice = mode_choices(ts.m, ts.choice);
     LOG("train: %s, %s", ts.m->title, ts.m->level);
-    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod didn't hand over the sound. Update Q2 Pod");
     else if (help_first(help_key(ts.m)) && next_excerpt()) run_start(), vol_init(&ts.vol);
     run_drain(&ts.vol);
     ts.dirty = 1;

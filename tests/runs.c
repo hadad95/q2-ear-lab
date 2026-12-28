@@ -29,7 +29,7 @@ static int fails, checks;
         if (!(c)) ++fails, fprintf(stderr, "%s:%d: failed: %s\n    on the screen: %s\n", __FILE__, __LINE__, #c, page); \
     } while (0)
 
-#define BUSY "The output is busy: play and pause a song, then try again"
+#define BUSY "Something else is using the sound. Play and pause a song, then try again"
 #define NO_CLIP "The last song can't be played: ended after 3.0 s"
 
 /* ---- The screen: the text on it, since it was last cleared ------------------------------------- */
@@ -297,7 +297,7 @@ static void check_no_clip(int (*entry)(int, char **), const char *key, const cha
         CHECK(shown("Centre: next") && latest(key).trials == 1);
         no_clip = !bare, top_hz = bare ? 35 : 2e4;
         menu_choose(ANOTHER_CLIP);
-        CHECK(shown("Can't play") && shown(bare ? "No excerpt has enough" : NO_CLIP) && shown("See your result"));
+        CHECK(shown("Can't play") && shown(bare ? "This music has too little sound" : NO_CLIP) && shown("See your result"));
         press(bare ? KEY_CENTRE : KEY_RETURN);
         CHECK(!ended && shown(result) && shown("Centre: run again"));
         press(KEY_CENTRE); /* run again: a clip is looked for, and there is none yet */
@@ -569,7 +569,7 @@ static void check_discard_asks(void) {
     CHECK(calib_save(&before, 1));
     calibrate_through();
     wheel(TO_DISCARD), press(KEY_CENTRE);
-    CHECK(ASKED && shown("The one before comes back") && cal.match[2] != -4);
+    CHECK(ASKED && shown("Your last calibration comes back") && cal.match[2] != -4);
     finish();
     CHECK(calib_load(&cal) && cal.match[2] != -4 && calib_reset() == 1 && calib_save(&before, 1));
     calibrate_through();
@@ -710,7 +710,7 @@ static void check_reset_all(void) {
     press(KEY_CENTRE);
     CHECK(shown("Not saved") && !shown("Press again") && KEPT);
     later(10000), press(KEY_RETURN);
-    CHECK(!ended && shown("Press again to leave without it"));
+    CHECK(!ended && shown("Press again to leave without saving"));
     CHECK(!chmod(folder, 0755));
     press(KEY_RETURN);
     CHECK(ended && ZEROED);
@@ -754,7 +754,7 @@ static void check_preview_song(void) {
     CHECK(file_put(path, "screen audio2 volume eq player\n", 31, 0));
     snprintf(song, sizeof song, "%s/song.flac", card_dir);
     sliders_open(); /* the one chosen, with nothing said */
-    CHECK(previews == 1 && !strcmp(previewed[0], song) && !shown("None is chosen") && volume_asked == 1);
+    CHECK(previews == 1 && !strcmp(previewed[0], song) && !shown("Pick your own") && volume_asked == 1);
     finish();
 
     /* none chosen: the one on, playing or paused, from where it was */
@@ -764,7 +764,7 @@ static void check_preview_song(void) {
         player_says(ON[i], "song.flac");
         sliders_open();
         CHECK(previews == 1 && !strcmp(previewed[0], song) && previewed_at.at_s == 31);
-        CHECK(shown("Playing the song that was on") && !shown(ANY));
+        CHECK(shown("Playing the song you had on") && !shown(ANY));
         finish();
     }
     /* that one unreadable: said, and no other put in its place */
@@ -808,12 +808,12 @@ static void check_preview_song(void) {
 
     /* the output's fault, not the song's: the next would do no better */
     sliders_open(), output_error = BUSY, later(3000), later(3000);
-    CHECK(previews == 1 && shown("No preview: The output is busy"));
+    CHECK(previews == 1 && shown("No preview: Something else is using the sound"));
     finish(), output_error = "";
 
     /* the sound not given: no song is looked for */
     sound_kept = 1, sliders_open();
-    CHECK(!previews && shown("No preview: Q2 Pod kept the sound") && !shown(ANY));
+    CHECK(!previews && shown("No preview: Q2 Pod didn't hand over the sound") && !shown(ANY));
     finish(), sound_kept = 0;
 
     /* no song at all: said, the sliders still there, and gone when there is one again */
@@ -854,7 +854,7 @@ int main(void) {
     static const char *const SEEN[] = { HELP_INTRO, "peak", "fixit", "listen" };
     for (int i = 0; i < 4; ++i) CHECK(help_mark(SEEN[i]));
     check_clip_after_the_end();
-    check_no_clip(train_main, "peakoct", "No threshold", "Trial 1 ");
+    check_no_clip(train_main, "peakoct", "No score", "Trial 1 ");
     check_no_clip(fixit_main, "fixit", "of the change removed, on average", "Try 1 ");
     check_clip_in_a_try();
     check_wheel_in_a_break();

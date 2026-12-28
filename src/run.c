@@ -40,13 +40,13 @@ int run_begin(const char *name, int argc, char **argv, int *sound) {
 /* the break reminder (rest.c counts), over the whole screen */
 void break_draw(void) {
     char lines[3][160];
-    int count = wrap("A few minutes' rest keeps your ears fair: tired ears score lower.", 17, WIDE - 32, lines, 3);
+    int count = wrap("Rest your ears for a few minutes. Tired ears score lower.", 17, WIDE - 32, lines, 3);
     fill(0, 0, VIEW_W, VIEW_H, BG);
     page_title("Time for a break", 0);
     text_mid(VIEW_W / 2, 104, MIDDLE, "20 minutes", 31 | BOLD, TEXT);
     text_mid(VIEW_W / 2, 132, MIDDLE, "of listening", 18, TEXT);
     for (int i = 0; i < count; ++i) text_mid(VIEW_W / 2, 174 + i * 22, MIDDLE, lines[i], 17, TEXT);
-    key_line("go on", "leave");
+    key_line("continue", "leave");
 }
 
 void run_end(const char *name) {
@@ -129,7 +129,7 @@ int play_again(const short *lr, int loop, const ab_cfg_t *cfg, int b, vol_t *vol
     popup("Starting\xe2\x80\xa6"), screen_show(); /* opening an output can take seconds */
     int ok = play_start(lr, loop, cfg);
     if (ok) play_side(b);
-    else snprintf(why, room, "%s", *play_error() ? play_error() : "The output didn't open");
+    else snprintf(why, room, "%s", *play_error() ? play_error() : "The sound couldn't start");
     run_drain(vol); /* pressed meanwhile */
     return ok;
 }
@@ -139,7 +139,7 @@ int out_watch(const char *name, vol_t *vol) {
     static long long told;
     unsigned nu = out_underruns(), nc = out_clips();
     if (out_lost()) {
-        popup("The output changed or was lost\nWaiting for it\xe2\x80\xa6");
+        popup("The sound output changed\nReconnecting\xe2\x80\xa6");
         screen_show(), out_follow();
         run_drain(vol); /* pressed meanwhile */
         return 1;

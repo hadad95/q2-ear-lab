@@ -119,7 +119,7 @@ static int start_excerpt(void) {
     ls.b = 0;
     set_test(ls.test);
     if (!play_start(ls.src.ex.lr, ls.src.loop, &ls.cfg)) {
-        snprintf(why, sizeof why, "%s", *play_error() ? play_error() : "Can't play: the output didn't open");
+        snprintf(why, sizeof why, "%s", *play_error() ? play_error() : "The sound couldn't start");
         nothing(why);
         return 0;
     }
@@ -152,7 +152,7 @@ static void menu_pick(void) {
     case M_RESTART: play_restart(), menu_open(0); break;
     case M_NEXT:
         ls.menu = 0, ls.dirty = 1;
-        if (!start_excerpt() && ls.src.ex.lr) sound_lost(*play_error() ? play_error() : "The output didn't open");
+        if (!start_excerpt() && ls.src.ex.lr) sound_lost(*play_error() ? play_error() : "The sound couldn't start");
         break;
     case M_END: run_quit = 1; break;
     }
@@ -201,7 +201,7 @@ int listen_main(int argc, char **argv) {
     if (ctx && !strcmp(ctx, "graph")) TEST = SHAPES, TESTS = SHAPES_N, title = "Hear a graph", who = "graph";
     source_init(&ls.src); /* before the sound is taken */
     if (!run_begin(who, argc, argv, &sound)) return 1;
-    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod didn't hand over the sound. Update Q2 Pod");
     else if (help_first(who) && start_excerpt()) vol_init(&ls.vol);
     run_drain(&ls.vol);
     ls.dirty = 1;

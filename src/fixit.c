@@ -79,7 +79,7 @@ static int next_excerpt(void) {
         }
         LOG("fixit: skipped %s: too little of it is in the bands asked about", fs.src.ex.path);
     }
-    if (!run_quit) source_free(&fs.src), nothing("No excerpt has enough in these bands: try other music, or pink noise");
+    if (!run_quit) source_free(&fs.src), nothing("This music has too little sound in these ranges. Try other songs or pink noise");
     return 0;
 }
 
@@ -115,8 +115,8 @@ static void new_trial(void) {
     fs.state = F_ADJUST;
     if (fs.playing) play_side(fs.b);
     else if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
-    else if (fs.tries) sound_lost(*play_error() ? play_error() : "The output didn't open");
-    else nothing(*play_error() ? play_error() : "The output didn't open"); /* nothing to go on with */
+    else if (fs.tries) sound_lost(*play_error() ? play_error() : "The sound couldn't start");
+    else nothing(*play_error() ? play_error() : "The sound couldn't start"); /* nothing to go on with */
     if (fs.playing && break_due()) fs.rest = 1, play_pause(1);
     fs.dirty = 1;
 }
@@ -185,7 +185,7 @@ static void draw_scored(const char *freq, const char *gain) {
     text_mid(VIEW_W / 2, PART_Y + 49, MIDDLE, line, 16, TEXT);
     snprintf(line, sizeof line, "You set %s, %s", freq, gain);
     text_mid(VIEW_W / 2, PART_Y + 70, MIDDLE, line, 16, TEXT);
-    snprintf(line, sizeof line, "%.1f dB RMS left of %.1f%s", fs.after, fs.before, fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
+    snprintf(line, sizeof line, "%.1f dB off at first, %.1f dB now%s", fs.before, fs.after, fs.after <= FIX_FIXED * fs.before ? ": fixed" : "");
     text_mid(VIEW_W / 2, PART_Y + 92, MIDDLE, line, 14, TEXT);
 }
 
@@ -225,7 +225,7 @@ static void draw_result(void) {
         text_mid(VIEW_W / 2, 138, MIDDLE, "of the change removed, on average", 17, TEXT);
         snprintf(line, sizeof line, "%d %s \xc2\xb7 %d fixed", fs.tries, fs.tries == 1 ? "try" : "tries", fs.fixed);
         text_mid(VIEW_W / 2, 174, MIDDLE, line, 17, TEXT);
-        text_mid(VIEW_W / 2, 196, MIDDLE, "Fixed: three quarters or more removed", 17, TEXT);
+        text_mid(VIEW_W / 2, 196, MIDDLE, "It counts as fixed once 75% is gone", 17, TEXT);
     }
     snprintf(line, sizeof line, "Played: %s", fs.song_name);
     text_mid(VIEW_W / 2, 218, MIDDLE, text_fit(line, 17, WIDE - 32, fit, sizeof fit), 17, TEXT);
@@ -265,7 +265,7 @@ static void menu_pick(void) {
             if (fs.state == F_ADJUST && hidden_revealed()) { /* the same hidden change, on the new excerpt */
                 configure();
                 if (play_start(fs.src.ex.lr, fs.src.loop, &fs.cfg)) fs.playing = 1, play_side(fs.b);
-                else sound_lost(*play_error() ? play_error() : "The output didn't open");
+                else sound_lost(*play_error() ? play_error() : "The sound couldn't start");
             } else
                 new_trial();
         }
@@ -341,7 +341,7 @@ int fixit_main(int argc, char **argv) {
     fs.vol.level = -1;
     source_init(&fs.src); /* before the sound is taken */
     if (!run_begin("fixit", argc, argv, &sound)) return 1;
-    if (!sound) nothing("Q2 Pod kept the sound: update Q2 Pod");
+    if (!sound) nothing("Q2 Pod didn't hand over the sound. Update Q2 Pod");
     else if (help_first("fixit") && next_excerpt()) run_start(), vol_init(&fs.vol);
     run_drain(&fs.vol);
     fs.dirty = 1;

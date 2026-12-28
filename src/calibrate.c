@@ -86,7 +86,7 @@ static void sound_end(void) {
 
 /* the tones on the sound run_begin took */
 static int tones_begin(int sound) {
-    if (!sound) return snprintf(cs.note, sizeof cs.note, "Q2 Pod kept the sound"), 0;
+    if (!sound) return snprintf(cs.note, sizeof cs.note, "Q2 Pod didn't hand over the sound"), 0;
     tones.ref = tone_burst(CAL_REF_HZ);
     if (!tones.ref) return snprintf(cs.note, sizeof cs.note, "Out of memory"), 0;
     if (!tones_start(&tones))
@@ -218,10 +218,10 @@ static void draw_intro(void) {
     int y = cs.left_off ? 48 : 58, gap = cs.left_off ? 1 : 10;
     text_mid(TEXT_X, y, LEFT, text_fit(text, 17 | BOLD, WIDE - 32, fit, sizeof fit), 17 | BOLD, TEXT);
     y = para(y + 22 + gap, "Say if the second sound is louder, quieter or the same as the first. About 5 minutes.");
-    para(y + gap, "Somewhere quiet, use < and > for a comfortable volume. It's not a hearing test.");
+    para(y + gap, "Find a quiet place, then set a comfortable volume with < and >. It's not a hearing test.");
     option_card(top, 43, cs.sel == I_REF, "Play the reference", in_phase(P_REF) ? "Playing" : 0);
     option_card(top + 49, 43, cs.sel == I_START, "Start the test", 0);
-    if (cs.left_off) option_card(top + 98, 43, cs.sel == I_GO_ON, "Go on with the last test", done_text(done, sizeof done));
+    if (cs.left_off) option_card(top + 98, 43, cs.sel == I_GO_ON, "Continue the last test", done_text(done, sizeof done));
 }
 
 static void draw_test(void) {
@@ -247,7 +247,7 @@ static void draw_test(void) {
 }
 
 static void draw_menu(void) {
-    static const char *const NAME[] = { "Resume", "Start over", "Leave, to go on later" };
+    static const char *const NAME[] = { "Resume", "Start over", "Leave and finish later" };
     char done[24], why[2][160];
     int lines = cs.sounding ? 0 : wrap(cs.note, 15, WIDE - 56, why, 2);
     page_title("Calibrate", 0);
@@ -263,16 +263,16 @@ static void draw_menu(void) {
 static void result_text(char *out, size_t room) {
     int left = __builtin_popcount(cs.res.unheard);
     if (!cs.discarded && (!cs.res.saved || (cs.strength_changed && !cs.taken))) snprintf(out, room, "%s", unsaved_msg());
-    else if (left == CAL_BANDS) snprintf(out, room, "No differences heard: nothing to correct");
-    else if (left > 3) snprintf(out, room, "%d bands not judged: left as they are", left);
-    else if (left) { /* "12.5 kHz not judged: left as it is"; with more, their names */
-        size_t len = 0;
+    else if (left == CAL_BANDS) snprintf(out, room, "You heard no differences, so nothing to correct");
+    else if (left > 3) snprintf(out, room, "Couldn't judge %d bands, so they're unchanged", left);
+    else if (left) { /* "Couldn't judge 12.5 kHz, so it's unchanged"; with more, their names */
+        size_t start = (size_t)snprintf(out, room, "Couldn't judge "), len = start;
         for (int i = 0; i < CAL_BANDS; ++i)
             if (cs.res.unheard >> i & 1)
-                len += (size_t)snprintf(out + len, room - len, "%s%.*s", len ? ", " : "",
+                len += (size_t)snprintf(out + len, room - len, "%s%.*s", len > start ? ", " : "",
                                       (int)strcspn(CAL_NAME[i], " "), CAL_NAME[i]);
-        snprintf(out + len, room - len, " kHz not judged: left as %s", left > 1 ? "they are" : "it is");
-    } else if (cs.have_prev) snprintf(out, room, "Within %.1f dB of the calibration before", calib_diff(&cs.res, &cs.prev));
+        snprintf(out + len, room - len, " kHz, so %s unchanged", left > 1 ? "they're" : "it's");
+    } else if (cs.have_prev) snprintf(out, room, "Within %.1f dB of your last calibration", calib_diff(&cs.res, &cs.prev));
     else snprintf(out, room, "%s", cs.was_reset ? "No calibration was in use" : "Your first calibration");
 }
 
@@ -348,7 +348,7 @@ static void leave_result(void) {
         else run_quit = 1;
     } else {
         char message[160];
-        snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
+        snprintf(message, sizeof message, "%s\nPress again to leave without saving", unsaved_msg());
         toast(message), cs.warned = 1;
     }
 }
@@ -362,7 +362,7 @@ static void discard_not(void) {
  * have, the one discarded, that is said first, and any key then leaves. */
 static void discard(void) {
     if (!cs.discarding) {
-        toast(cs.have_prev ? "Press again to discard it\nThe one before comes back"
+        toast(cs.have_prev ? "Press again to discard it\nYour last calibration comes back"
                            : "Press again to discard it\nYou'd have no calibration");
         cs.discarding = 1;
         return;
@@ -384,7 +384,7 @@ static void apply(void) {
     strength_save();
     if (profile_unread()) return toast(UNREAD_MSG "\nNothing was applied");
     tuning_load(values);
-    if (!profile_text(&cs.res, values, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't ask Q2 Pod");
+    if (!profile_text(&cs.res, values, text, sizeof text) || !eq_apply(&cs.apply, text)) toast("Couldn't reach Q2 Pod");
     else {
         LOG("calibrate: applying at %d%%", cs.res.strength);
         cs.sent = cs.res.strength;

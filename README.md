@@ -147,7 +147,7 @@ The wheel moves between the sliders, two in a row, with **Apply to Pod's EQ** an
 
 **Hold Play/Pause for the options:** Apply to Pod's EQ, EQ preview, a reset for the slider you're on, Reset all sliders, and Save to EQ folder. Return, or holding Play/Pause again, closes them.
 
-**EQ preview** switches your EQ off to compare. The plain side is matched to the EQ's loudness on the song that plays, so neither wins by being louder. **Too loud for this song: turn a slider down** shows while the song's peaks are cut, which happens with some very loud songs and large settings. Pod's EQ cuts them the same way. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
+**EQ preview** switches your EQ off to compare. The plain side is matched to the EQ's loudness on the song that plays, so neither wins by being louder. **The sound is distorting. Turn a slider down** shows while the song's peaks are cut, which happens with some very loud songs and large settings. Pod's EQ cuts them the same way. If you turned the volume up and leave without applying, it goes back to what it was, so your music doesn't come back louder.
 
 Each slider goes from −40 to +40 in single steps, and a step is always the same change in dB.
 

@@ -1904,7 +1904,7 @@ static void check_tune_page(void) {
     snprintf(want, sizeof want, "eq: %s get ok, mode peq, 2 bands on", seq);
     CHECK((lg = file_get(logp, 0)) && strstr(lg, want) && !strstr(lg, "Fc 8000"));
     free(lg);
-    CHECK(strstr(reply, "screen\tcalibrate\tCalibrate\tNot yet: about 5 minutes") && strstr(reply, "action\tsave\tSave to EQ folder\t"));
+    CHECK(strstr(reply, "screen\tcalibrate\tCalibrate\tNot done yet. Takes about 5 minutes") && strstr(reply, "action\tsave\tSave to EQ folder\t"));
     reset_eq();
     snprintf(card_dir, sizeof card_dir, "%s", card_was), paths_init(dir);
 }
@@ -2032,7 +2032,7 @@ static void check_page_tuning(void) {
     snprintf(logp, sizeof logp, "%s/ear-lab.log", app_dir), unlink(logp);
     ask("Q2SPOT/1\n3\tapply\n");
     /* the first Apply keeps the user's PEQ, and says where */
-    CHECK(strstr(reply, "Q2SPOT/1\n3\tok\tApplied. The EQ before is in EQ/before_ear_lab.txt\t\n") == reply);
+    CHECK(strstr(reply, "Q2SPOT/1\n3\tok\tApplied. Your old EQ is saved in EQ/before_ear_lab.txt\t\n") == reply);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ));
     free(b);
     /* an Apply's answer: the whole PEQ in the log */
@@ -2052,7 +2052,7 @@ static void check_page_tuning(void) {
     snprintf(eq_dir, sizeof eq_dir, "%s/tcard/EQ", dir), snprintf(away, sizeof away, "%s/tcard/EQ away", dir);
     CHECK(file_put(want_applied, "Filter 1: ON PK Fc 9 Hz Gain 1 dB Q 1\n", 38, 0));
     ask("Q2SPOT/1\n7\tapply\n");
-    CHECK(strstr(reply, "Q2SPOT/1\n7\tok\tApplied. The EQ before is in EQ/before_ear_lab 2.txt\t\n") == reply);
+    CHECK(strstr(reply, "Q2SPOT/1\n7\tok\tApplied. Your old EQ is saved in EQ/before_ear_lab 2.txt\t\n") == reply);
     CHECK((b = file_get(bak2, 0)) && strstr(b, "Gain 0.75 dB"));
     free(b);
     CHECK((b = file_get(bak, 0)) && !strcmp(b, USER_PEQ));
@@ -2239,7 +2239,7 @@ static void check_calib_store(void) {
     calib_t gone;
     CHECK(!calib_load(&gone) && calib_load_prev(&gone) && !memcmp(gone.match, M, sizeof M));
     ask("Q2SPOT/1\n3\ttune\n");
-    CHECK(strstr(reply, "Calibrate\tNot yet") && !strstr(ask("Q2SPOT/1\n3\tprofiles\n"), "uncal"));
+    CHECK(strstr(reply, "Calibrate\tNot done yet") && !strstr(ask("Q2SPOT/1\n3\tprofiles\n"), "uncal"));
     CHECK(strstr(ask("Q2SPOT/1\n4\tuncal\n"), "\terror\tThere's no calibration"));
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt", app), unlink(path);
     snprintf(path, sizeof path, "%s/profiles/Default/calib.txt.1", app), unlink(path);
@@ -2596,7 +2596,7 @@ static void check_profiles(void) {
     /* a row from before the rename: gone */
     CHECK(strstr(ask("Q2SPOT/1\n6\tuse\tMoondrop Aria\n"), "\terror\tThat profile is gone"));
     CHECK(strstr(ask("Q2SPOT/1\n7\tpren\tAria\t***\n"), "\tok\t") && profile_active(&p) && !strcmp(p.name, "---"));
-    CHECK(strstr(ask("Q2SPOT/1\n8\tpren\t---\t  \n"), "\terror\tThat name has no letters"));
+    CHECK(strstr(ask("Q2SPOT/1\n8\tpren\t---\t  \n"), "\terror\tType a name with letters or numbers"));
     /* calibrated: its date on its row */
     calib_t c = { 0 };
     static const double M[CAL_BANDS] = { 0, -2, -6, -3, 0, 1, 4, 2, -1.5 };
@@ -2780,7 +2780,7 @@ static void check_leave(const char *folder) {
     CHECK(took >= 1900 && took < 3000 && n.state != EQ_OK);
     CHECK(eq_unsure()); /* and the page says so, till an Apply gets its ok */
     put("q2-addon.caps", "eq screen audio2 volume player\n");
-    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tLast Apply not confirmed\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tYour last Apply may have failed\t"));
     reset_eq();
     free(n.text), free(n.pending), memset(&n, 0, sizeof n);
     /* the preset gone out as the run ended: not confirmed till Pod's ok to it, however late */
@@ -3601,7 +3601,7 @@ static void check_import(void) {
     attune_card(app, sizeof app, from, sizeof from, AT[0], 2);
     snprintf(profs, sizeof profs, "%s/profiles/Zero/tuning.txt", from);
     CHECK(!unlink(profs) && !mkdir(profs, 0755)); /* a folder in its place reads as damaged, for root too */
-    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tNot all came from Attune\t1 of Attune's files couldn't be read\t"));
+    CHECK(strstr(ask("Q2SPOT/1\n1\ttune\n"), "info\t\tSome Attune files are missing\t1 of Attune's files couldn't be read\t"));
     CHECK(there(app, "profiles/Zero") && !there(app, "profiles/Zero/tuning.txt") && holds(app, "profile.txt", "My IEMs\n"));
     CHECK(!rmdir(profs));
     snprintf(profs, sizeof profs, "%s/q2-ear-lab.attune-left", dir), unlink(profs);
@@ -3620,7 +3620,7 @@ static void check_import(void) {
         CHECK(!mkdir(profs, 0755) && attune_changed() == 2); /* an empty one is nothing to bring */
         put_in(from, "profiles/Third/tuning.txt", "air=1\n");
         CHECK(attune_changed() == 3);
-        CHECK(strstr(ask("Q2SPOT/1\n1\tprofiles\n"), "action\tbring\tBring from Attune\t3 new or changed there, as profiles of their own\t"));
+        CHECK(strstr(ask("Q2SPOT/1\n1\tprofiles\n"), "action\tbring\tBring from Attune\t3 new or changed profiles to copy\t"));
         CHECK(strstr(ask("Q2SPOT/1\n1\tbring\n"), "\tok\t3 brought from Attune\t"));
         CHECK(holds(app, "profiles/Zero/tuning.txt", "air=2\n") && holds(app, "profiles/Zero/sliders.txt", "bass=5\n"));
         CHECK(holds(app, "profiles/Zero 2/tuning.txt", "air=3\n") && holds(app, "profiles/Third/tuning.txt", "air=1\n"));

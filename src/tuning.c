@@ -137,7 +137,7 @@ static const char *name_of(int which) { return which == -2 ? "Calibration" : SLI
 /* What there is to know besides, over the curve: why there is no preview, or what it is doing */
 static const char *status(void) {
     if (!vs.previewing) return vs.note;
-    if (vs.cut && !vs.paused) return "Too loud for this song: turn a slider down";
+    if (vs.cut && !vs.paused) return "The sound is distorting. Turn a slider down";
     if (vs.paused) return vs.bypass ? "Paused \xc2\xb7 EQ preview off" : "Paused";
     if (vs.bypass) return "EQ preview off";
     return mono_ms() < vs.hint_until ? "Hold Play/Pause for more options" : "";
@@ -148,7 +148,7 @@ static void draw_graph(int h, int which) {
     preset_t preset = { 0 }, without = { 0 };
     calib_t weak = cal;
     double values[SLIDERS], rate = vs.rate ? vs.rate : PREVIEW_RATE;
-    char line[160];
+    char lines[2][160], line[160];
     profile_bands(&cal, vs.values, &preset, 0);
     memcpy(values, vs.values, sizeof values);
     if (which == -2) weak.strength = 0;
@@ -157,9 +157,12 @@ static void draw_graph(int h, int which) {
     card(EDGE, CARDS_TOP, WIDE, h, 14, 0);
     graph(EDGE + 10, CARDS_TOP + 8, WIDE - 20, h - 12, &preset, which == -1 ? 0 : &without, rate, vs.bypass, 0, 0, 0);
     if (!*status()) return;
-    text_fit(status(), 15, WIDE - 24, line, sizeof line);
-    fill(EDGE + 10, CARDS_TOP + 5, text_w(line, 15) + 6, 17, CARD);
-    text_mid(EDGE + 12, CARDS_TOP + 13, LEFT, line, 15, TEXT);
+    int count = wrap(status(), 15, WIDE - 24, lines, 2);
+    for (int i = 0; i < count; ++i) {
+        text_fit(lines[i], 15, WIDE - 24, line, sizeof line);
+        fill(EDGE + 10, CARDS_TOP + 5 + 17 * i, text_w(line, 15) + 6, 17, CARD);
+        text_mid(EDGE + 12, CARDS_TOP + 13 + 17 * i, LEFT, line, 15, TEXT);
+    }
 }
 
 /* the row of cards that card is in: two a row, then Apply and Reset all in one each */
@@ -266,7 +269,7 @@ static void leave(void) {
     save_changes();
     if ((vs.changed || vs.cal_changed) && !vs.warned) {
         char message[128];
-        snprintf(message, sizeof message, "%s\nPress again to leave without it", unsaved_msg());
+        snprintf(message, sizeof message, "%s\nPress again to leave without saving", unsaved_msg());
         toast(message), vs.warned = 1;
     } else if (vs.apply.state == EQ_WAITING && !vs.leaving)
         vs.leaving = 1, toast("Applying\xe2\x80\xa6");
@@ -294,7 +297,7 @@ static void act(int action) {
     case A_APPLY:
         if (vs.apply.state == EQ_WAITING) break;
         save_changes(); /* first: whatever goes wrong with the Apply is said over it, and it is said with that */
-        if (!profile_text(&cal, vs.values, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't ask Q2 Pod");
+        if (!profile_text(&cal, vs.values, text, sizeof text) || !eq_apply(&vs.apply, text)) toast("Couldn't reach Q2 Pod");
         else vs.as_sent = 1, vs.sent_level = vs.vol.level;
         break;
     case A_SAVE:
@@ -471,8 +474,8 @@ static void preview_begin(void) {
     }
     vs.previewing = 1;
     if (song.tried > 1) return preview_pause(vs.paused || vs.rest); /* in place of one that failed, all else as it was */
-    if (song.current) toast("Playing the song that was on\nNone is chosen in Sound source");
-    if (song.random) toast("Playing a random song\nNone is chosen in Sound source");
+    if (song.current) toast("Playing the song you had on\nPick your own in Sound source");
+    if (song.random) toast("Playing a random song\nPick your own in Sound source");
     vol_init(&vs.vol);
 }
 
@@ -517,7 +520,7 @@ int tuning_main(int argc, char **argv) {
      * to Pod's player, which would start the music unfiltered; Pod's music waits, paused */
     if (!run_begin("tuning", argc, argv, &sound)) return 1;
     chain_update();
-    if (found && !sound) snprintf(vs.note, sizeof vs.note, "No preview: Q2 Pod kept the sound");
+    if (found && !sound) snprintf(vs.note, sizeof vs.note, "No preview: Q2 Pod didn't hand over the sound");
     else if (found && (!song.random || song_random())) preview_begin();
     chain_update();
     run_drain(&vs.vol);

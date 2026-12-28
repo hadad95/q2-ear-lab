@@ -266,7 +266,7 @@ static void level_page(rep_t *r, const char *key) {
     int n = l->runs < RESULTS_RUNS ? l->runs : RESULTS_RUNS, valued = 0;
     for (int i = 0; i < n; ++i) valued += l->run[i].value >= 0;
     if (valued >= 2)
-        row(r, "screen", "chart", "Progress", l->m ? "Your threshold, run by run" : "How much you fixed, run by run", key);
+        row(r, "screen", "chart", "Progress", l->m ? "Your score after each run" : "How much you fixed in each run", key);
     const run_sum_t *b = results_best(l);
     if (b) {
         results_text(l, b, v, sizeof v), when_text(b->when, t, sizeof t);
@@ -275,7 +275,7 @@ static void level_page(rep_t *r, const char *key) {
     }
     const band_sum_t *h[RESULTS_BANDS];
     int nh = results_hardest(l, h, RESULTS_BANDS);
-    snprintf(sub, sizeof sub, "Shown once each has had %d tries", BAND_ENOUGH);
+    snprintf(sub, sizeof sub, "Shows up after %d tries each", BAND_ENOUGH);
     if (nh) {
         char name[32];
         if (l->m && l->m->kind == MODE_WORD) snprintf(name, sizeof name, "%s", h[0]->name);
@@ -306,7 +306,7 @@ static void hardest_page(rep_t *r, const char *key) {
         row(r, "info", "", name, sub, "");
     }
     if (!nh) {
-        snprintf(sub, sizeof sub, "Each shows once it has had %d tries", BAND_ENOUGH);
+        snprintf(sub, sizeof sub, "Shows up after %d tries each", BAND_ENOUGH);
         row(r, "info", "", "Not enough trials yet", sub, "");
     }
 }
@@ -523,8 +523,8 @@ static void tune(rep_t *r) {
     int brought = attune_import();
     if (brought != 1) { /* no profile is made meanwhile: one would keep Attune's out */
         row(r, "info", "", "Your Attune profiles aren't here yet", import_error(brought), "");
-        row(r, "list", "tune", "Try again", "Copies them from Attune, which keeps its own", "");
-        if (brought < 0) row(r, "action", "fresh", "Go on without them", "Starts with an empty profile", "");
+        row(r, "list", "tune", "Try again", "Attune keeps its own copies", "");
+        if (brought < 0) row(r, "action", "fresh", "Continue without them", "Starts with an empty profile", "");
         return;
     }
     if (!run_held()) kept = old_sliders_save(); /* an import that came through only now */
@@ -538,7 +538,7 @@ static void tune(rep_t *r) {
     if (calib_load(&cal))
         snprintf(cal_sub, sizeof cal_sub, "%.10s, strength %d%%", cal.date, cal.strength);
     else
-        snprintf(cal_sub, sizeof cal_sub, "Not yet: about 5 minutes, IEMs in");
+        snprintf(cal_sub, sizeof cal_sub, "Not done yet. Takes about 5 minutes");
     if (unread) snprintf(sub, sizeof sub, UNREAD_MSG), snprintf(cal_sub, sizeof cal_sub, UNREAD_MSG);
     prof_t prof;
     profile_active(&prof);
@@ -550,12 +550,12 @@ static void tune(rep_t *r) {
     row(r, "screen", "tuning", "Tuning sliders", set || unread ? sub : "Flat", "");
     if (!kept) row(r, "info", "", "Old sliders not backed up yet", write_error(), "");
     else if (tuning_new()) row(r, "info", "", "New sliders, starting at 0", "Your old sound is in the EQ folder", "");
-    if (unsure) row(r, "info", "", "Last Apply not confirmed", "It may not be on Pod's EQ: Apply again", "");
+    if (unsure) row(r, "info", "", "Your last Apply may have failed", "Choose Apply again to be sure", "");
     int left = attune_left();
     if (left) {
         char files[48];
         snprintf(files, sizeof files, "%d of Attune's files couldn't be read", left);
-        row(r, "info", "", "Not all came from Attune", files, "");
+        row(r, "info", "", "Some Attune files are missing", files, "");
     }
     snprintf(apply_sub, sizeof apply_sub, "Pod's EQ: %s", eq_line(r, eq, sizeof eq));
     row(r, "action", "apply", "Apply", apply_sub, "");
@@ -607,14 +607,13 @@ static void profiles(rep_t *r) {
     }
     int changed = attune_changed();
     if (changed) {
-        snprintf(sub, sizeof sub, "%d new or changed there, as profile%s of %s own", changed, changed == 1 ? "" : "s",
-                 changed == 1 ? "its" : "their");
+        snprintf(sub, sizeof sub, "%d new or changed profile%s to copy", changed, changed == 1 ? "" : "s");
         row(r, "action", "bring", "Bring from Attune", sub, "");
     }
     int more_there = profiles_hidden();
     if (more_there) {
         snprintf(title, sizeof title, "%d folder%s not shown", more_there, more_there == 1 ? "" : "s");
-        row(r, "info", "", title, "A name over 40 letters, or over " PROFILES_TEXT " profiles", "");
+        row(r, "info", "", title, "Name too long, or more than " PROFILES_TEXT " profiles", "");
     }
 }
 
@@ -637,7 +636,7 @@ static void pnew(rep_t *r, int args, char **fields) {
     char made[PROFILE_NAME + 8];
     int ok = profile_new(args ? fields[0] : 0, made, sizeof made);
     if (ok == -1) return fail(r, "error", PROFILES_TEXT " profiles at most");
-    if (ok == -2) return fail(r, "error", "That name has no letters");
+    if (ok == -2) return fail(r, "error", "Type a name with letters or numbers");
     if (!ok) return fail(r, "error", write_error());
     if (args) profiles(r); /* a field's reply is the level's own */
     else snprintf(r->msg, sizeof r->msg, "Made %.50s", made);
@@ -645,7 +644,7 @@ static void pnew(rep_t *r, int args, char **fields) {
 
 static void pren(rep_t *r, const char *old, const char *name) {
     int ok = profile_rename(old, name, 0, 0);
-    if (ok == -2) return fail(r, "error", "That name has no letters");
+    if (ok == -2) return fail(r, "error", "Type a name with letters or numbers");
     if (!ok) return fail(r, "error", card_full() ? write_error() : "Couldn't rename it");
     profiles(r);
 }
@@ -668,7 +667,7 @@ static void pdel(rep_t *r, const char *name) {
     int count = profile_list(list, PROFILES_MAX), there = 0;
     for (int i = 0; i < count; ++i) there |= !strcmp(list[i].name, name);
     if (!there) return fail(r, "error", "That profile is gone");
-    if (count < 2) return fail(r, "error", "The last profile stays");
+    if (count < 2) return fail(r, "error", "You need at least one profile");
     if (!confirmed(&asked, name)) {
         snprintf(r->msg, sizeof r->msg, "Press again to delete %.40s", name);
         return;
@@ -697,7 +696,7 @@ static void putback(rep_t *r) {
     free(text);
     if (!text) return fail(r, "error", *name ? "That EQ isn't in the EQ folder any more" : "There's no old EQ to put back");
     eq_free(eq);
-    if (!eq_put_back(eq)) return fail(r, "error", "Couldn't ask Q2 Pod");
+    if (!eq_put_back(eq)) return fail(r, "error", "Couldn't reach Q2 Pod");
     eq_free(eq);
     if (eq->state != EQ_OK) return eq_failed(r, eq);
     snprintf(r->msg, sizeof r->msg, !strcmp(mode, "3eq") ? "It's back. Turn Simple (3EQ) on in Pod's EQ"
@@ -715,14 +714,14 @@ static void apply(rep_t *r) {
     tuning_load(values), calib_load(&cal);
     eq_free(eq);
     if (!profile_text(&cal, values, text, sizeof text) || !eq_apply(eq, text))
-        return fail(r, "error", "Couldn't ask Q2 Pod");
+        return fail(r, "error", "Couldn't reach Q2 Pod");
     while (eq_poll(eq) == EQ_WAITING) usleep(50000);
     if (eq->state == EQ_OK) {
         prof_t profile;
         profile_active(&profile);
         if (eq->was_3eq && *eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied, 3EQ off. Old EQ: EQ/%.24s", eq->backed_up);
         else if (eq->was_3eq) snprintf(r->msg, sizeof r->msg, "Applied. Simple (3EQ) is now off");
-        else if (*eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. The EQ before is in EQ/%.24s", eq->backed_up);
+        else if (*eq->backed_up) snprintf(r->msg, sizeof r->msg, "Applied. Your old EQ is saved in EQ/%.24s", eq->backed_up);
         else snprintf(r->msg, sizeof r->msg, "Applied %.40s to Pod's EQ", profile.name);
     }
     else eq_failed(r, eq);

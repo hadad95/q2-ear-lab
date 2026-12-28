@@ -41,8 +41,8 @@ const help_t HELP[] = {
         "to choose Frequency or Gain, press Centre to change it, and Centre again when done. Then "
         "choose Check." },
       { "Finding it: sweep",
-        "B has too much of something? Set a 9 dB cut. Too little? A 9 dB boost. Then turn the "
-        "frequency slowly until B sounds most like A, and fine-tune the gain. Turn fast to jump, "
+        "If B has too much of something, start with a 9 dB cut. If something's missing, try a 9 dB boost. "
+        "Then move the frequency until B sounds most like A, and fine-tune the gain. Turn fast to jump, "
         "slowly for small steps." } }, 0 },
     { "graph", "Hear a graph", "What EQ curves sound like", 1, {
       { "Hear a graph",
@@ -57,15 +57,16 @@ const help_t HELP[] = {
         "Your IEMs and ears make some treble bands louder than others. You hear two sounds: say if the "
         "second was louder, quieter or the same. It takes about 5 minutes." },
       { "What it changes",
-        "It works out an EQ that evens those bands out, saved in the profile in use. Strength sets how "
-        "much of it is used. Your music doesn't change until you choose Apply." } }, 1 },
+        "Your answers become an EQ that evens out the treble. It's saved in your current profile, and "
+        "Strength sets how much of it you hear. Your music doesn't change until you choose Apply." } }, 1 },
     { "tuning", "Tuning sliders", "Shaping the sound", 2, {
       { "Tuning sliders",
-        "Each slider changes one quality, such as Vocals or Air, while your song plays. Centre "
-        "opens one to set it. Apply, after the last, sends them to Pod's EQ, for all your music." },
+        "Each slider changes one quality, such as Vocals or Air, while your song plays. Press "
+        "Centre on a slider to change it. When you like the sound, scroll down and choose Apply to use it for all "
+        "your music." },
       { "More options",
-        "Hold Play/Pause in Tuning sliders. EQ preview switches your EQ off to compare, equally loud. You can "
-        "also reset one slider or all of them, or save them to the EQ folder." } }, 1 },
+        "Hold Play/Pause in Tuning sliders. Turn EQ preview off to hear the song "
+        "without your EQ, at the same volume. You can also reset your sliders or save them to the EQ folder." } }, 1 },
 };
 const int HELP_COUNT = sizeof HELP / sizeof *HELP;
 

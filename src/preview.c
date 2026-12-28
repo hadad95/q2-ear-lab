@@ -156,7 +156,7 @@ again:
     for (int seek = 1, ended = 0; streaming;) {
         if (ended) { /* again from the song's start, unless the start gives nothing either */
             if (++empty > 1) {
-                error = "Can't play this song from its place";
+                error = "Can't play this song", LOG("preview: nothing to play from its place on");
                 break;
             }
             from = song_at.start_s, seek = 1, ended = 0;
@@ -206,7 +206,7 @@ again:
                 if (swr) LOG("preview: now %d Hz, %d ch", fr->sample_rate, fr->channels);
                 swr_free(&swr);
                 if (!(swr = excerpt_resampler(layout, fr->format, fr->sample_rate))) {
-                    error = "Can't resample this song";
+                    error = "Can't play this song", LOG("preview: can't resample it");
                     goto done;
                 }
                 in_layout = layout, in_fmt = fr->format, in_rate = song_rate = fr->sample_rate;
